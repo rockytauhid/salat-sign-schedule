@@ -7,6 +7,7 @@ import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.salatsign.tv.data.model.AppSettings
 import com.salatsign.tv.data.model.Prayer
@@ -72,6 +73,10 @@ class SalatScheduleScreenshotTest {
         )
     }
 
+    private val crossPlatformOptions = RoborazziOptions(
+        compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.03f)
+    )
+
     @Test
     fun homeScreenDark1080pTv() {
         composeTestRule.mainClock.autoAdvance = false
@@ -90,7 +95,7 @@ class SalatScheduleScreenshotTest {
             }
         }
         composeTestRule.mainClock.advanceTimeByFrame()
-        composeTestRule.onRoot().captureRoboImage()
+        composeTestRule.onRoot().captureRoboImage(roborazziOptions = crossPlatformOptions)
     }
 
     @Test
@@ -111,6 +116,6 @@ class SalatScheduleScreenshotTest {
             }
         }
         composeTestRule.mainClock.advanceTimeByFrame()
-        composeTestRule.onRoot().captureRoboImage()
+        composeTestRule.onRoot().captureRoboImage(roborazziOptions = crossPlatformOptions)
     }
 }

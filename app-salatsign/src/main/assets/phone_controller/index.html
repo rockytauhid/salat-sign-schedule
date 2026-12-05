@@ -76,7 +76,19 @@
           <button class="chip" data-evt-click="11">120s</button>
         </div>
 
-        <h3>Saved Slides</h3>
+        <div class="u-s7">
+          <label>Return to Prayer Schedule After Each Slide</label>
+          <select id="returnToScheduleSelect" data-evt-change="43">
+            <option value="false">Disabled (Schedule → Slide 1 → Slide 2 → …)</option>
+            <option value="true">Enabled (Schedule → Slide 1 → Schedule → Slide 2 → …)</option>
+          </select>
+          <div id="cyclePreview" class="meta u-s1"></div>
+        </div>
+
+        <h3>Rotation Order (Main Schedule Always #1)</h3>
+        <div id="rotationOrderList"></div>
+
+        <h3>Saved Announcement Slides</h3>
         <div id="slidesList"></div>
       </div>
 

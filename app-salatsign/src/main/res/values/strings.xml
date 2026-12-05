@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">SalatSign</string>
+    <string name="app_name" translatable="false">Salat Sign</string>
 
     <!-- Silent Screen ("Jumu'ah / Prayer in progress") -->
     <string name="silent_title_jumuah">Jumu\'ah in progress</string>
@@ -50,6 +50,20 @@
     <string name="settings_slides_breakdown_none">No slides enabled (schedule only)</string>
     <string name="settings_slides_builtin_islamic_calendar">Islamic calendar</string>
     <string name="settings_slides_builtin_quran_verse">Quran verse</string>
+    <string name="settings_slides_return_to_schedule_title">Return to Prayer Schedule After Each Slide</string>
+    <string name="settings_slides_return_to_schedule_desc">Shows the main prayer schedule between every announcement and built-in slide.</string>
+    <string name="settings_slides_main_schedule_name">Main Prayer Schedule</string>
+    <string name="settings_slides_pinned_first">Pinned #1</string>
+    <string name="settings_slides_always_active">Always</string>
+    <string name="settings_slides_col_slide">Slide</string>
+    <string name="settings_slides_col_duration">Duration</string>
+    <string name="settings_slides_col_status">Status</string>
+    <string name="settings_slides_col_actions">Order &amp; Actions</string>
+    <string name="settings_slides_config_btn">Config</string>
+    <string name="settings_slides_move_up">Move up</string>
+    <string name="settings_slides_move_down">Move down</string>
+    <string name="settings_slides_disabled_library_header">Disabled &amp; Library (Not in Rotation)</string>
+    <string name="settings_slides_cycle_preview">Cycle: %1$s</string>
 
     <!-- Offline Quran Verse Slide (SalatSign only) -->
     <string name="settings_section_quran_slide">Quran Verse Slide</string>

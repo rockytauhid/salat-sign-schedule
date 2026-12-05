@@ -33,7 +33,7 @@ Accurately computes the five daily prayer times (Fajr, Dhuhr, Asr, Maghrib, Isha
 Displays your custom Mosque Name, Subtitle/Tagline, and custom Mosque Logo (imported from USB/TV storage or uploaded via the Phone Controller) with zero distracting app watermarks.
 
 4. Automated Announcement, QR Code & Built-In Slideshow
-• Rotates smoothly between the Prayer Schedule and up to 6 active slides: formatted text announcements, inline offline QR codes (qrc: lines for donations/Wi-Fi/registration), image posters, built-in Islamic Calendar events, and 63 curated offline Quran verses (Arabic + English/Indonesian).
+• Rotates smoothly between the pinned Main Prayer Schedule and up to 6 active slides in any custom order: formatted text announcements, inline offline QR codes (qrc: lines for donations/Wi-Fi/registration), image posters, built-in Islamic Calendar events, and 63 curated offline Quran verses (Arabic + English/Indonesian), with an optional mode to return to the Prayer Schedule after every slide.
 • Multi-TV Wall-Clock Sync keeps multiple screens in the same mosque transitioning slides in step with zero network chatter.
 
 5. Strictly Silent Exact-Time Banner, Silent Screen & Urgent Notice

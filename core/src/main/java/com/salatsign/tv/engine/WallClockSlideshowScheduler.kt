@@ -50,6 +50,42 @@ object WallClockSlideshowScheduler {
         }
     }
 
+    const val SCHEDULE_SLOT_ID = "schedule"
+
+    fun isScheduleSlotId(slotId: String): Boolean {
+        return slotId == SCHEDULE_SLOT_ID || slotId.startsWith("$SCHEDULE_SLOT_ID:")
+    }
+
+    /**
+     * Builds the deterministic wall-clock slot sequence starting with the pinned Main Prayer Schedule.
+     *
+     * When [returnToScheduleAfterEachSlide] is true and there are 2+ slides, the Prayer Schedule
+     * is interleaved before every slide (`Schedule -> S1 -> Schedule -> S2 -> ...`). With 0 or 1
+     * slides, no duplicate consecutive schedule slots are added.
+     */
+    fun buildSlots(
+        scheduleDurationSeconds: Int,
+        slideSlots: List<WallClockSlot>,
+        returnToScheduleAfterEachSlide: Boolean
+    ): List<WallClockSlot> {
+        val safeScheduleDur = scheduleDurationSeconds.coerceAtLeast(10)
+        if (slideSlots.isEmpty()) {
+            return listOf(WallClockSlot(slotId = SCHEDULE_SLOT_ID, durationSeconds = safeScheduleDur))
+        }
+        if (!returnToScheduleAfterEachSlide || slideSlots.size == 1) {
+            return buildList(slideSlots.size + 1) {
+                add(WallClockSlot(slotId = SCHEDULE_SLOT_ID, durationSeconds = safeScheduleDur))
+                addAll(slideSlots)
+            }
+        }
+        return buildList(slideSlots.size * 2) {
+            slideSlots.forEachIndexed { idx, slot ->
+                add(WallClockSlot(slotId = "$SCHEDULE_SLOT_ID:$idx", durationSeconds = safeScheduleDur))
+                add(slot)
+            }
+        }
+    }
+
     fun resolve(
         epochSeconds: Long,
         slots: List<WallClockSlot>

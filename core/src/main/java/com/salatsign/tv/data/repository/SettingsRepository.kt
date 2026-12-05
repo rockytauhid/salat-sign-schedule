@@ -85,6 +85,8 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
         val MOSQUE_ICON_PRESET = stringPreferencesKey("mosque_icon_preset")
         val MOSQUE_FONT_PRESET = stringPreferencesKey("mosque_font_preset")
         val SCHEDULE_DURATION_SECONDS = intPreferencesKey("schedule_duration_seconds")
+        val RETURN_TO_SCHEDULE_AFTER_EACH_SLIDE = booleanPreferencesKey("return_to_schedule_after_each_slide")
+        val SLIDE_ROTATION_ORDER = stringPreferencesKey("slide_rotation_order")
 
         // Jumu'ah (Friday) settings - SalatSign only (D16)
         val JUMUAH_MODE = stringPreferencesKey("jumuah_mode")
@@ -218,6 +220,14 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
             val mosqueFontPreset = runCatching { MosqueFontPreset.valueOf(fontPresetStr) }.getOrDefault(MosqueFontPreset.MODERN_SANS)
 
             val scheduleDuration = preferences[PreferencesKeys.SCHEDULE_DURATION_SECONDS] ?: 60
+            val returnToScheduleAfterEachSlide =
+                preferences[PreferencesKeys.RETURN_TO_SCHEDULE_AFTER_EACH_SLIDE] ?: false
+            val slideRotationOrderRaw = preferences[PreferencesKeys.SLIDE_ROTATION_ORDER] ?: ""
+            val slideRotationOrder = if (slideRotationOrderRaw.isBlank()) {
+                emptyList()
+            } else {
+                slideRotationOrderRaw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            }
 
             val jumuahModeStr = preferences[PreferencesKeys.JUMUAH_MODE] ?: JumuahMode.FIXED.name
             val jumuahMode = runCatching { JumuahMode.valueOf(jumuahModeStr) }.getOrDefault(JumuahMode.FIXED)
@@ -332,6 +342,8 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
                 mosqueIconPreset = mosqueIconPreset,
                 mosqueFontPreset = mosqueFontPreset,
                 scheduleDurationSeconds = scheduleDuration,
+                returnToScheduleAfterEachSlide = returnToScheduleAfterEachSlide,
+                slideRotationOrder = slideRotationOrder,
                 homeModePinRequired = homeModePinRequired,
                 hasCustomPin = hasCustomPin,
                 pinSaltHex = pinSaltHex,
@@ -618,6 +630,19 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
     override suspend fun updateScheduleDuration(seconds: Int) {
         context.dataStore.edit { prefs ->
             prefs[PreferencesKeys.SCHEDULE_DURATION_SECONDS] = seconds.coerceAtLeast(10)
+        }
+    }
+
+    override suspend fun setReturnToScheduleAfterEachSlide(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[PreferencesKeys.RETURN_TO_SCHEDULE_AFTER_EACH_SLIDE] = enabled
+        }
+    }
+
+    override suspend fun setSlideRotationOrder(order: List<String>) {
+        val cleaned = order.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        context.dataStore.edit { prefs ->
+            prefs[PreferencesKeys.SLIDE_ROTATION_ORDER] = cleaned.joinToString(",")
         }
     }
 

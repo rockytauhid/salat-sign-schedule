@@ -53,6 +53,8 @@ interface ISettingsRepository {
     suspend fun setMosqueIconPreset(preset: MosqueIconPreset)
     suspend fun setMosqueFontPreset(preset: MosqueFontPreset)
     suspend fun updateScheduleDuration(seconds: Int)
+    suspend fun setReturnToScheduleAfterEachSlide(enabled: Boolean)
+    suspend fun setSlideRotationOrder(order: List<String>)
     suspend fun setCustomPin(pin: String)
     suspend fun resetToDefaultPin()
     suspend fun setHomeModePinRequired(required: Boolean)

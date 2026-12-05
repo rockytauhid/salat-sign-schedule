@@ -119,4 +119,45 @@ class MosqueSettingsViewModelTest {
         viewModel.stopManualSilentScreen()
         assertEquals(0L, settingsRepo.current.silentScreen.manualSilentUntilEpochMillis)
     }
+
+    @Test
+    fun returnToScheduleToggleAndUnifiedSlideReorderingPersistToRepository() = runTest {
+        val settingsRepo = FakeSettingsRepository(
+            AppSettings(
+                islamicCalendarSlideEnabled = true,
+                quranVerseEnabled = true
+            )
+        )
+        val contentRepo = FakeContentRepository()
+        val viewModel = MosqueSettingsViewModel(
+            repository = settingsRepo,
+            contentRepository = contentRepo,
+            quranRepository = FakeQuranVerseRepository(),
+            phoneController = FakePhoneControllerBridge()
+        )
+
+        val collectJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.settings.collect()
+        }
+
+        assertFalse(settingsRepo.current.returnToScheduleAfterEachSlide)
+        viewModel.setReturnToScheduleAfterEachSlide(true)
+        assertTrue(settingsRepo.current.returnToScheduleAfterEachSlide)
+
+        assertTrue(viewModel.addTextSlide("Announcement 1", "Body", 15))
+        val slideId = contentRepo.slidesFlow.value.slides.first().id
+
+        // Default order: announcement -> ISLAMIC_CALENDAR -> QURAN_VERSE
+        // Move QURAN_VERSE up by 1 -> announcement -> QURAN_VERSE -> ISLAMIC_CALENDAR
+        viewModel.moveRotationSlide("builtin:QURAN_VERSE", -1)
+        assertEquals(
+            listOf("announcement:$slideId", "builtin:QURAN_VERSE", "builtin:ISLAMIC_CALENDAR"),
+            settingsRepo.current.slideRotationOrder
+        )
+
+        viewModel.updateSlideDuration(slideId, 30)
+        assertEquals(30, contentRepo.slidesFlow.value.slides.first().durationSeconds)
+
+        collectJob.cancel()
+    }
 }

@@ -17,14 +17,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.NoteAdd
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,8 +44,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
@@ -64,6 +73,7 @@ import com.salatsign.tv.data.model.SlideType
 import com.salatsign.tv.engine.BuiltInSlideId
 import com.salatsign.tv.engine.JumuahCalculator
 import com.salatsign.tv.engine.JumuahWarningReason
+import com.salatsign.tv.engine.RotationSlideItem
 import com.salatsign.tv.engine.SlideBudget
 import com.salatsign.tv.engine.SlideshowRotationBuilder
 import com.salatsign.tv.ui.common.IslamicEventTogglesSection
@@ -645,6 +655,15 @@ fun MosqueBrandingPane(
     )
 }
 
+private val SCHEDULE_DURATION_PRESETS = listOf(30, 60, 90, 120)
+private val SLIDE_DURATION_PRESETS = listOf(10, 15, 20, 30, 45, 60)
+private val QURAN_DURATION_PRESETS = listOf(0, 15, 20, 30, 45, 60)
+
+private fun nextDurationPreset(current: Int, presets: List<Int>): Int {
+    val idx = presets.indexOf(current)
+    return if (idx < 0) presets.first() else presets[(idx + 1) % presets.size]
+}
+
 @Composable
 fun MosqueSlideshowPane(
     settings: AppSettings,
@@ -652,6 +671,9 @@ fun MosqueSlideshowPane(
     slideLimitError: Boolean,
     allQuranVerses: List<QuranVerseItem>,
     onUpdateScheduleDuration: (Int) -> Unit,
+    onSetReturnToScheduleAfterEachSlide: (Boolean) -> Unit = {},
+    onMoveRotationSlide: (String, Int) -> Unit = { _, _ -> },
+    onUpdateSlideDuration: (String, Int) -> Unit = { _, _ -> },
     onAddImageSlideClick: (canAddEnabled: Boolean) -> Unit,
     onAddTextSlideClick: (canAddEnabled: Boolean) -> Unit,
     onEditSlide: (AnnouncementSlide) -> Unit,
@@ -667,40 +689,11 @@ fun MosqueSlideshowPane(
     onRequestPreviewQuranVerse: () -> QuranVerseItem?
 ) {
     val colorScheme = MaterialTheme.colorScheme
-
-    Text(
-        text = stringResource(R.string.settings_section_schedule_duration),
-        style = TvTypography.CardTitle.copy(color = colorScheme.secondary)
-    )
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        val durShape = RoundedCornerShape(8.dp)
-        for (dur in listOf(30, 60, 90, 120)) {
-            val isSelected = (settings.scheduleDurationSeconds == dur)
-            Surface(
-                onClick = { onUpdateScheduleDuration(dur) },
-                shape = ClickableSurfaceDefaults.shape(durShape),
-                scale = tvSurfaceScale(1.03f),
-                colors = tvSelectableSurfaceColors(selected = isSelected),
-                border = tvSelectableSurfaceBorder(selected = isSelected, shape = durShape)
-            ) {
-                Text(
-                    text = "${dur}s",
-                    style = TvTypography.ButtonText.copy(
-                        fontSize = 15.sp,
-                        color = if (isSelected) colorScheme.primary else colorScheme.onSurface
-                    ),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                )
-            }
-        }
-    }
+    var showCalendarConfigDialog by remember { mutableStateOf(false) }
+    var showQuranConfigDialog by remember { mutableStateOf(false) }
 
     val builtIns = BuiltInSlideRegistry.registrationsFor(settings)
-    val rotationPlan = SlideshowRotationBuilder.build(slides, builtIns)
+    val rotationPlan = SlideshowRotationBuilder.build(slides, builtIns, settings.slideRotationOrder)
     val canAddEnabledSlide = SlideBudget.canEnableOrAddAnnouncement(
         enabledAnnouncements = rotationPlan.enabledAnnouncementCount,
         enabledBuiltIns = rotationPlan.enabledBuiltInCount
@@ -708,7 +701,9 @@ fun MosqueSlideshowPane(
 
     val addImageFocusRequester = remember { FocusRequester() }
     val slideActionShape = RoundedCornerShape(8.dp)
+    val chipShape = RoundedCornerShape(6.dp)
 
+    // Header: Rotation count + Clear button
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -756,7 +751,6 @@ fun MosqueSlideshowPane(
             Spacer(modifier = Modifier.width(12.dp))
             Surface(
                 onClick = {
-                    // Move focus inside the Slideshow pane before removing this button so focus never jumps to the Left Rail
                     runCatching { addImageFocusRequester.requestFocus() }
                     onClearSlides()
                 },
@@ -808,6 +802,7 @@ fun MosqueSlideshowPane(
         }
     }
 
+    // Add Image / Add Text buttons
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -880,125 +875,453 @@ fun MosqueSlideshowPane(
         }
     }
 
-    if (slides.isNotEmpty()) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            slides.forEachIndexed { index, slide ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            if (slide.enabled) colorScheme.surfaceVariant else colorScheme.surface,
-                            RoundedCornerShape(8.dp)
-                        )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .background(colorScheme.background, RoundedCornerShape(4.dp))
-                                    .padding(horizontal = 7.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = "#${index + 1} ${if (slide.type == SlideType.IMAGE) "IMG" else "TXT"}",
-                                    style = TvTypography.BodyLabel.copy(
-                                        fontSize = 11.sp,
-                                        color = if (slide.enabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.55f),
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                )
-                            }
-                            Text(
-                                text = slide.title.ifBlank { "(Untitled)" },
-                                style = TvTypography.BodyLabel.copy(
-                                    fontSize = 14.sp,
-                                    color = if (slide.enabled) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.6f)
-                                )
-                            )
-                            Text(
-                                text = "(${slide.durationSeconds}s)",
-                                style = TvTypography.BodyLabel.copy(fontSize = 12.sp, color = colorScheme.onSurface.copy(alpha = 0.6f))
-                            )
-                        }
+    // Return to Prayer Schedule After Each Slide toggle
+    val returnToggleShape = RoundedCornerShape(10.dp)
+    Card(
+        onClick = { onSetReturnToScheduleAfterEachSlide(!settings.returnToScheduleAfterEachSlide) },
+        colors = CardDefaults.colors(
+            containerColor = if (settings.returnToScheduleAfterEachSlide) colorScheme.surfaceVariant else colorScheme.surface,
+            focusedContainerColor = colorScheme.surfaceVariant
+        ),
+        shape = CardDefaults.shape(returnToggleShape),
+        scale = tvCardScale(1.0f),
+        border = tvSelectableCardBorder(selected = settings.returnToScheduleAfterEachSlide, shape = returnToggleShape),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(AppR.string.settings_slides_return_to_schedule_title),
+                    style = TvTypography.CardTitle.copy(fontSize = 14.sp, color = colorScheme.onSurface)
+                )
+                Text(
+                    text = stringResource(AppR.string.settings_slides_return_to_schedule_desc),
+                    style = TvTypography.BodyLabel.copy(fontSize = 12.sp, color = colorScheme.onSurface.copy(alpha = 0.75f))
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .background(
+                        if (settings.returnToScheduleAfterEachSlide) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.16f),
+                        RoundedCornerShape(8.dp)
+                    )
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = stringResource(
+                        if (settings.returnToScheduleAfterEachSlide) AppR.string.settings_silent_enabled
+                        else AppR.string.settings_silent_disabled
+                    ),
+                    style = TvTypography.ButtonText.copy(
+                        fontSize = 12.sp,
+                        color = if (settings.returnToScheduleAfterEachSlide) Color.White else colorScheme.onSurface
+                    )
+                )
+            }
+        }
+    }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val btnShape = RoundedCornerShape(6.dp)
-                            Surface(
-                                onClick = { onEditSlide(slide) },
-                                shape = ClickableSurfaceDefaults.shape(btnShape),
-                                scale = tvSurfaceScale(1.03f),
-                                colors = tvSelectableSurfaceColors(selected = false),
-                                border = tvSelectableSurfaceBorder(selected = false, shape = btnShape)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Edit,
-                                        contentDescription = stringResource(AppR.string.settings_slide_edit_btn),
-                                        tint = colorScheme.secondary,
-                                        modifier = Modifier.size(14.dp)
+    // Live cycle preview line
+    val scheduleShort = stringResource(AppR.string.settings_slides_main_schedule_name)
+    val calLabel = stringResource(AppR.string.settings_slides_builtin_islamic_calendar)
+    val quranLabel = stringResource(AppR.string.settings_slides_builtin_quran_verse)
+    val autoLabel = stringResource(AppR.string.settings_quran_duration_auto)
+    val cycleTokens = buildList {
+        val schedToken = "$scheduleShort (${settings.scheduleDurationSeconds}s)"
+        if (rotationPlan.runtimeItems.isEmpty()) {
+            add(schedToken)
+        } else if (settings.returnToScheduleAfterEachSlide && rotationPlan.runtimeItems.size >= 2) {
+            for (item in rotationPlan.runtimeItems) {
+                add(schedToken)
+                add(
+                    when (item) {
+                        is RotationSlideItem.Announcement -> "${item.slide.title.ifBlank { "(Untitled)" }} (${item.slide.durationSeconds}s)"
+
+                        is RotationSlideItem.BuiltIn -> when (item.id) {
+                            BuiltInSlideId.ISLAMIC_CALENDAR -> "$calLabel (${settings.islamicCalendarSlideDurationSeconds}s)"
+                            BuiltInSlideId.QURAN_VERSE -> "$quranLabel (${if (settings.quranVerseDurationSeconds <= 0) autoLabel else "${settings.quranVerseDurationSeconds}s"})"
+                        }
+                    }
+                )
+            }
+        } else {
+            add(schedToken)
+            for (item in rotationPlan.runtimeItems) {
+                add(
+                    when (item) {
+                        is RotationSlideItem.Announcement -> "${item.slide.title.ifBlank { "(Untitled)" }} (${item.slide.durationSeconds}s)"
+
+                        is RotationSlideItem.BuiltIn -> when (item.id) {
+                            BuiltInSlideId.ISLAMIC_CALENDAR -> "$calLabel (${settings.islamicCalendarSlideDurationSeconds}s)"
+                            BuiltInSlideId.QURAN_VERSE -> "$quranLabel (${if (settings.quranVerseDurationSeconds <= 0) autoLabel else "${settings.quranVerseDurationSeconds}s"})"
+                        }
+                    }
+                )
+            }
+        }
+    }
+    Text(
+        text = stringResource(AppR.string.settings_slides_cycle_preview, cycleTokens.joinToString(" → ")),
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        style = TvTypography.BodyLabel.copy(fontSize = 12.sp, color = colorScheme.onSurface.copy(alpha = 0.72f))
+    )
+
+    // Unified Active Rotation Table
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colorScheme.surface, RoundedCornerShape(12.dp))
+            .border(1.dp, colorScheme.onSurface.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        // Table column header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "#",
+                style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.6f)),
+                modifier = Modifier.width(34.dp)
+            )
+            Text(
+                text = stringResource(AppR.string.settings_slides_col_slide),
+                style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.6f)),
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = stringResource(AppR.string.settings_slides_col_duration),
+                style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.6f)),
+                modifier = Modifier.width(72.dp),
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = stringResource(AppR.string.settings_slides_col_status),
+                style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.6f)),
+                modifier = Modifier.width(74.dp),
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = stringResource(AppR.string.settings_slides_col_actions),
+                style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.6f)),
+                modifier = Modifier.width(200.dp),
+                textAlign = TextAlign.End
+            )
+        }
+
+        // Row #1: Pinned Main Prayer Schedule (always first, unmovable)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(colorScheme.surfaceVariant.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "1",
+                style = TvTypography.BodyLabel.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colorScheme.primary),
+                modifier = Modifier.width(34.dp)
+            )
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = null,
+                    tint = colorScheme.primary,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = scheduleShort,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TvTypography.BodyLabel.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
+                )
+            }
+            Box(modifier = Modifier.width(72.dp), contentAlignment = Alignment.Center) {
+                Surface(
+                    onClick = {
+                        onUpdateScheduleDuration(
+                            nextDurationPreset(settings.scheduleDurationSeconds, SCHEDULE_DURATION_PRESETS)
+                        )
+                    },
+                    shape = ClickableSurfaceDefaults.shape(chipShape),
+                    scale = tvSurfaceScale(1.03f),
+                    colors = tvSelectableSurfaceColors(selected = true, containerColor = colorScheme.background),
+                    border = tvSelectableSurfaceBorder(selected = true, shape = chipShape)
+                ) {
+                    Text(
+                        text = "${settings.scheduleDurationSeconds}s",
+                        style = TvTypography.BodyLabel.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colorScheme.primary),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+            }
+            Box(modifier = Modifier.width(74.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(AppR.string.settings_slides_always_active),
+                    style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.primary)
+                )
+            }
+            Box(modifier = Modifier.width(200.dp), contentAlignment = Alignment.CenterEnd) {
+                Text(
+                    text = stringResource(AppR.string.settings_slides_pinned_first),
+                    style = TvTypography.BodyLabel.copy(fontSize = 11.sp, color = colorScheme.onSurface.copy(alpha = 0.6f)),
+                    modifier = Modifier.padding(end = 6.dp)
+                )
+            }
+        }
+
+        // Rows #2..#N: Active rotation slides (Announcements + Built-ins in unified order)
+        val activeItems = rotationPlan.runtimeItems
+        val showOrderButtons = activeItems.size >= 2
+        activeItems.forEachIndexed { idx, item ->
+            val positionNumber = idx + 2
+            val canMoveUp = idx > 0
+            val canMoveDown = idx < activeItems.lastIndex
+            val tag = when (item) {
+                is RotationSlideItem.Announcement -> if (item.slide.type == SlideType.IMAGE) "IMG" else "TXT"
+
+                is RotationSlideItem.BuiltIn -> when (item.id) {
+                    BuiltInSlideId.ISLAMIC_CALENDAR -> "CAL"
+                    BuiltInSlideId.QURAN_VERSE -> "QUR"
+                }
+            }
+            val title = when (item) {
+                is RotationSlideItem.Announcement -> item.slide.title.ifBlank { "(Untitled)" }
+
+                is RotationSlideItem.BuiltIn -> when (item.id) {
+                    BuiltInSlideId.ISLAMIC_CALENDAR -> calLabel
+                    BuiltInSlideId.QURAN_VERSE -> quranLabel
+                }
+            }
+            val durationText = when (item) {
+                is RotationSlideItem.Announcement -> "${item.slide.durationSeconds}s"
+
+                is RotationSlideItem.BuiltIn -> when (item.id) {
+                    BuiltInSlideId.ISLAMIC_CALENDAR -> "${settings.islamicCalendarSlideDurationSeconds}s"
+                    BuiltInSlideId.QURAN_VERSE -> if (settings.quranVerseDurationSeconds <= 0) autoLabel else "${settings.quranVerseDurationSeconds}s"
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colorScheme.surfaceVariant.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "$positionNumber",
+                    style = TvTypography.BodyLabel.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.8f)),
+                    modifier = Modifier.width(34.dp)
+                )
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .background(colorScheme.background, RoundedCornerShape(4.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = tag,
+                            style = TvTypography.BodyLabel.copy(
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (item is RotationSlideItem.BuiltIn) colorScheme.secondary else colorScheme.primary
+                            )
+                        )
+                    }
+                    Text(
+                        text = title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface)
+                    )
+                }
+
+                // Inline duration cycler
+                Box(modifier = Modifier.width(72.dp), contentAlignment = Alignment.Center) {
+                    Surface(
+                        onClick = {
+                            when (item) {
+                                is RotationSlideItem.Announcement -> onUpdateSlideDuration(
+                                    item.slide.id,
+                                    nextDurationPreset(item.slide.durationSeconds, SLIDE_DURATION_PRESETS)
+                                )
+
+                                is RotationSlideItem.BuiltIn -> when (item.id) {
+                                    BuiltInSlideId.ISLAMIC_CALENDAR -> onSetIslamicCalendarSlideDurationSeconds(
+                                        nextDurationPreset(settings.islamicCalendarSlideDurationSeconds, SLIDE_DURATION_PRESETS)
                                     )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = stringResource(AppR.string.settings_slide_edit_btn),
-                                        style = TvTypography.BodyLabel.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
+
+                                    BuiltInSlideId.QURAN_VERSE -> onSetQuranVerseDurationSeconds(
+                                        nextDurationPreset(settings.quranVerseDurationSeconds, QURAN_DURATION_PRESETS)
                                     )
                                 }
                             }
+                        },
+                        shape = ClickableSurfaceDefaults.shape(chipShape),
+                        scale = tvSurfaceScale(1.03f),
+                        colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
+                        border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
+                    ) {
+                        Text(
+                            text = durationText,
+                            style = TvTypography.BodyLabel.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                        )
+                    }
+                }
 
+                // Active toggle
+                Box(modifier = Modifier.width(74.dp), contentAlignment = Alignment.Center) {
+                    Surface(
+                        onClick = {
+                            when (item) {
+                                is RotationSlideItem.Announcement -> onToggleSlideEnabled(item.slide.id)
+
+                                is RotationSlideItem.BuiltIn -> when (item.id) {
+                                    BuiltInSlideId.ISLAMIC_CALENDAR -> onSetIslamicCalendarSlideEnabled(false)
+                                    BuiltInSlideId.QURAN_VERSE -> onSetQuranVerseEnabled(false)
+                                }
+                            }
+                        },
+                        shape = ClickableSurfaceDefaults.shape(chipShape),
+                        scale = tvSurfaceScale(1.03f),
+                        colors = tvSelectableSurfaceColors(selected = true),
+                        border = tvSelectableSurfaceBorder(selected = true, shape = chipShape)
+                    ) {
+                        Text(
+                            text = stringResource(AppR.string.settings_slides_status_enabled),
+                            style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.primary),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+
+                // Order & Action buttons
+                Row(
+                    modifier = Modifier.width(200.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (showOrderButtons) {
+                        Surface(
+                            onClick = { onMoveRotationSlide(item.slotKey, -1) },
+                            enabled = canMoveUp,
+                            shape = ClickableSurfaceDefaults.shape(chipShape),
+                            scale = tvSurfaceScale(1.03f),
+                            colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
+                            border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowUp,
+                                contentDescription = stringResource(AppR.string.settings_slides_move_up),
+                                tint = if (canMoveUp) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.28f),
+                                modifier = Modifier
+                                    .padding(4.dp)
+                                    .size(16.dp)
+                            )
+                        }
+                        Surface(
+                            onClick = { onMoveRotationSlide(item.slotKey, +1) },
+                            enabled = canMoveDown,
+                            shape = ClickableSurfaceDefaults.shape(chipShape),
+                            scale = tvSurfaceScale(1.03f),
+                            colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
+                            border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowDown,
+                                contentDescription = stringResource(AppR.string.settings_slides_move_down),
+                                tint = if (canMoveDown) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.28f),
+                                modifier = Modifier
+                                    .padding(4.dp)
+                                    .size(16.dp)
+                            )
+                        }
+                    }
+
+                    when (item) {
+                        is RotationSlideItem.Announcement -> {
                             Surface(
-                                onClick = { onToggleSlideEnabled(slide.id) },
-                                shape = ClickableSurfaceDefaults.shape(btnShape),
+                                onClick = { onEditSlide(item.slide) },
+                                shape = ClickableSurfaceDefaults.shape(chipShape),
                                 scale = tvSurfaceScale(1.03f),
-                                colors = tvSelectableSurfaceColors(selected = slide.enabled),
-                                border = tvSelectableSurfaceBorder(selected = slide.enabled, shape = btnShape)
+                                colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
+                                border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
                             ) {
-                                Text(
-                                    text = stringResource(
-                                        if (slide.enabled) AppR.string.settings_slides_status_enabled
-                                        else AppR.string.settings_slides_status_disabled
-                                    ),
-                                    style = TvTypography.BodyLabel.copy(
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (slide.enabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.7f)
-                                    ),
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = stringResource(AppR.string.settings_slide_edit_btn),
+                                    tint = colorScheme.secondary,
+                                    modifier = Modifier
+                                        .padding(5.dp)
+                                        .size(15.dp)
                                 )
                             }
-
                             Surface(
-                                onClick = { onDeleteSlide(slide.id) },
-                                shape = ClickableSurfaceDefaults.shape(btnShape),
+                                onClick = { onDeleteSlide(item.slide.id) },
+                                shape = ClickableSurfaceDefaults.shape(chipShape),
                                 scale = tvSurfaceScale(1.03f),
-                                colors = tvSelectableSurfaceColors(selected = false),
-                                border = tvSelectableSurfaceBorder(selected = false, shape = btnShape)
+                                colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
+                                border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = stringResource(R.string.btn_delete),
+                                    tint = Color(0xFFEF4444),
+                                    modifier = Modifier
+                                        .padding(5.dp)
+                                        .size(15.dp)
+                                )
+                            }
+                        }
+
+                        is RotationSlideItem.BuiltIn -> {
+                            Surface(
+                                onClick = {
+                                    when (item.id) {
+                                        BuiltInSlideId.ISLAMIC_CALENDAR -> showCalendarConfigDialog = true
+                                        BuiltInSlideId.QURAN_VERSE -> showQuranConfigDialog = true
+                                    }
+                                },
+                                shape = ClickableSurfaceDefaults.shape(chipShape),
+                                scale = tvSurfaceScale(1.03f),
+                                colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
+                                border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Delete,
-                                        contentDescription = stringResource(R.string.btn_delete),
-                                        tint = Color(0xFFEF4444),
-                                        modifier = Modifier.size(15.dp)
+                                        imageVector = Icons.Default.Tune,
+                                        contentDescription = null,
+                                        tint = colorScheme.secondary,
+                                        modifier = Modifier.size(14.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = stringResource(R.string.btn_delete),
-                                        style = TvTypography.BodyLabel.copy(fontSize = 12.sp, color = Color(0xFFEF4444))
+                                        text = stringResource(AppR.string.settings_slides_config_btn),
+                                        style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
                                     )
                                 }
                             }
@@ -1009,72 +1332,266 @@ fun MosqueSlideshowPane(
         }
     }
 
-    // Islamic Calendar Built-in Slide
-    Text(
-        text = stringResource(R.string.islamic_cal_slide_section),
-        style = TvTypography.CardTitle.copy(color = colorScheme.secondary)
-    )
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(colorScheme.surface, RoundedCornerShape(12.dp))
-            .padding(16.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val calToggleShape = RoundedCornerShape(10.dp)
-            Card(
-                onClick = { onSetIslamicCalendarSlideEnabled(!settings.islamicCalendarSlideEnabled) },
-                colors = CardDefaults.colors(
-                    containerColor = if (settings.islamicCalendarSlideEnabled) colorScheme.surfaceVariant else colorScheme.background,
-                    focusedContainerColor = colorScheme.surfaceVariant
-                ),
-                shape = CardDefaults.shape(calToggleShape),
-                scale = tvCardScale(1.0f),
-                border = tvSelectableCardBorder(selected = settings.islamicCalendarSlideEnabled, shape = calToggleShape),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+    // Disabled & Library section (inactive built-in slides + disabled announcements)
+    val disabledBuiltIns = builtIns.filter { !it.enabled }
+    val disabledAnnouncements = slides.filter { !it.enabled }
+    if (disabledBuiltIns.isNotEmpty() || disabledAnnouncements.isNotEmpty()) {
+        Text(
+            text = stringResource(AppR.string.settings_slides_disabled_library_header),
+            style = TvTypography.CardTitle.copy(fontSize = 14.sp, color = colorScheme.onSurface.copy(alpha = 0.72f))
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(colorScheme.surface.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
+                .border(1.dp, colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            for (bi in disabledBuiltIns) {
+                val tag = if (bi.id == BuiltInSlideId.ISLAMIC_CALENDAR) "CAL" else "QUR"
+                val title = if (bi.id == BuiltInSlideId.ISLAMIC_CALENDAR) calLabel else quranLabel
+                val durText = if (bi.id == BuiltInSlideId.ISLAMIC_CALENDAR) {
+                    "${settings.islamicCalendarSlideDurationSeconds}s"
+                } else {
+                    if (settings.quranVerseDurationSeconds <= 0) autoLabel else "${settings.quranVerseDurationSeconds}s"
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .background(colorScheme.background.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 8.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "—",
+                        style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.45f)),
+                        modifier = Modifier.width(34.dp)
+                    )
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .background(colorScheme.background, RoundedCornerShape(4.dp))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = tag,
+                                style = TvTypography.BodyLabel.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.55f))
+                            )
+                        }
                         Text(
-                            text = stringResource(R.string.islamic_cal_slide_enable_title),
-                            style = TvTypography.CardTitle.copy(fontSize = 15.sp, color = colorScheme.onSurface)
-                        )
-                        Text(
-                            text = stringResource(R.string.islamic_cal_slide_enable_desc),
-                            style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.78f))
+                            text = title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.68f))
                         )
                     }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                if (settings.islamicCalendarSlideEnabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.16f),
-                                RoundedCornerShape(8.dp)
-                            )
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
+                    Box(modifier = Modifier.width(72.dp), contentAlignment = Alignment.Center) {
                         Text(
-                            text = stringResource(
-                                if (settings.islamicCalendarSlideEnabled) AppR.string.settings_silent_enabled
-                                else AppR.string.settings_silent_disabled
-                            ),
-                            style = TvTypography.ButtonText.copy(
-                                fontSize = 13.sp,
-                                color = if (settings.islamicCalendarSlideEnabled) Color.White else colorScheme.onSurface
-                            )
+                            text = durText,
+                            style = TvTypography.BodyLabel.copy(fontSize = 12.sp, color = colorScheme.onSurface.copy(alpha = 0.55f))
                         )
+                    }
+                    Box(modifier = Modifier.width(74.dp), contentAlignment = Alignment.Center) {
+                        Surface(
+                            onClick = {
+                                when (bi.id) {
+                                    BuiltInSlideId.ISLAMIC_CALENDAR -> onSetIslamicCalendarSlideEnabled(true)
+                                    BuiltInSlideId.QURAN_VERSE -> onSetQuranVerseEnabled(true)
+                                }
+                            },
+                            shape = ClickableSurfaceDefaults.shape(chipShape),
+                            scale = tvSurfaceScale(1.03f),
+                            colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
+                            border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
+                        ) {
+                            Text(
+                                text = stringResource(AppR.string.settings_slides_status_disabled),
+                                style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.75f)),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.width(200.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            onClick = {
+                                when (bi.id) {
+                                    BuiltInSlideId.ISLAMIC_CALENDAR -> showCalendarConfigDialog = true
+                                    BuiltInSlideId.QURAN_VERSE -> showQuranConfigDialog = true
+                                }
+                            },
+                            shape = ClickableSurfaceDefaults.shape(chipShape),
+                            scale = tvSurfaceScale(1.03f),
+                            colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
+                            border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = null,
+                                    tint = colorScheme.secondary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = stringResource(AppR.string.settings_slides_config_btn),
+                                    style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-            if (settings.islamicCalendarSlideEnabled) {
+            for (slide in disabledAnnouncements) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colorScheme.background.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 8.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "—",
+                        style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.45f)),
+                        modifier = Modifier.width(34.dp)
+                    )
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .background(colorScheme.background, RoundedCornerShape(4.dp))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = if (slide.type == SlideType.IMAGE) "IMG" else "TXT",
+                                style = TvTypography.BodyLabel.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.55f))
+                            )
+                        }
+                        Text(
+                            text = slide.title.ifBlank { "(Untitled)" },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.68f))
+                        )
+                    }
+                    Box(modifier = Modifier.width(72.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "${slide.durationSeconds}s",
+                            style = TvTypography.BodyLabel.copy(fontSize = 12.sp, color = colorScheme.onSurface.copy(alpha = 0.55f))
+                        )
+                    }
+                    Box(modifier = Modifier.width(74.dp), contentAlignment = Alignment.Center) {
+                        Surface(
+                            onClick = { onToggleSlideEnabled(slide.id) },
+                            shape = ClickableSurfaceDefaults.shape(chipShape),
+                            scale = tvSurfaceScale(1.03f),
+                            colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
+                            border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
+                        ) {
+                            Text(
+                                text = stringResource(AppR.string.settings_slides_status_disabled),
+                                style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.75f)),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.width(200.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            onClick = { onEditSlide(slide) },
+                            shape = ClickableSurfaceDefaults.shape(chipShape),
+                            scale = tvSurfaceScale(1.03f),
+                            colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
+                            border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = stringResource(AppR.string.settings_slide_edit_btn),
+                                tint = colorScheme.secondary,
+                                modifier = Modifier
+                                    .padding(5.dp)
+                                    .size(15.dp)
+                            )
+                        }
+                        Surface(
+                            onClick = { onDeleteSlide(slide.id) },
+                            shape = ClickableSurfaceDefaults.shape(chipShape),
+                            scale = tvSurfaceScale(1.03f),
+                            colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
+                            border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = stringResource(R.string.btn_delete),
+                                tint = Color(0xFFEF4444),
+                                modifier = Modifier
+                                    .padding(5.dp)
+                                    .size(15.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Modal Config Dialog: Islamic Calendar Events & Duration
+    if (showCalendarConfigDialog) {
+        Dialog(
+            onDismissRequest = { showCalendarConfigDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(min = 520.dp, max = 760.dp)
+                    .background(colorScheme.background, RoundedCornerShape(16.dp))
+                    .border(1.dp, colorScheme.primary.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                    .padding(24.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.islamic_cal_slide_section),
+                        style = TvTypography.CardTitle.copy(fontSize = 20.sp, color = colorScheme.primary)
+                    )
+                    Surface(
+                        onClick = { showCalendarConfigDialog = false },
+                        shape = ClickableSurfaceDefaults.shape(slideActionShape),
+                        scale = tvSurfaceScale(1.03f),
+                        colors = tvSelectableSurfaceColors(selected = true),
+                        border = tvSelectableSurfaceBorder(selected = true, shape = slideActionShape)
+                    ) {
+                        Text(
+                            text = stringResource(AppR.string.settings_silent_done),
+                            style = TvTypography.ButtonText.copy(fontSize = 14.sp, color = colorScheme.primary),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = stringResource(R.string.islamic_cal_slide_duration_label),
@@ -1084,15 +1601,14 @@ fun MosqueSlideshowPane(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        val durShape = RoundedCornerShape(8.dp)
-                        for (secs in listOf(10, 15, 20, 30, 45, 60)) {
+                        for (secs in SLIDE_DURATION_PRESETS) {
                             val selected = settings.islamicCalendarSlideDurationSeconds == secs
                             Surface(
                                 onClick = { onSetIslamicCalendarSlideDurationSeconds(secs) },
-                                shape = ClickableSurfaceDefaults.shape(durShape),
-                                scale = tvSurfaceScale(1.01f),
-                                colors = tvSelectableSurfaceColors(selected = selected, containerColor = colorScheme.background),
-                                border = tvSelectableSurfaceBorder(selected = selected, shape = durShape),
+                                shape = ClickableSurfaceDefaults.shape(slideActionShape),
+                                scale = tvSurfaceScale(1.02f),
+                                colors = tvSelectableSurfaceColors(selected = selected, containerColor = colorScheme.surface),
+                                border = tvSelectableSurfaceBorder(selected = selected, shape = slideActionShape),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Box(
@@ -1113,29 +1629,70 @@ fun MosqueSlideshowPane(
                         }
                     }
                 }
+
+                Text(
+                    text = stringResource(R.string.islamic_cal_settings_section),
+                    style = TvTypography.CardTitle.copy(fontSize = 15.sp, color = colorScheme.secondary)
+                )
+                IslamicEventTogglesSection(
+                    enabledIds = settings.enabledIslamicEventIds,
+                    hijriOffsetDays = settings.hijriOffsetDays,
+                    onToggleEvent = onToggleIslamicEvent
+                )
             }
         }
     }
 
-    Text(
-        text = stringResource(R.string.islamic_cal_settings_section),
-        style = TvTypography.CardTitle.copy(color = colorScheme.secondary)
-    )
-    IslamicEventTogglesSection(
-        enabledIds = settings.enabledIslamicEventIds,
-        hijriOffsetDays = settings.hijriOffsetDays,
-        onToggleEvent = onToggleIslamicEvent
-    )
+    // Modal Config Dialog: Offline Quran Verse Slide
+    if (showQuranConfigDialog) {
+        Dialog(
+            onDismissRequest = { showQuranConfigDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(min = 520.dp, max = 760.dp)
+                    .background(colorScheme.background, RoundedCornerShape(16.dp))
+                    .border(1.dp, colorScheme.primary.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                    .padding(24.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(AppR.string.settings_section_quran_slide),
+                        style = TvTypography.CardTitle.copy(fontSize = 20.sp, color = colorScheme.primary)
+                    )
+                    Surface(
+                        onClick = { showQuranConfigDialog = false },
+                        shape = ClickableSurfaceDefaults.shape(slideActionShape),
+                        scale = tvSurfaceScale(1.03f),
+                        colors = tvSelectableSurfaceColors(selected = true),
+                        border = tvSelectableSurfaceBorder(selected = true, shape = slideActionShape)
+                    ) {
+                        Text(
+                            text = stringResource(AppR.string.settings_silent_done),
+                            style = TvTypography.ButtonText.copy(fontSize = 14.sp, color = colorScheme.primary),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
+                }
 
-    // Offline Quran Verse Slide
-    QuranVerseSettingsSection(
-        settings = settings,
-        allVerses = allQuranVerses,
-        onSetQuranVerseEnabled = onSetQuranVerseEnabled,
-        onSetQuranShowTranslation = onSetQuranShowTranslation,
-        onSetQuranVerseDurationSeconds = onSetQuranVerseDurationSeconds,
-        onRequestPreviewVerse = onRequestPreviewQuranVerse
-    )
+                QuranVerseSettingsSection(
+                    settings = settings,
+                    allVerses = allQuranVerses,
+                    onSetQuranVerseEnabled = onSetQuranVerseEnabled,
+                    onSetQuranShowTranslation = onSetQuranShowTranslation,
+                    onSetQuranVerseDurationSeconds = onSetQuranVerseDurationSeconds,
+                    onRequestPreviewVerse = onRequestPreviewQuranVerse
+                )
+            }
+        }
+    }
 }
 
 @Composable

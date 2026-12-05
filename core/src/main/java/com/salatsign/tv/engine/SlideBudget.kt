@@ -30,8 +30,15 @@ data class BuiltInSlideRegistration(
 )
 
 sealed interface RotationSlideItem {
-    data class Announcement(val slide: AnnouncementSlide) : RotationSlideItem
-    data class BuiltIn(val id: BuiltInSlideId) : RotationSlideItem
+    val slotKey: String
+
+    data class Announcement(val slide: AnnouncementSlide) : RotationSlideItem {
+        override val slotKey: String get() = SlideshowRotationBuilder.announcementKey(slide.id)
+    }
+
+    data class BuiltIn(val id: BuiltInSlideId) : RotationSlideItem {
+        override val slotKey: String get() = SlideshowRotationBuilder.builtInKey(id)
+    }
 }
 
 /**
@@ -85,38 +92,72 @@ data class SlideshowRotationPlan(
  */
 object SlideshowRotationBuilder {
 
+    fun announcementKey(id: String): String = "announcement:$id"
+
+    fun builtInKey(id: BuiltInSlideId): String = "builtin:${id.name}"
+
+    private sealed interface Candidate {
+        val slotKey: String
+        data class Ann(val slide: AnnouncementSlide) : Candidate {
+            override val slotKey: String get() = announcementKey(slide.id)
+        }
+        data class Bi(val reg: BuiltInSlideRegistration) : Candidate {
+            override val slotKey: String get() = builtInKey(reg.id)
+        }
+    }
+
     fun build(
         announcements: List<AnnouncementSlide>,
-        builtIns: List<BuiltInSlideRegistration>
+        builtIns: List<BuiltInSlideRegistration>,
+        customOrder: List<String> = emptyList()
     ): SlideshowRotationPlan {
         val enabledAnnouncements = announcements
             .filter { it.enabled }
             .sortedBy { it.sortOrder }
         val enabledBuiltIns = builtIns.filter { it.enabled }
 
+        val defaultCandidates: List<Candidate> = buildList {
+            enabledAnnouncements.forEach { add(Candidate.Ann(it)) }
+            enabledBuiltIns.forEach { add(Candidate.Bi(it)) }
+        }
+
+        val orderedCandidates: List<Candidate> = if (customOrder.isEmpty()) {
+            defaultCandidates
+        } else {
+            val rank = HashMap<String, Int>(customOrder.size)
+            customOrder.forEachIndexed { idx, key ->
+                rank.putIfAbsent(key, idx)
+            }
+            defaultCandidates.withIndex()
+                .sortedWith(compareBy<IndexedValue<Candidate>> { rank[it.value.slotKey] ?: Int.MAX_VALUE }.thenBy { it.index })
+                .map { it.value }
+        }
+
         val runtimeItems = mutableListOf<RotationSlideItem>()
         val hiddenAnnouncements = mutableListOf<AnnouncementSlide>()
         val hiddenBuiltIns = mutableListOf<BuiltInSlideRegistration>()
         var slotsUsed = 0
 
-        for (slide in enabledAnnouncements) {
+        for (candidate in orderedCandidates) {
             if (slotsUsed < SlideBudget.MAX_ROTATION_SLIDES) {
-                runtimeItems.add(RotationSlideItem.Announcement(slide))
                 slotsUsed++
-            } else {
-                hiddenAnnouncements.add(slide)
-            }
-        }
+                when (candidate) {
+                    is Candidate.Ann -> {
+                        runtimeItems.add(RotationSlideItem.Announcement(candidate.slide))
+                    }
 
-        for (builtIn in enabledBuiltIns) {
-            if (slotsUsed < SlideBudget.MAX_ROTATION_SLIDES) {
-                // Built-in occupies 1 slot while enabled; skip at runtime if it has nothing to show
-                slotsUsed++
-                if (builtIn.hasContent) {
-                    runtimeItems.add(RotationSlideItem.BuiltIn(builtIn.id))
+                    is Candidate.Bi -> {
+                        // Built-in occupies 1 slot while enabled; skip at runtime if it has nothing to show
+                        if (candidate.reg.hasContent) {
+                            runtimeItems.add(RotationSlideItem.BuiltIn(candidate.reg.id))
+                        }
+                    }
                 }
             } else {
-                hiddenBuiltIns.add(builtIn)
+                when (candidate) {
+                    is Candidate.Ann -> hiddenAnnouncements.add(candidate.slide)
+                    is Candidate.Bi -> hiddenBuiltIns.add(candidate.reg)
+                }
             }
         }
 

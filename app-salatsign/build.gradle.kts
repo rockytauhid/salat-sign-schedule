@@ -7,6 +7,10 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
+roborazzi {
+    outputDir.set(file("src/test/snapshots"))
+}
+
 android {
     namespace = "com.salatsign.tv"
 

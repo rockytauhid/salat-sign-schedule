@@ -230,6 +230,8 @@ data class AppSettings(
     val mosqueIconPreset: MosqueIconPreset = MosqueIconPreset.DOME_CRESCENT,
     val mosqueFontPreset: MosqueFontPreset = MosqueFontPreset.MODERN_SANS,
     val scheduleDurationSeconds: Int = 60,
+    val returnToScheduleAfterEachSlide: Boolean = false,
+    val slideRotationOrder: List<String> = emptyList(),
     // Security / Admin PIN
     val homeModePinRequired: Boolean = false,
     val hasCustomPin: Boolean = false,

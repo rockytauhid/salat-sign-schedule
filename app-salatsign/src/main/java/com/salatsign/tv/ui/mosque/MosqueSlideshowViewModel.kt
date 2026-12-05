@@ -244,15 +244,20 @@ class MosqueSlideshowViewModel(
                             islamicCalendarHasContent = calendarSlideRows.isNotEmpty(),
                             quranVerseHasContent = quranRefs.isNotEmpty()
                         )
-                        val rotationPlan = SlideshowRotationBuilder.build(activeSlides, builtInRegistrations)
+                        val rotationPlan = SlideshowRotationBuilder.build(
+                            announcements = activeSlides,
+                            builtIns = builtInRegistrations,
+                            customOrder = settings.slideRotationOrder
+                        )
 
-                        val wallSlots = buildList {
-                            add(WallClockSlot(slotId = "schedule", durationSeconds = scheduleDuration))
-                            for (item in rotationPlan.runtimeItems) {
+                        val itemBySlotId = LinkedHashMap<String, Pair<Int, RotationSlideItem>>(rotationPlan.runtimeItems.size)
+                        val slideSlots = buildList {
+                            rotationPlan.runtimeItems.forEachIndexed { idx, item ->
+                                itemBySlotId[item.slotKey] = idx to item
                                 when (item) {
                                     is RotationSlideItem.Announcement -> add(
                                         WallClockSlot(
-                                            slotId = "announcement:${item.slide.id}",
+                                            slotId = item.slotKey,
                                             durationSeconds = item.slide.durationSeconds.coerceAtLeast(3)
                                         )
                                     )
@@ -260,14 +265,14 @@ class MosqueSlideshowViewModel(
                                     is RotationSlideItem.BuiltIn -> when (item.id) {
                                         BuiltInSlideId.ISLAMIC_CALENDAR -> add(
                                             WallClockSlot(
-                                                slotId = "builtin:ISLAMIC_CALENDAR",
+                                                slotId = item.slotKey,
                                                 durationSeconds = settings.islamicCalendarSlideDurationSeconds.coerceIn(10, 60)
                                             )
                                         )
 
                                         BuiltInSlideId.QURAN_VERSE -> add(
                                             WallClockSlot(
-                                                slotId = "builtin:QURAN_VERSE",
+                                                slotId = item.slotKey,
                                                 durationSeconds = WallClockSlideshowScheduler.resolveQuranSlotDurationSeconds(
                                                     settings.quranVerseDurationSeconds
                                                 )
@@ -278,18 +283,25 @@ class MosqueSlideshowViewModel(
                             }
                         }
 
+                        val wallSlots = WallClockSlideshowScheduler.buildSlots(
+                            scheduleDurationSeconds = scheduleDuration,
+                            slideSlots = slideSlots,
+                            returnToScheduleAfterEachSlide = settings.returnToScheduleAfterEachSlide
+                        )
+
                         val resolution = WallClockSlideshowScheduler.resolve(
                             epochSeconds = nowZoned.toEpochSecond(),
                             slots = wallSlots
                         )
 
-                        if (resolution == null || resolution.slotIndex == 0) {
+                        if (resolution == null || WallClockSlideshowScheduler.isScheduleSlotId(resolution.slotId)) {
                             activeQuranSlotKey = null
                             activeQuranSlide = null
                             _slideState.value = SlideState.PrayerSchedule(scheduleDuration)
                         } else {
-                            val rotationIndex = resolution.slotIndex - 1
-                            when (val item = rotationPlan.runtimeItems.getOrNull(rotationIndex)) {
+                            val resolvedEntry = itemBySlotId[resolution.slotId]
+                            val rotationIndex = resolvedEntry?.first ?: 0
+                            when (val item = resolvedEntry?.second) {
                                 is RotationSlideItem.Announcement -> {
                                     activeQuranSlotKey = null
                                     activeQuranSlide = null

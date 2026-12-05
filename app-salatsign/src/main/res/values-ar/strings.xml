@@ -48,6 +48,20 @@
     <string name="settings_slides_breakdown_none">لا توجد شرائح مفعلة (الجدول فقط)</string>
     <string name="settings_slides_builtin_islamic_calendar">التقويم الهجري</string>
     <string name="settings_slides_builtin_quran_verse">آية قرآنية</string>
+    <string name="settings_slides_return_to_schedule_title">العودة إلى جدول الصلاة بعد كل شريحة</string>
+    <string name="settings_slides_return_to_schedule_desc">يعرض جدول الصلاة الرئيسي بين كل إعلان وشريحة مدمجة.</string>
+    <string name="settings_slides_main_schedule_name">جدول الصلاة الرئيسي</string>
+    <string name="settings_slides_pinned_first">مثبت #1</string>
+    <string name="settings_slides_always_active">دائماً</string>
+    <string name="settings_slides_col_slide">الشريحة</string>
+    <string name="settings_slides_col_duration">المدة</string>
+    <string name="settings_slides_col_status">الحالة</string>
+    <string name="settings_slides_col_actions">الترتيب والإجراءات</string>
+    <string name="settings_slides_config_btn">إعداد</string>
+    <string name="settings_slides_move_up">تحريك لأعلى</string>
+    <string name="settings_slides_move_down">تحريك لأسفل</string>
+    <string name="settings_slides_disabled_library_header">المعطلة والمكتبة (خارج الدورة)</string>
+    <string name="settings_slides_cycle_preview">الدورة: %1$s</string>
 
     <!-- Offline Quran Verse Slide (SalatSign only) -->
     <string name="settings_section_quran_slide">شريحة الآية القرآنية</string>

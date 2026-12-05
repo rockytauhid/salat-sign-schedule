@@ -101,6 +101,8 @@ class SalatSignLocalServerTest {
         override suspend fun setMosqueIconPreset(preset: MosqueIconPreset) { state.value = state.value.copy(mosqueIconPreset = preset) }
         override suspend fun setMosqueFontPreset(preset: MosqueFontPreset) { state.value = state.value.copy(mosqueFontPreset = preset) }
         override suspend fun updateScheduleDuration(seconds: Int) { state.value = state.value.copy(scheduleDurationSeconds = seconds) }
+        override suspend fun setReturnToScheduleAfterEachSlide(enabled: Boolean) { state.value = state.value.copy(returnToScheduleAfterEachSlide = enabled) }
+        override suspend fun setSlideRotationOrder(order: List<String>) { state.value = state.value.copy(slideRotationOrder = order.map { it.trim() }.filter { it.isNotEmpty() }.distinct()) }
         override suspend fun setCustomPin(pin: String) {
             val hashed = PinHasher.createHashedPin(pin)
             state.value = state.value.copy(hasCustomPin = true, pinSaltHex = hashed.saltHex, pinHashHex = hashed.hashHex)

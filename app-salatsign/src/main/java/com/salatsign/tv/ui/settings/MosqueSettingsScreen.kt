@@ -91,6 +91,9 @@ fun MosqueSettingsScreen(
     onSetLanPinLoginEnabled: (Boolean) -> Unit = {},
     onSetPairedTokenExpiryDays: (Int) -> Unit = {},
     onSetScheduleDuration: (Int) -> Unit,
+    onSetReturnToScheduleAfterEachSlide: (Boolean) -> Unit = {},
+    onMoveRotationSlide: (String, Int) -> Unit = { _, _ -> },
+    onUpdateSlideDuration: (String, Int) -> Unit = { _, _ -> },
     onAddTextSlide: (String, String, Int, Boolean, SlideTextAlign, List<com.salatsign.tv.data.model.SlideTextLine>) -> Unit,
     onAddImageSlide: (String, String, Int) -> Unit,
     onUpdateSlide: (AnnouncementSlide) -> Unit = {},
@@ -157,7 +160,7 @@ fun MosqueSettingsScreen(
     }
 
     val builtIns = BuiltInSlideRegistry.registrationsFor(settings)
-    val rotationPlan = SlideshowRotationBuilder.build(slides, builtIns)
+    val rotationPlan = SlideshowRotationBuilder.build(slides, builtIns, settings.slideRotationOrder)
 
     val themeLabel = stringResource(settings.themeMode.labelRes())
     val clockShort = if (settings.is24HourFormat) "24h" else "12h"
@@ -292,6 +295,9 @@ fun MosqueSettingsScreen(
                         slideLimitError = slideLimitError,
                         allQuranVerses = allQuranVerses,
                         onUpdateScheduleDuration = onSetScheduleDuration,
+                        onSetReturnToScheduleAfterEachSlide = onSetReturnToScheduleAfterEachSlide,
+                        onMoveRotationSlide = onMoveRotationSlide,
+                        onUpdateSlideDuration = onUpdateSlideDuration,
                         onAddImageSlideClick = { canEnable ->
                             onClearSlideLimitError()
                             addSlideCanEnable = canEnable

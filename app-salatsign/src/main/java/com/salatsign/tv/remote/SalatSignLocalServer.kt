@@ -831,6 +831,8 @@ class SalatSignLocalServer(
             mosqueFontPreset = settings.mosqueFontPreset.name,
             appLanguage = settings.appLanguage.name,
             scheduleDurationSeconds = settings.scheduleDurationSeconds,
+            returnToScheduleAfterEachSlide = settings.returnToScheduleAfterEachSlide,
+            slideRotationOrder = settings.slideRotationOrder,
             hijriOffsetDays = settings.hijriOffsetDays,
             hijriChangeAtMidnight = settings.hijriChangeAtMidnight,
             is24HourFormat = settings.is24HourFormat,
@@ -1965,6 +1967,8 @@ class SalatSignLocalServer(
             madhab = s.madhab,
             themeMode = s.themeMode.name,
             scheduleDurationSeconds = s.scheduleDurationSeconds,
+            returnToScheduleAfterEachSlide = s.returnToScheduleAfterEachSlide,
+            slideRotationOrder = s.slideRotationOrder,
             hijriOffsetDays = s.hijriOffsetDays,
             hijriChangeAtMidnight = s.hijriChangeAtMidnight,
             is24HourFormat = s.is24HourFormat,
@@ -2207,6 +2211,8 @@ class SalatSignLocalServer(
             }
         }
         patch.scheduleDurationSeconds?.let { settingsRepository.updateScheduleDuration(it.coerceIn(10, 600)) }
+        patch.returnToScheduleAfterEachSlide?.let { settingsRepository.setReturnToScheduleAfterEachSlide(it) }
+        patch.slideRotationOrder?.let { settingsRepository.setSlideRotationOrder(it) }
         patch.hijriOffsetDays?.let { settingsRepository.updateHijriOffset(it.coerceIn(-2, 2)) }
         patch.hijriChangeAtMidnight?.let { settingsRepository.setHijriChangeAtMidnight(it) }
         patch.is24HourFormat?.let { settingsRepository.set24HourFormat(it) }

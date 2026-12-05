@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">SalatSchedule</string>
+    <string name="app_name" translatable="false">Salat Schedule</string>
 
     <!-- Adhan Audio Preview Controls (SalatSchedule only) -->
     <string name="settings_adhan_test_label">Test Adhan Audio</string>
@@ -25,7 +25,14 @@
     <string name="settings_screensaver_btn_preview">Preview Screensaver</string>
     <string name="settings_screensaver_btn_help">How to Set as Screensaver</string>
     <string name="settings_screensaver_help_title">How to Set as TV Screensaver</string>
-    <string name="settings_screensaver_help_android_tv">On Android TV (e.g. Sony Bravia): open Settings → Device Preferences → Screen saver → Screen saver, then choose SalatSchedule.</string>
+    <string name="settings_screensaver_help_android_tv">On Android TV (e.g. Sony Bravia): open Settings → Device Preferences → Screen saver → Screen saver, then choose Salat Schedule.</string>
     <string name="settings_screensaver_help_google_tv">On newer Google TV devices that hide third-party screensavers, see docs/SCREENSAVER.md for the one-time ADB command. Stock Amazon Fire TV does not support third-party Android DreamService screensavers.</string>
     <string name="settings_screensaver_open_tv_settings">Open TV Screen Saver Settings</string>
+    <string name="settings_screensaver_col_slide">Slide</string>
+    <string name="settings_screensaver_col_duration">Duration</string>
+    <string name="settings_screensaver_col_status">Status</string>
+    <string name="settings_screensaver_status_active">Active</string>
+    <string name="settings_screensaver_status_disabled">Disabled</string>
+    <string name="settings_screensaver_duration_auto">Auto</string>
+    <string name="settings_screensaver_cycle_preview">Cycle: %1$s</string>
 </resources>

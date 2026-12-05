@@ -23,7 +23,14 @@
     <string name="settings_screensaver_btn_preview">Pratinjau Screensaver</string>
     <string name="settings_screensaver_btn_help">Cara Mengatur Screensaver</string>
     <string name="settings_screensaver_help_title">Cara Mengatur Screensaver TV</string>
-    <string name="settings_screensaver_help_android_tv">Di Android TV (mis. Sony Bravia): buka Pengaturan → Preferensi Perangkat → Pengaman Layar → Pengaman Layar, lalu pilih SalatSchedule.</string>
+    <string name="settings_screensaver_help_android_tv">Di Android TV (mis. Sony Bravia): buka Pengaturan → Preferensi Perangkat → Pengaman Layar → Pengaman Layar, lalu pilih Salat Schedule.</string>
     <string name="settings_screensaver_help_google_tv">Di perangkat Google TV baru yang menyembunyikan screensaver pihak ketiga, lihat docs/SCREENSAVER.md untuk perintah ADB satu kali. Amazon Fire TV bawaan tidak mendukung DreamService pihak ketiga.</string>
     <string name="settings_screensaver_open_tv_settings">Buka Pengaturan Pengaman Layar TV</string>
+    <string name="settings_screensaver_col_slide">Slide</string>
+    <string name="settings_screensaver_col_duration">Durasi</string>
+    <string name="settings_screensaver_col_status">Status</string>
+    <string name="settings_screensaver_status_active">Aktif</string>
+    <string name="settings_screensaver_status_disabled">Nonaktif</string>
+    <string name="settings_screensaver_duration_auto">Otomatis</string>
+    <string name="settings_screensaver_cycle_preview">Siklus: %1$s</string>
 </resources>

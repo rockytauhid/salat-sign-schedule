@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -795,8 +796,51 @@ private fun HomeScreensaverPane(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val durations = listOf(10, 15, 20, 30, 45, 60)
-    val cardShape = RoundedCornerShape(12.dp)
-    val chipShape = RoundedCornerShape(8.dp)
+    val cardShape = RoundedCornerShape(10.dp)
+    val chipShape = RoundedCornerShape(6.dp)
+    val autoLabel = stringResource(AppR.string.settings_screensaver_duration_auto)
+
+    fun nextPreset(current: Int): Int {
+        val idx = durations.indexOf(current)
+        return if (idx < 0) durations.first() else durations[(idx + 1) % durations.size]
+    }
+
+    data class ScreensaverRowSpec(
+        val tag: String,
+        val title: String,
+        val durationText: String,
+        val enabled: Boolean,
+        val onCycleDuration: (() -> Unit)?,
+        val onToggle: () -> Unit
+    )
+
+    val rows = listOf(
+        ScreensaverRowSpec(
+            tag = "SCH",
+            title = stringResource(AppR.string.settings_screensaver_slide_schedule),
+            durationText = "${settings.screensaverScheduleDurationSeconds}s",
+            enabled = settings.screensaverScheduleEnabled,
+            onCycleDuration = { onSetScheduleDuration(nextPreset(settings.screensaverScheduleDurationSeconds)) },
+            onToggle = { onSetScheduleEnabled(!settings.screensaverScheduleEnabled) }
+        ),
+        ScreensaverRowSpec(
+            tag = "CAL",
+            title = stringResource(AppR.string.settings_screensaver_slide_calendar),
+            durationText = "${settings.screensaverCalendarDurationSeconds}s",
+            enabled = settings.screensaverCalendarEnabled,
+            onCycleDuration = { onSetCalendarDuration(nextPreset(settings.screensaverCalendarDurationSeconds)) },
+            onToggle = { onSetCalendarEnabled(!settings.screensaverCalendarEnabled) }
+        ),
+        ScreensaverRowSpec(
+            tag = "QUR",
+            title = stringResource(AppR.string.settings_screensaver_slide_quran),
+            durationText = autoLabel,
+            enabled = settings.screensaverQuranEnabled,
+            onCycleDuration = null,
+            onToggle = { onSetQuranEnabled(!settings.screensaverQuranEnabled) }
+        )
+    )
+    val activeRows = rows.filter { it.enabled }
 
     Text(
         text = stringResource(AppR.string.settings_screensaver_section),
@@ -821,16 +865,19 @@ private fun HomeScreensaverPane(
             modifier = Modifier.weight(1f)
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.PlayArrow,
                     contentDescription = null,
                     tint = colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(18.dp)
                 )
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = stringResource(AppR.string.settings_screensaver_btn_preview),
                     style = TvTypography.ButtonText.copy(fontSize = 14.sp, color = colorScheme.onSurface)
@@ -847,16 +894,19 @@ private fun HomeScreensaverPane(
             modifier = Modifier.weight(1f)
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.Center
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.HelpOutline,
                     contentDescription = null,
                     tint = colorScheme.secondary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(18.dp)
                 )
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = stringResource(AppR.string.settings_screensaver_btn_help),
                     style = TvTypography.ButtonText.copy(fontSize = 14.sp, color = colorScheme.onSurface)
@@ -865,136 +915,167 @@ private fun HomeScreensaverPane(
         }
     }
 
-    // Slide 1: Prayer Schedule toggle + duration
-    ScreensaverSlideToggleCard(
-        title = stringResource(AppR.string.settings_screensaver_slide_schedule),
-        enabled = settings.screensaverScheduleEnabled,
-        onToggle = { onSetScheduleEnabled(!settings.screensaverScheduleEnabled) }
+    // Live cycle preview (matches SalatSign rotation table style)
+    val cycleSummary = activeRows.joinToString(" → ") { "${it.title} (${it.durationText})" }
+    Text(
+        text = stringResource(AppR.string.settings_screensaver_cycle_preview, cycleSummary),
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        style = TvTypography.BodyLabel.copy(fontSize = 12.sp, color = colorScheme.onSurface.copy(alpha = 0.72f))
     )
-    if (settings.screensaverScheduleEnabled) {
-        ScreensaverDurationRow(
-            selectedSeconds = settings.screensaverScheduleDurationSeconds,
-            durations = durations,
-            chipShape = chipShape,
-            onSelect = onSetScheduleDuration
-        )
-    }
 
-    // Slide 2: Islamic Calendar toggle + duration
-    ScreensaverSlideToggleCard(
-        title = stringResource(AppR.string.settings_screensaver_slide_calendar),
-        enabled = settings.screensaverCalendarEnabled,
-        onToggle = { onSetCalendarEnabled(!settings.screensaverCalendarEnabled) }
-    )
-    if (settings.screensaverCalendarEnabled) {
-        ScreensaverDurationRow(
-            selectedSeconds = settings.screensaverCalendarDurationSeconds,
-            durations = durations,
-            chipShape = chipShape,
-            onSelect = onSetCalendarDuration
-        )
-    }
+    // Unified Screensaver Rotation Table (visual parity with SalatSign)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colorScheme.surface, RoundedCornerShape(12.dp))
+            .border(1.dp, colorScheme.onSurface.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "#",
+                style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.6f)),
+                modifier = Modifier.width(34.dp)
+            )
+            Text(
+                text = stringResource(AppR.string.settings_screensaver_col_slide),
+                style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.6f)),
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = stringResource(AppR.string.settings_screensaver_col_duration),
+                style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.6f)),
+                modifier = Modifier.width(96.dp),
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = stringResource(AppR.string.settings_screensaver_col_status),
+                style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.6f)),
+                modifier = Modifier.width(96.dp),
+                textAlign = TextAlign.Center
+            )
+        }
 
-    // Slide 3: Quran Verse toggle (Auto duration)
-    ScreensaverSlideToggleCard(
-        title = stringResource(AppR.string.settings_screensaver_slide_quran),
-        enabled = settings.screensaverQuranEnabled,
-        onToggle = { onSetQuranEnabled(!settings.screensaverQuranEnabled) }
-    )
+        var activeIndex = 0
+        for (row in rows) {
+            val posText = if (row.enabled) {
+                activeIndex++
+                "$activeIndex"
+            } else {
+                "—"
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        if (row.enabled) colorScheme.surfaceVariant.copy(alpha = 0.55f) else colorScheme.background.copy(alpha = 0.4f),
+                        RoundedCornerShape(8.dp)
+                    )
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = posText,
+                    style = TvTypography.BodyLabel.copy(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (row.enabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.45f)
+                    ),
+                    modifier = Modifier.width(34.dp)
+                )
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .background(colorScheme.background, RoundedCornerShape(4.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = row.tag,
+                            style = TvTypography.BodyLabel.copy(
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (row.enabled) colorScheme.secondary else colorScheme.onSurface.copy(alpha = 0.5f)
+                            )
+                        )
+                    }
+                    Text(
+                        text = row.title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TvTypography.BodyLabel.copy(
+                            fontSize = 14.sp,
+                            color = if (row.enabled) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.65f)
+                        )
+                    )
+                }
+
+                Box(modifier = Modifier.width(96.dp), contentAlignment = Alignment.Center) {
+                    if (row.onCycleDuration != null && row.enabled) {
+                        Surface(
+                            onClick = row.onCycleDuration,
+                            shape = ClickableSurfaceDefaults.shape(chipShape),
+                            scale = tvSurfaceScale(1.03f),
+                            colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
+                            border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
+                        ) {
+                            Text(
+                                text = row.durationText,
+                                style = TvTypography.BodyLabel.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = row.durationText,
+                            style = TvTypography.BodyLabel.copy(
+                                fontSize = 12.sp,
+                                color = colorScheme.onSurface.copy(alpha = if (row.enabled) 0.78f else 0.5f)
+                            )
+                        )
+                    }
+                }
+
+                Box(modifier = Modifier.width(96.dp), contentAlignment = Alignment.Center) {
+                    Surface(
+                        onClick = row.onToggle,
+                        shape = ClickableSurfaceDefaults.shape(chipShape),
+                        scale = tvSurfaceScale(1.03f),
+                        colors = tvSelectableSurfaceColors(selected = row.enabled, containerColor = colorScheme.background),
+                        border = tvSelectableSurfaceBorder(selected = row.enabled, shape = chipShape)
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (row.enabled) AppR.string.settings_screensaver_status_active
+                                else AppR.string.settings_screensaver_status_disabled
+                            ),
+                            style = TvTypography.BodyLabel.copy(
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (row.enabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.75f)
+                            ),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
 
     Text(
         text = stringResource(AppR.string.settings_screensaver_min_one_note),
         style = TvTypography.BodyLabel.copy(fontSize = 12.sp, color = colorScheme.onSurface.copy(alpha = 0.65f))
     )
-}
-
-@Composable
-private fun ScreensaverSlideToggleCard(
-    title: String,
-    enabled: Boolean,
-    onToggle: () -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(12.dp)
-    Card(
-        onClick = onToggle,
-        colors = CardDefaults.colors(
-            containerColor = if (enabled) colorScheme.surfaceVariant else colorScheme.surface,
-            focusedContainerColor = colorScheme.surfaceVariant
-        ),
-        shape = CardDefaults.shape(shape),
-        scale = tvCardScale(1.0f),
-        border = tvSelectableCardBorder(selected = enabled, shape = shape),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = title,
-                style = TvTypography.CardTitle.copy(fontSize = 15.sp, color = colorScheme.onSurface)
-            )
-            Box(
-                modifier = Modifier
-                    .background(
-                        if (enabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.16f),
-                        RoundedCornerShape(8.dp)
-                    )
-                    .padding(horizontal = 12.dp, vertical = 5.dp)
-            ) {
-                Text(
-                    text = if (enabled) "On" else "Off",
-                    style = TvTypography.ButtonText.copy(
-                        fontSize = 12.sp,
-                        color = if (enabled) Color.White else colorScheme.onSurface
-                    )
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ScreensaverDurationRow(
-    selectedSeconds: Int,
-    durations: List<Int>,
-    chipShape: RoundedCornerShape,
-    onSelect: (Int) -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(start = 8.dp)
-    ) {
-        Text(
-            text = stringResource(AppR.string.settings_screensaver_duration_label),
-            style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.75f))
-        )
-        for (secs in durations) {
-            val isSel = selectedSeconds == secs
-            Surface(
-                onClick = { onSelect(secs) },
-                shape = ClickableSurfaceDefaults.shape(chipShape),
-                scale = tvSurfaceScale(1.03f),
-                colors = tvSelectableSurfaceColors(selected = isSel),
-                border = tvSelectableSurfaceBorder(selected = isSel, shape = chipShape)
-            ) {
-                Text(
-                    text = "${secs}s",
-                    style = TvTypography.ButtonText.copy(
-                        fontSize = 13.sp,
-                        color = if (isSel) colorScheme.primary else colorScheme.onSurface
-                    ),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                )
-            }
-        }
-    }
 }
 
 @Composable

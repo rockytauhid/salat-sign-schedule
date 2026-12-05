@@ -76,4 +76,47 @@ class WallClockSlideshowSchedulerTest {
         assertEquals(30, WallClockSlideshowScheduler.resolveQuranSlotDurationSeconds(30))
         assertEquals(90, WallClockSlideshowScheduler.resolveQuranSlotDurationSeconds(120))
     }
+
+    @Test
+    fun buildSlots_interleavesScheduleAfterEachSlideOnlyWhenEnabledAndMultipleSlides() {
+        val single = listOf(WallClockSlot("announcement:a1", 15))
+        val multi = listOf(
+            WallClockSlot("builtin:QURAN_VERSE", 25),
+            WallClockSlot("announcement:a1", 15),
+            WallClockSlot("builtin:ISLAMIC_CALENDAR", 20)
+        )
+
+        // 0 slides -> single schedule slot
+        assertEquals(
+            listOf("schedule"),
+            WallClockSlideshowScheduler.buildSlots(60, emptyList(), returnToScheduleAfterEachSlide = true).map { it.slotId }
+        )
+
+        // 1 slide -> never inserts duplicate consecutive schedule
+        assertEquals(
+            listOf("schedule", "announcement:a1"),
+            WallClockSlideshowScheduler.buildSlots(60, single, returnToScheduleAfterEachSlide = true).map { it.slotId }
+        )
+
+        // Multiple slides, OFF -> schedule once at front
+        assertEquals(
+            listOf("schedule", "builtin:QURAN_VERSE", "announcement:a1", "builtin:ISLAMIC_CALENDAR"),
+            WallClockSlideshowScheduler.buildSlots(60, multi, returnToScheduleAfterEachSlide = false).map { it.slotId }
+        )
+
+        // Multiple slides, ON -> interleaved schedule before every slide
+        val interleaved = WallClockSlideshowScheduler.buildSlots(60, multi, returnToScheduleAfterEachSlide = true)
+        assertEquals(
+            listOf(
+                "schedule:0", "builtin:QURAN_VERSE",
+                "schedule:1", "announcement:a1",
+                "schedule:2", "builtin:ISLAMIC_CALENDAR"
+            ),
+            interleaved.map { it.slotId }
+        )
+        assertEquals(listOf(60, 25, 60, 15, 60, 20), interleaved.map { it.durationSeconds })
+        assertEquals(true, WallClockSlideshowScheduler.isScheduleSlotId("schedule"))
+        assertEquals(true, WallClockSlideshowScheduler.isScheduleSlotId("schedule:1"))
+        assertEquals(false, WallClockSlideshowScheduler.isScheduleSlotId("announcement:a1"))
+    }
 }

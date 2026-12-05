@@ -161,6 +161,15 @@ class FakeSettingsRepository(
         state.value = state.value.copy(scheduleDurationSeconds = seconds)
     }
 
+    override suspend fun setReturnToScheduleAfterEachSlide(enabled: Boolean) {
+        state.value = state.value.copy(returnToScheduleAfterEachSlide = enabled)
+    }
+
+    override suspend fun setSlideRotationOrder(order: List<String>) {
+        val cleaned = order.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        state.value = state.value.copy(slideRotationOrder = cleaned)
+    }
+
     override suspend fun setCustomPin(pin: String) {
         val hashed = PinHasher.createHashedPin(pin)
         state.value = state.value.copy(hasCustomPin = true, pinSaltHex = hashed.saltHex, pinHashHex = hashed.hashHex)

@@ -97,6 +97,35 @@ class SlideBudgetTest {
     }
 
     @Test
+    fun customRotationOrder_freelyMixesAnnouncementsAndBuiltIns_andAppendsNewSlides() {
+        val slides = listOf(
+            slide("a1", enabled = true, sortOrder = 1),
+            slide("a2", enabled = true, sortOrder = 2)
+        )
+        val builtIns = listOf(
+            BuiltInSlideRegistration(BuiltInSlideId.ISLAMIC_CALENDAR, enabled = true, hasContent = true),
+            BuiltInSlideRegistration(BuiltInSlideId.QURAN_VERSE, enabled = true, hasContent = true)
+        )
+        val customOrder = listOf(
+            SlideshowRotationBuilder.builtInKey(BuiltInSlideId.QURAN_VERSE),
+            SlideshowRotationBuilder.announcementKey("a2"),
+            SlideshowRotationBuilder.builtInKey(BuiltInSlideId.ISLAMIC_CALENDAR)
+            // a1 intentionally omitted -> should append cleanly at the end
+        )
+
+        val plan = SlideshowRotationBuilder.build(slides, builtIns, customOrder)
+        assertEquals(
+            listOf(
+                "builtin:QURAN_VERSE",
+                "announcement:a2",
+                "builtin:ISLAMIC_CALENDAR",
+                "announcement:a1"
+            ),
+            plan.runtimeItems.map { it.slotKey }
+        )
+    }
+
+    @Test
     fun emptyBuiltIn_skippedAtRuntime_butStillConsumesItsSlot() {
         val slides = (1..5).map { slide("a$it", enabled = true, sortOrder = it) }
         val builtIns = listOf(

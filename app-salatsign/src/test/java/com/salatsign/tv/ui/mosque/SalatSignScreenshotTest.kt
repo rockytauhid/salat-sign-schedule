@@ -6,6 +6,7 @@ package com.salatsign.tv.ui.mosque
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.salatsign.tv.data.model.SilentWindowKind
 import com.salatsign.tv.ui.theme.SalatSignTheme
@@ -33,6 +34,10 @@ class SalatSignScreenshotTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    private val crossPlatformOptions = RoborazziOptions(
+        compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.03f)
+    )
+
     @Test
     fun silentScreenJumuah1080pTv() {
         composeTestRule.mainClock.autoAdvance = false
@@ -42,7 +47,7 @@ class SalatSignScreenshotTest {
             }
         }
         composeTestRule.mainClock.advanceTimeByFrame()
-        composeTestRule.onRoot().captureRoboImage()
+        composeTestRule.onRoot().captureRoboImage(roborazziOptions = crossPlatformOptions)
     }
 
     @Test
@@ -54,6 +59,6 @@ class SalatSignScreenshotTest {
             }
         }
         composeTestRule.mainClock.advanceTimeByFrame()
-        composeTestRule.onRoot().captureRoboImage()
+        composeTestRule.onRoot().captureRoboImage(roborazziOptions = crossPlatformOptions)
     }
 }

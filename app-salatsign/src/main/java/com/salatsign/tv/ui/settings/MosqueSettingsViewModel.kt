@@ -26,6 +26,7 @@ import com.salatsign.tv.engine.QuranShuffleBag
 import com.salatsign.tv.engine.QuranVerseRepository
 import com.salatsign.tv.engine.SilentScreenCalculator
 import com.salatsign.tv.engine.SlideBudget
+import com.salatsign.tv.engine.SlideshowRotationBuilder
 import com.salatsign.tv.remote.PhoneControllerBridge
 import com.salatsign.tv.security.ActivePairingCode
 import com.salatsign.tv.security.RemoteRole
@@ -154,6 +155,42 @@ class MosqueSettingsViewModel(
 
     fun setScheduleDuration(seconds: Int) {
         viewModelScope.launch { repository.updateScheduleDuration(seconds) }
+    }
+
+    fun setReturnToScheduleAfterEachSlide(enabled: Boolean) {
+        viewModelScope.launch { repository.setReturnToScheduleAfterEachSlide(enabled) }
+    }
+
+    fun setSlideRotationOrder(order: List<String>) {
+        viewModelScope.launch { repository.setSlideRotationOrder(order) }
+    }
+
+    fun moveRotationSlide(slotKey: String, delta: Int) {
+        val currentSettings = settings.value
+        val currentSlides = contentRepository.slidesFlow.value.slides
+        val builtIns = BuiltInSlideRegistry.registrationsFor(currentSettings)
+        val plan = SlideshowRotationBuilder.build(
+            announcements = currentSlides,
+            builtIns = builtIns,
+            customOrder = currentSettings.slideRotationOrder
+        )
+        val orderedKeys = plan.runtimeItems.map { it.slotKey }.toMutableList()
+        val fromIdx = orderedKeys.indexOf(slotKey)
+        if (fromIdx < 0) return
+        val toIdx = (fromIdx + delta).coerceIn(0, orderedKeys.lastIndex)
+        if (fromIdx == toIdx) return
+        val moved = orderedKeys.removeAt(fromIdx)
+        orderedKeys.add(toIdx, moved)
+        viewModelScope.launch { repository.setSlideRotationOrder(orderedKeys) }
+    }
+
+    fun updateSlideDuration(slideId: String, durationSeconds: Int) {
+        val current = contentRepository.slidesFlow.value.slides.firstOrNull { it.id == slideId } ?: return
+        viewModelScope.launch {
+            contentRepository.updateSlide(
+                current.copy(durationSeconds = durationSeconds.coerceIn(3, 120))
+            )
+        }
     }
 
     fun clearSlides() {

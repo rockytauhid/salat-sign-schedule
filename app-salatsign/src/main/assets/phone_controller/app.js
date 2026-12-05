@@ -175,6 +175,9 @@ async function loadAll() {
     document.getElementById('quranEnabled').value = String(!!d.quranVerseEnabled);
     document.getElementById('quranTrans').value = String(d.quranShowTranslation !== false);
     document.getElementById('quranDur').value = String(d.quranVerseDurationSeconds || 0);
+    window.__cachedSettings = d;
+    const retEl = document.getElementById('returnToScheduleSelect');
+    if (retEl) retEl.value = String(!!d.returnToScheduleAfterEachSlide);
 
     document.getElementById('silentJumuahEnabled').value = String(d.silentJumuahEnabled !== false);
     document.getElementById('silentJumuahLead').value = String(d.silentJumuahLeadMinutes ?? 5);
@@ -192,6 +195,7 @@ async function loadAll() {
     b.textContent = used + ' / ' + max + ' active';
     b.className = 'pill ' + (used >= max ? 'warn' : 'idle');
     renderSlides(cachedSlides);
+    renderRotationOrder(cachedSlides, window.__cachedSettings || {});
   }
   await loadNoticeAndPeers();
 }
@@ -438,6 +442,138 @@ function enforceBodyLines() {
   }
   const lineCount = ta.value ? ta.value.split('\n').length : 1;
   document.getElementById('bodyCounter').textContent = lineCount + '/6 rows • ' + ta.value.length + '/400 chars';
+}
+
+function buildOrderedActiveRotation(slides, settings) {
+  const candidates = [];
+  (slides || []).filter(s => s.enabled).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).forEach(s => {
+    candidates.push({
+      slotKey: 'announcement:' + s.id,
+      tag: s.type === 'IMAGE' ? 'IMG' : 'TXT',
+      title: s.title || '(Untitled)',
+      durationText: (s.durationSeconds || 15) + 's'
+    });
+  });
+  if (settings.islamicCalendarSlideEnabled) {
+    candidates.push({
+      slotKey: 'builtin:ISLAMIC_CALENDAR',
+      tag: 'CAL',
+      title: 'Islamic Calendar',
+      durationText: (settings.islamicCalendarSlideDurationSeconds || 20) + 's'
+    });
+  }
+  if (settings.quranVerseEnabled) {
+    const qDur = settings.quranVerseDurationSeconds || 0;
+    candidates.push({
+      slotKey: 'builtin:QURAN_VERSE',
+      tag: 'QUR',
+      title: 'Quran Verse',
+      durationText: qDur <= 0 ? 'Auto' : (qDur + 's')
+    });
+  }
+  const customOrder = Array.isArray(settings.slideRotationOrder) ? settings.slideRotationOrder : [];
+  if (customOrder.length) {
+    const rank = new Map();
+    customOrder.forEach((k, idx) => { if (!rank.has(k)) rank.set(k, idx); });
+    candidates.sort((a, b) => {
+      const ra = rank.has(a.slotKey) ? rank.get(a.slotKey) : Number.MAX_SAFE_INTEGER;
+      const rb = rank.has(b.slotKey) ? rank.get(b.slotKey) : Number.MAX_SAFE_INTEGER;
+      return ra - rb;
+    });
+  }
+  return candidates.slice(0, 6);
+}
+
+function renderRotationOrder(slides, settings) {
+  const list = document.getElementById('rotationOrderList');
+  const preview = document.getElementById('cyclePreview');
+  if (!list) return;
+  const schedDur = settings.scheduleDurationSeconds || 60;
+  const active = buildOrderedActiveRotation(slides, settings);
+
+  if (preview) {
+    const schedToken = 'Schedule (' + schedDur + 's)';
+    const tokens = [];
+    if (!active.length) {
+      tokens.push(schedToken);
+    } else if (settings.returnToScheduleAfterEachSlide && active.length >= 2) {
+      active.forEach(item => {
+        tokens.push(schedToken);
+        tokens.push(item.title + ' (' + item.durationText + ')');
+      });
+    } else {
+      tokens.push(schedToken);
+      active.forEach(item => tokens.push(item.title + ' (' + item.durationText + ')'));
+    }
+    preview.textContent = 'Cycle: ' + tokens.join(' → ');
+  }
+
+  list.innerHTML = '';
+  const pinned = document.createElement('div');
+  pinned.className = 'item-box';
+  pinned.innerHTML = '<div class="flex-between"><div><strong>#1 🔒 Main Prayer Schedule</strong><div class="meta">Pinned #1 • ' + schedDur + 's</div></div><span class="pill idle">Always</span></div>';
+  list.appendChild(pinned);
+
+  active.forEach((item, idx) => {
+    const box = document.createElement('div');
+    box.className = 'item-box';
+    const top = document.createElement('div');
+    top.className = 'flex-between';
+    const info = document.createElement('div');
+    info.innerHTML = '<strong>#' + (idx + 2) + ' [' + escapeHtml(item.tag) + '] ' + escapeHtml(item.title) + '</strong>' +
+      '<div class="meta">' + escapeHtml(item.durationText) + '</div>';
+    const actions = document.createElement('div');
+    actions.className = 'flex-gap';
+    if (active.length >= 2) {
+      const upBtn = document.createElement('button');
+      upBtn.className = 'sm secondary';
+      upBtn.textContent = '▲';
+      upBtn.disabled = idx === 0;
+      upBtn.onclick = () => moveRotationSlide(item.slotKey, -1);
+
+      const downBtn = document.createElement('button');
+      downBtn.className = 'sm secondary';
+      downBtn.textContent = '▼';
+      downBtn.disabled = idx === active.length - 1;
+      downBtn.onclick = () => moveRotationSlide(item.slotKey, +1);
+
+      actions.appendChild(upBtn);
+      actions.appendChild(downBtn);
+    }
+    top.appendChild(info);
+    top.appendChild(actions);
+    box.appendChild(top);
+    list.appendChild(box);
+  });
+}
+
+async function onReturnToScheduleChange() {
+  const enabled = document.getElementById('returnToScheduleSelect').value === 'true';
+  const res = await api('/api/v1/settings', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ returnToScheduleAfterEachSlide: enabled })
+  });
+  showMsg(res.ok ? 'Rotation mode updated.' : (res.data.message || 'Update failed.'), res.ok);
+  if (res.ok) await loadAll();
+}
+
+async function moveRotationSlide(slotKey, delta) {
+  const active = buildOrderedActiveRotation(cachedSlides, window.__cachedSettings || {});
+  const keys = active.map(i => i.slotKey);
+  const from = keys.indexOf(slotKey);
+  if (from < 0) return;
+  const to = Math.max(0, Math.min(keys.length - 1, from + delta));
+  if (from === to) return;
+  const [moved] = keys.splice(from, 1);
+  keys.splice(to, 0, moved);
+  const res = await api('/api/v1/settings', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ slideRotationOrder: keys })
+  });
+  showMsg(res.ok ? 'Slide order updated.' : (res.data.message || 'Reorder failed.'), res.ok);
+  if (res.ok) await loadAll();
 }
 
 function renderSlides(slides) {
@@ -1106,6 +1242,7 @@ const __clickHandlers = {
 };
 const __changeHandlers = {
   "37": () => { onJumuahModeChange(); },
+  "43": () => { onReturnToScheduleChange(); },
 };
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-evt-click]');
