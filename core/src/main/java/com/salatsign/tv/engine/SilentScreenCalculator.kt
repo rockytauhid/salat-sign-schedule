@@ -119,7 +119,10 @@ object SilentScreenCalculator {
                     if (iqamahMins <= 0) continue
                     event.at.plusMinutes(iqamahMins.toLong())
                 }
-                SilentAnchor.ADHAN -> event.at
+
+                SilentAnchor.ADHAN -> {
+                    event.at
+                }
             }
 
             val start = anchorTime.minusMinutes(cfg.leadMinutes.toLong())

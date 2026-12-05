@@ -404,8 +404,12 @@ fun MosqueSettingsScreen(
                 onFileImported = { fileName ->
                     recordInteraction()
                     when (activePickerKind) {
-                        ImportKind.MOSQUE_LOGO -> onSetCustomLogo(fileName)
+                        ImportKind.MOSQUE_LOGO -> {
+                            onSetCustomLogo(fileName)
+                        }
+
                         ImportKind.CUSTOM_ADHAN -> {}
+
                         ImportKind.SLIDE_IMAGE -> {
                             if (pickingReplacementForImageEdit && editingImageSlide != null) {
                                 editingImageSlide = editingImageSlide!!.copy(imageFile = fileName)
@@ -414,6 +418,7 @@ fun MosqueSettingsScreen(
                                 pendingImageSlideFile = fileName
                             }
                         }
+
                         null -> {}
                     }
                     activePickerKind = null

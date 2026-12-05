@@ -72,6 +72,7 @@ object JumuahCalculator {
                     ZonedDateTime.of(date, local, config.zoneId)
                 }.ifEmpty { listOf(calculatedZuhr) }.sorted()
             }
+
             JumuahMode.AFTER_ZUHR -> {
                 nonBlank.mapNotNull { offsetStr ->
                     val minutes = offsetStr.trim().toIntOrNull() ?: return@mapNotNull null

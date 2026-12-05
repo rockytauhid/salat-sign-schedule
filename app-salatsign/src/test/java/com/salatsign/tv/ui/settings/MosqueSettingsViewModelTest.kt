@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Rocky Adam Tauhid and SalatSign contributors
+
+package com.salatsign.tv.ui.settings
+
+import com.salatsign.tv.data.model.AppSettings
+import com.salatsign.tv.remote.PhoneControllerBridge
+import com.salatsign.tv.security.ActivePairingCode
+import com.salatsign.tv.security.RemoteRole
+import com.salatsign.tv.testing.FakeContentRepository
+import com.salatsign.tv.testing.FakeQuranVerseRepository
+import com.salatsign.tv.testing.FakeSettingsRepository
+import com.salatsign.tv.testing.MainDispatcherRule
+import com.salatsign.tv.testing.MutableAppClock
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.time.Instant
+import java.time.ZoneId
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MosqueSettingsViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private class FakePhoneControllerBridge : PhoneControllerBridge {
+        private val _isRunning = MutableStateFlow(false)
+        override val isRunning: StateFlow<Boolean> = _isRunning
+        private val _controllerUrl = MutableStateFlow<String?>(null)
+        override val controllerUrl: StateFlow<String?> = _controllerUrl
+        var revokedNotifications = 0
+
+        override fun setEnabled(enabled: Boolean) {
+            _isRunning.value = enabled
+        }
+
+        override fun generatePairingCode(role: RemoteRole): ActivePairingCode =
+            ActivePairingCode(
+                code = "123456",
+                role = role,
+                createdAtEpochMillis = 1_000L,
+                expiresAtEpochMillis = 61_000L
+            )
+
+        override fun cancelPairingCode() {}
+
+        override fun notifyDeviceRevoked() {
+            revokedNotifications++
+        }
+    }
+
+    @Test
+    fun enforcesSixSlideRotationBudgetAcrossAnnouncementsAndBuiltIns() = runTest {
+        val settingsRepo = FakeSettingsRepository(
+            AppSettings(
+                islamicCalendarSlideEnabled = false,
+                quranVerseEnabled = false
+            )
+        )
+        val contentRepo = FakeContentRepository()
+        val bridge = FakePhoneControllerBridge()
+        val clock = MutableAppClock(Instant.ofEpochMilli(1_700_000_000_000L), ZoneId.of("Australia/Sydney"))
+        val viewModel = MosqueSettingsViewModel(
+            repository = settingsRepo,
+            contentRepository = contentRepo,
+            quranRepository = FakeQuranVerseRepository(),
+            phoneController = bridge,
+            clock = clock
+        )
+
+        val collectJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.settings.collect()
+        }
+
+        repeat(6) { index ->
+            assertTrue(viewModel.addTextSlide("Slide $index", "Body", 15))
+        }
+        assertFalse(viewModel.slideLimitError.value)
+
+        // 7th slide must be rejected by SlideBudget (D20)
+        assertFalse(viewModel.addTextSlide("Overflow Slide", "Body", 15))
+        assertTrue(viewModel.slideLimitError.value)
+
+        // Built-in slide also respects the same 6-slot budget
+        viewModel.clearSlideLimitError()
+        assertFalse(viewModel.setIslamicCalendarSlideEnabled(true))
+        assertTrue(viewModel.slideLimitError.value)
+
+        collectJob.cancel()
+    }
+
+    @Test
+    fun manualSilentScreenUsesInjectedClockAndClampsDuration() = runTest {
+        val settingsRepo = FakeSettingsRepository()
+        val bridge = FakePhoneControllerBridge()
+        val startEpoch = 1_700_000_000_000L
+        val clock = MutableAppClock(Instant.ofEpochMilli(startEpoch), ZoneId.of("Australia/Sydney"))
+        val viewModel = MosqueSettingsViewModel(
+            repository = settingsRepo,
+            contentRepository = FakeContentRepository(),
+            quranRepository = FakeQuranVerseRepository(),
+            phoneController = bridge,
+            clock = clock
+        )
+
+        viewModel.startManualSilentScreen(30)
+        assertEquals(startEpoch + 30 * 60_000L, settingsRepo.current.silentScreen.manualSilentUntilEpochMillis)
+
+        viewModel.stopManualSilentScreen()
+        assertEquals(0L, settingsRepo.current.silentScreen.manualSilentUntilEpochMillis)
+    }
+}

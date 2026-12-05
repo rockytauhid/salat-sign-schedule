@@ -28,13 +28,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -43,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Icon
@@ -57,19 +53,14 @@ import com.salatschedule.tv.ui.home.HomeViewModel
 import com.salatschedule.tv.ui.settings.HomeSettingsScreen
 import com.salatschedule.tv.ui.settings.HomeSettingsViewModel
 import com.salatschedule.tv.ui.setup.HomeSetupWizardScreen
-import com.salatsign.tv.data.model.Prayer
-import com.salatsign.tv.data.model.ThemeMode
 import com.salatsign.tv.data.repository.LanguageSyncCache
 import com.salatsign.tv.ui.common.LocaleHelper
 import com.salatsign.tv.ui.common.tvFocusable
-import com.salatsign.tv.ui.theme.AccentEmerald
 import com.salatsign.tv.ui.theme.AccentGold
+import com.salatsign.tv.ui.theme.AppLanguageChangeEffect
 import com.salatsign.tv.ui.theme.SalatSignTheme
 import com.salatsign.tv.ui.theme.TvTypography
-import kotlinx.coroutines.delay
-import java.time.LocalTime
-import java.time.ZoneId
-import java.time.ZonedDateTime
+import com.salatsign.tv.ui.theme.rememberResolvedDarkTheme
 
 /**
  * SalatSchedule MainActivity — Interactive Home Prayer Times TV experience.
@@ -77,8 +68,12 @@ import java.time.ZonedDateTime
  */
 class MainActivity : ComponentActivity() {
 
-    private val homeViewModel: HomeViewModel by viewModels()
-    private val settingsViewModel: HomeSettingsViewModel by viewModels()
+    private val homeViewModel: HomeViewModel by viewModels {
+        (application as SalatScheduleApp).container.homeViewModelFactory
+    }
+    private val settingsViewModel: HomeSettingsViewModel by viewModels {
+        (application as SalatScheduleApp).container.homeSettingsViewModelFactory
+    }
 
     private val isSettingsOpen = mutableStateOf(false)
     private val isCalendarOpen = mutableStateOf(false)
@@ -117,51 +112,20 @@ class MainActivity : ComponentActivity() {
         val appliedLanguage = LanguageSyncCache.getLanguage(this)
 
         setContent {
-            val settings by settingsViewModel.settings.collectAsState()
-            val homeUiState by homeViewModel.uiState.collectAsState()
+            val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
+            val homeUiState by homeViewModel.uiState.collectAsStateWithLifecycle()
 
-            var activeLanguage by remember { mutableStateOf(appliedLanguage) }
-            LaunchedEffect(settings.appLanguage) {
-                if (settings.appLanguage != activeLanguage) {
-                    activeLanguage = settings.appLanguage
-                    recreate()
-                }
-            }
+            AppLanguageChangeEffect(
+                appliedLanguage = appliedLanguage,
+                currentLanguage = settings.appLanguage,
+                onLanguageChanged = { recreate() }
+            )
 
-            var themeTick by remember { mutableLongStateOf(0L) }
-            LaunchedEffect(settings.themeMode) {
-                if (settings.themeMode == ThemeMode.AUTO_DAY_NIGHT) {
-                    while (true) {
-                        delay(60_000L)
-                        themeTick++
-                    }
-                }
-            }
-
-            // Resolve Dark / Light Theme (re-evaluates every minute for Sunrise/Maghrib transitions)
-            val isDark = remember(settings.themeMode, homeUiState.prayerTimesDay, settings.zoneId, themeTick) {
-                when (settings.themeMode) {
-                    ThemeMode.ALWAYS_DARK -> true
-                    ThemeMode.ALWAYS_LIGHT -> false
-                    ThemeMode.AUTO_DAY_NIGHT -> {
-                        val zone = runCatching { ZoneId.of(settings.zoneId) }.getOrDefault(ZoneId.systemDefault())
-                        val now = ZonedDateTime.now(zone).toLocalTime()
-                        val prayerTimes = homeUiState.prayerTimesDay
-                        if (prayerTimes != null) {
-                            val sunrise = prayerTimes.sunrise
-                            val magrib = prayerTimes.prayers.firstOrNull { it.prayer == Prayer.MAGRIB }?.time
-                                ?: LocalTime.of(18, 0)
-                            if (sunrise != null) {
-                                !(now.isAfter(sunrise) && now.isBefore(magrib))
-                            } else {
-                                now.hour < 6 || now.hour >= 18
-                            }
-                        } else {
-                            now.hour < 6 || now.hour >= 18
-                        }
-                    }
-                }
-            }
+            val isDark = rememberResolvedDarkTheme(
+                themeMode = settings.themeMode,
+                prayerTimesDay = homeUiState.prayerTimesDay,
+                zoneId = settings.zoneId
+            )
 
             SalatSignTheme(isDark = isDark) {
                 SalatScheduleMainContent(
@@ -222,10 +186,10 @@ private fun SalatScheduleMainContent(
     onCloseCalendar: () -> Unit,
     onStopAdhan: () -> Unit
 ) {
-    val settings by settingsViewModel.settings.collectAsState()
-    val isSettingsLoaded by settingsViewModel.isSettingsLoaded.collectAsState()
-    val homeUiState by homeViewModel.uiState.collectAsState()
-    val isAdhanPlaying by AdhanPlaybackService.isPlaying.collectAsState()
+    val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
+    val isSettingsLoaded by settingsViewModel.isSettingsLoaded.collectAsStateWithLifecycle()
+    val homeUiState by homeViewModel.uiState.collectAsStateWithLifecycle()
+    val isAdhanPlaying by AdhanPlaybackService.isPlaying.collectAsStateWithLifecycle()
 
     when {
         isAdhanPlaying -> BackHandler { onStopAdhan() }
@@ -239,6 +203,7 @@ private fun SalatScheduleMainContent(
                 // Hold calm dark background briefly while DataStore loads saved setup state
                 Box(modifier = Modifier.fillMaxSize().background(com.salatsign.tv.ui.theme.DarkBackground))
             }
+
             !settings.isSetupCompleted -> {
                 HomeSetupWizardScreen(
                     settings = settings,
@@ -250,6 +215,7 @@ private fun SalatScheduleMainContent(
                     onCompleteSetup = { settingsViewModel.completeSetup() }
                 )
             }
+
             isSettingsOpen -> {
                 HomeSettingsScreen(
                     settings = settings,
@@ -283,12 +249,14 @@ private fun SalatScheduleMainContent(
                     onBack = onCloseSettings
                 )
             }
+
             isCalendarOpen -> {
                 IslamicCalendarScreen(
                     settings = settings,
                     onBack = onCloseCalendar
                 )
             }
+
             else -> {
                 HomeScreen(
                     uiState = homeUiState,

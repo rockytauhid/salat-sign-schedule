@@ -3,10 +3,8 @@
 
 package com.salatsign.tv.ui.settings
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.salatsign.tv.SalatSignApp
 import com.salatsign.tv.data.model.AnnouncementSlide
 import com.salatsign.tv.data.model.AppLanguage
 import com.salatsign.tv.data.model.AppSettings
@@ -21,11 +19,18 @@ import com.salatsign.tv.data.model.SlideContainer
 import com.salatsign.tv.data.model.SlideTextAlign
 import com.salatsign.tv.data.model.SlideType
 import com.salatsign.tv.data.model.ThemeMode
+import com.salatsign.tv.data.repository.IContentRepository
+import com.salatsign.tv.data.repository.ISettingsRepository
 import com.salatsign.tv.engine.CopyPrayerSilentResult
 import com.salatsign.tv.engine.QuranShuffleBag
+import com.salatsign.tv.engine.QuranVerseRepository
 import com.salatsign.tv.engine.SilentScreenCalculator
 import com.salatsign.tv.engine.SlideBudget
+import com.salatsign.tv.remote.PhoneControllerBridge
+import com.salatsign.tv.security.ActivePairingCode
+import com.salatsign.tv.security.RemoteRole
 import com.salatsign.tv.ui.mosque.BuiltInSlideRegistry
+import com.salatsign.tv.util.AppClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -39,12 +44,13 @@ import java.util.UUID
  * Strictly silent signage Settings ViewModel for SalatSign.
  * No alarm scheduler, no adhan audio, no notification reminders.
  */
-class MosqueSettingsViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val app = application as SalatSignApp
-    private val repository = app.settingsRepository
-    private val contentRepository = app.contentRepository
-    private val quranRepository = app.quranVerseRepository
+class MosqueSettingsViewModel(
+    private val repository: ISettingsRepository,
+    private val contentRepository: IContentRepository,
+    private val quranRepository: QuranVerseRepository,
+    private val phoneController: PhoneControllerBridge,
+    private val clock: AppClock = AppClock.Default()
+) : ViewModel() {
 
     val settings: StateFlow<AppSettings> = repository.appSettingsFlow.stateIn(
         scope = viewModelScope,
@@ -65,8 +71,8 @@ class MosqueSettingsViewModel(application: Application) : AndroidViewModel(appli
     private val _slideLimitError = MutableStateFlow(false)
     val slideLimitError: StateFlow<Boolean> = _slideLimitError.asStateFlow()
 
-    val isPhoneControllerRunning: StateFlow<Boolean> = app.localServer.isRunning
-    val phoneControllerUrl: StateFlow<String?> = app.phoneControllerUrl
+    val isPhoneControllerRunning: StateFlow<Boolean> = phoneController.isRunning
+    val phoneControllerUrl: StateFlow<String?> = phoneController.controllerUrl
 
     fun clearSlideLimitError() {
         _slideLimitError.value = false
@@ -79,7 +85,7 @@ class MosqueSettingsViewModel(application: Application) : AndroidViewModel(appli
         contentRepository.slidesFlow.value.slides.count { it.enabled }
 
     fun setPhoneControllerEnabled(enabled: Boolean) {
-        app.setPhoneControllerEnabled(enabled)
+        phoneController.setEnabled(enabled)
     }
 
     fun setThemeMode(mode: ThemeMode) {
@@ -321,7 +327,7 @@ class MosqueSettingsViewModel(application: Application) : AndroidViewModel(appli
 
     fun startManualSilentScreen(durationMinutes: Int) {
         val clamped = durationMinutes.coerceIn(1, 120)
-        val until = System.currentTimeMillis() + clamped * 60_000L
+        val until = clock.nowEpochMillis() + clamped * 60_000L
         viewModelScope.launch { repository.setManualSilentUntil(until) }
     }
 
@@ -402,23 +408,19 @@ class MosqueSettingsViewModel(application: Application) : AndroidViewModel(appli
         viewModelScope.launch { repository.setSetupCompleted(false) }
     }
 
-    fun generatePairingCode(role: com.salatsign.tv.security.RemoteRole): com.salatsign.tv.security.ActivePairingCode {
-        val app = getApplication<SalatSignApp>()
-        if (!app.localServer.isRunning.value) {
-            app.setPhoneControllerEnabled(true)
-        }
-        return app.localServer.pairingManager.generatePairingCode(role)
+    fun generatePairingCode(role: RemoteRole): ActivePairingCode {
+        return phoneController.generatePairingCode(role)
     }
 
     fun cancelPairingCode() {
-        getApplication<SalatSignApp>().localServer.pairingManager.cancelPairingCode()
+        phoneController.cancelPairingCode()
     }
 
     fun revokePairedDevice(deviceId: String) {
         viewModelScope.launch {
-            repository.revokePairedDevice(deviceId, System.currentTimeMillis())
+            repository.revokePairedDevice(deviceId, clock.nowEpochMillis())
             // Review 4 H4: Immediately propagate revocation to all linked peer TVs
-            getApplication<SalatSignApp>().localServer.notifyDeviceRevoked()
+            phoneController.notifyDeviceRevoked()
         }
     }
 
@@ -439,7 +441,7 @@ class MosqueSettingsViewModel(application: Application) : AndroidViewModel(appli
             repository.setPhoneControllerAlwaysOn(enabled)
         }
         if (enabled) {
-            getApplication<SalatSignApp>().setPhoneControllerEnabled(true)
+            phoneController.setEnabled(true)
         }
     }
 }

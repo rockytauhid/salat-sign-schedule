@@ -22,9 +22,9 @@ class AdhanAudioResolverTest {
     }
 
     @Test
-    fun resolveRawResource_legacyDefaultTypes_resolveBeepRaw() {
-        assertEquals(R.raw.adhan_beep, AdhanAudioResolver.resolveRawResource(AdhanAudioType.DEFAULT_SUBUH))
-        assertEquals(R.raw.adhan_beep, AdhanAudioResolver.resolveRawResource(AdhanAudioType.DEFAULT_STANDARD))
+    fun resolveRawResource_defaultTypes_resolveBundledAdhanOgg() {
+        assertEquals(R.raw.adhan_fajr, AdhanAudioResolver.resolveRawResource(AdhanAudioType.DEFAULT_SUBUH))
+        assertEquals(R.raw.adhan_standard, AdhanAudioResolver.resolveRawResource(AdhanAudioType.DEFAULT_STANDARD))
     }
 
     @Test
@@ -50,8 +50,8 @@ class AdhanAudioResolverTest {
     @Test
     fun adhanAudioOption_labelsMapToCorrectStringResources() {
         assertEquals(CoreR.string.adhan_beep_beep, AdhanAudioOption.Beep.labelRes())
-        assertEquals(CoreR.string.adhan_beep_beep, AdhanAudioOption.DefaultStandard.labelRes())
-        assertEquals(CoreR.string.adhan_beep_beep, AdhanAudioOption.DefaultSubuh.labelRes())
+        assertEquals(CoreR.string.adhan_standard, AdhanAudioOption.DefaultStandard.labelRes())
+        assertEquals(CoreR.string.adhan_subuh_special, AdhanAudioOption.DefaultSubuh.labelRes())
         assertEquals(CoreR.string.adhan_silent, AdhanAudioOption.Silent.labelRes())
         val customOption = AdhanAudioOption(type = AdhanAudioType.CUSTOM_FILE, displayName = "custom.mp3")
         assertEquals(CoreR.string.adhan_custom_file, customOption.labelRes())

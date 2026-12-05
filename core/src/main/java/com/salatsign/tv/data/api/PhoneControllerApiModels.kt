@@ -43,13 +43,17 @@ object PhoneControllerJson {
                 continue
             }
             when (ch) {
-                '"' -> inString = true
+                '"' -> {
+                    inString = true
+                }
+
                 '{', '[' -> {
                     depth++
                     if (depth > maxDepth) {
                         throw IllegalArgumentException("JSON nesting exceeds maximum depth ($maxDepth)")
                     }
                 }
+
                 '}', ']' -> {
                     depth--
                     if (depth < 0) {
@@ -525,4 +529,3 @@ data class UrgentNoticeResponse(
     val remainingMinutes: Long = 0L,
     val deliveries: List<PeerDeliveryStatusDto> = emptyList()
 )
-

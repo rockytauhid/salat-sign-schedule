@@ -52,7 +52,7 @@ import kotlinx.coroutines.delay
 object SilentScreenPalette {
     val Background: Color = Color(0xFF0E1110) // Near-black charcoal, not pure #000
     val TitleColor: Color = Color(0xFFD8DFDC) // ~14.1:1 contrast vs Background
-    val IconColor: Color = Color(0xFFC8D2CE)  // ~12.0:1 contrast vs Background
+    val IconColor: Color = Color(0xFFC8D2CE) // ~12.0:1 contrast vs Background
     val LabelColor: Color = Color(0xFFBFC8C4) // ~10.8:1 contrast vs Background
 
     val IconSize = 96.dp

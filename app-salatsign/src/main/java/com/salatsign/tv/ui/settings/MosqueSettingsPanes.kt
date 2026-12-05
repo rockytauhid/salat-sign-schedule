@@ -320,6 +320,7 @@ fun MosqueIqamahAndJumuahPane(
                             2 -> listOf("12:30", "13:30")
                             else -> listOf("12:15", "13:00", "13:45")
                         }
+
                         JumuahMode.AFTER_ZUHR -> when (c) {
                             1 -> listOf("45")
                             2 -> listOf("45", "90")

@@ -19,9 +19,9 @@ object AdhanAudioResolver {
      */
     @RawRes
     fun resolveRawResource(type: AdhanAudioType): Int? = when (type) {
-        AdhanAudioType.BEEP,
-        AdhanAudioType.DEFAULT_SUBUH,
-        AdhanAudioType.DEFAULT_STANDARD -> R.raw.adhan_beep
+        AdhanAudioType.DEFAULT_SUBUH -> R.raw.adhan_fajr
+        AdhanAudioType.DEFAULT_STANDARD -> R.raw.adhan_standard
+        AdhanAudioType.BEEP -> R.raw.adhan_beep
         AdhanAudioType.CUSTOM_FILE, AdhanAudioType.SILENT -> null
     }
 }

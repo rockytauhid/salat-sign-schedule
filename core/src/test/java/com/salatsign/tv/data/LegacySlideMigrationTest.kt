@@ -125,8 +125,8 @@ class LegacySlideMigrationTest {
         val longTitle = "A".repeat(120) // Exceeds MAX_TITLE_LENGTH (80)
 
         val records = listOf(
-            LegacySlideMigration.LegacySlideRecord("1", localImage.absolutePath, longTitle, 1),    // Below min (3)
-            LegacySlideMigration.LegacySlideRecord("2", localImage.absolutePath, "Normal", 999)     // Above max (120)
+            LegacySlideMigration.LegacySlideRecord("1", localImage.absolutePath, longTitle, 1), // Below min (3)
+            LegacySlideMigration.LegacySlideRecord("2", localImage.absolutePath, "Normal", 999) // Above max (120)
         )
 
         val converted = LegacySlideMigration.convertRecords(records, repository)

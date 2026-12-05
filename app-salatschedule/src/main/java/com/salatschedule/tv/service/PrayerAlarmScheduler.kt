@@ -14,7 +14,7 @@ import com.salatsign.tv.engine.PrayerCalculationEngine
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-class PrayerAlarmScheduler(private val context: Context) {
+class PrayerAlarmScheduler(private val context: Context) : AlarmScheduler {
 
     private val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
@@ -34,6 +34,10 @@ class PrayerAlarmScheduler(private val context: Context) {
 
         const val REQUEST_CODE_ADHAN = 100
         const val REQUEST_CODE_REMINDER = 200
+    }
+
+    override fun scheduleNext(settings: AppSettings) {
+        scheduleNext(settings, now = null)
     }
 
     /**

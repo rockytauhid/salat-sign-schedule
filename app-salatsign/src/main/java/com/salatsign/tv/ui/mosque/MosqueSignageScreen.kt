@@ -167,18 +167,21 @@ fun MosqueSignageScreen(
                         uiState = uiState
                     )
                 }
+
                 is SlideState.AnnouncementImage -> {
                     MosqueAnnouncementView(
                         slide = slideState.slide,
                         uiState = uiState
                     )
                 }
+
                 is SlideState.IslamicCalendar -> {
                     IslamicCalendarSlide(
                         rows = slideState.rows,
                         uiState = uiState
                     )
                 }
+
                 is SlideState.QuranVerse -> {
                     QuranVerseSlide(
                         verse = slideState.verse,
@@ -186,6 +189,7 @@ fun MosqueSignageScreen(
                         onOverflowSkip = onSkipOverflowQuranVerse
                     )
                 }
+
                 is SlideState.SilentScreen -> {
                     SilentScreen(kind = slideState.kind)
                 }

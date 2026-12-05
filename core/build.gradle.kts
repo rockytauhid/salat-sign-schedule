@@ -2,33 +2,12 @@
 // Copyright (C) 2026 Rocky Adam Tauhid and SalatSign contributors
 
 plugins {
-    alias(libs.plugins.android.library)
+    alias(libs.plugins.salatsign.android.library)
     alias(libs.plugins.kotlin.serialization)
 }
 
 android {
     namespace = "com.salatsign.core"
-    compileSdk = 37
-    compileSdkMinor = 1
-
-    defaultConfig {
-        minSdk = 26
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    lint {
-        error.add("NewApi")
-        abortOnError = true
-    }
-
-    testOptions {
-        unitTests.isReturnDefaultValues = true
-    }
 }
 
 dependencies {
@@ -46,4 +25,5 @@ dependencies {
     api(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

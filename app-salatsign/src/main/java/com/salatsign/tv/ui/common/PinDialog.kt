@@ -158,6 +158,7 @@ fun PinDialog(
                         onPinSuccess()
                         onPinVerified()
                     }
+
                     is PinVerifyResult.Incorrect -> {
                         val lockout = PinHasher.calculateLockout(settings.pinFailedAttempts, now)
                         onPinFailure(lockout.newFailedAttempts, lockout.lockedUntilEpochMillis)
@@ -171,15 +172,18 @@ fun PinDialog(
                             statusMessage = resources.getString(R.string.pin_err_incorrect_remaining, result.attemptsLeftBeforeLockout)
                         }
                     }
+
                     is PinVerifyResult.LockedOut -> {
                         isError = true
                         lockoutSeconds = result.remainingSeconds
                         statusMessage = resources.getString(R.string.pin_err_locked_retry, result.remainingSeconds)
                     }
+
                     is PinVerifyResult.InvalidFormat -> {
                         isError = true
                         statusMessage = resources.getString(R.string.pin_err_format)
                     }
+
                     is PinVerifyResult.ResetRequired -> {
                         enteredPin = ""
                         isError = true
@@ -197,6 +201,7 @@ fun PinDialog(
                         isError = false
                         statusMessage = resources.getString(R.string.pin_msg_confirm_new)
                     }
+
                     SetPinStep.CONFIRM_NEW -> {
                         if (enteredPin == firstEnteredPin) {
                             onPinChanged(enteredPin)
@@ -263,6 +268,7 @@ fun PinDialog(
                                 false
                             }
                         }
+
                         KeyEventType.KeyUp -> {
                             if (event.key !in pressedConfirmKeys) {
                                 // Swallow release of a confirm key that was already held before dialog opened
@@ -272,28 +278,45 @@ fun PinDialog(
                                 false
                             }
                         }
-                        else -> false
+
+                        else -> {
+                            false
+                        }
                     }
                 }
 
                 if (event.type == KeyEventType.KeyDown) {
                     when (event.key) {
                         Key.Zero, Key.NumPad0 -> { handleDigitInput('0'); true }
+
                         Key.One, Key.NumPad1 -> { handleDigitInput('1'); true }
+
                         Key.Two, Key.NumPad2 -> { handleDigitInput('2'); true }
+
                         Key.Three, Key.NumPad3 -> { handleDigitInput('3'); true }
+
                         Key.Four, Key.NumPad4 -> { handleDigitInput('4'); true }
+
                         Key.Five, Key.NumPad5 -> { handleDigitInput('5'); true }
+
                         Key.Six, Key.NumPad6 -> { handleDigitInput('6'); true }
+
                         Key.Seven, Key.NumPad7 -> { handleDigitInput('7'); true }
+
                         Key.Eight, Key.NumPad8 -> { handleDigitInput('8'); true }
+
                         Key.Nine, Key.NumPad9 -> { handleDigitInput('9'); true }
+
                         Key.Backspace, Key.Delete -> { handleDelete(); true }
+
                         Key.Back -> {
                             onDismiss()
                             true
                         }
-                        else -> false
+
+                        else -> {
+                            false
+                        }
                     }
                 } else false
             },
@@ -336,6 +359,7 @@ fun PinDialog(
                     PinDialogMode.VERIFY -> {
                         if (!settings.hasCustomPin) stringResource(R.string.pin_subtitle_default) else stringResource(R.string.pin_subtitle_enter)
                     }
+
                     PinDialogMode.SET_NEW -> {
                         if (setPinStep == SetPinStep.ENTER_NEW) stringResource(R.string.pin_subtitle_digits) else stringResource(R.string.pin_subtitle_repeat)
                     }
@@ -462,12 +486,14 @@ fun PinDialog(
                                                 tint = colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.size(20.dp)
                                             )
+
                                             "OK" -> Icon(
                                                 imageVector = Icons.Default.Check,
                                                 contentDescription = stringResource(R.string.btn_done),
                                                 tint = Color.White,
                                                 modifier = Modifier.size(22.dp)
                                             )
+
                                             else -> Text(
                                                 text = key,
                                                 style = TvTypography.CardTitle.copy(

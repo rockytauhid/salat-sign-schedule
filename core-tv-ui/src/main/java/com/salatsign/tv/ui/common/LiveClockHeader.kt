@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,6 +62,11 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/**
+ * Optional fixed clock override for deterministic UI previews and Roborazzi screenshot tests.
+ */
+val LocalLiveClockOverride = staticCompositionLocalOf<LocalTime?> { null }
+
 @Composable
 fun LiveClockHeader(
     isMosqueSignage: Boolean,
@@ -82,12 +88,19 @@ fun LiveClockHeader(
     onSettingsClick: () -> Unit = {},
     initialFocusRequester: FocusRequester? = null
 ) {
+    val clockOverride = LocalLiveClockOverride.current
     val zone = remember(zoneId) {
         runCatching { ZoneId.of(zoneId) }.getOrDefault(ZoneId.systemDefault())
     }
-    var currentTime by remember(zone) { mutableStateOf(ZonedDateTime.now(zone).toLocalTime()) }
+    var currentTime by remember(zone, clockOverride) {
+        mutableStateOf(clockOverride ?: ZonedDateTime.now(zone).toLocalTime())
+    }
 
-    LaunchedEffect(zone) {
+    LaunchedEffect(zone, clockOverride) {
+        if (clockOverride != null) {
+            currentTime = clockOverride
+            return@LaunchedEffect
+        }
         while (true) {
             currentTime = ZonedDateTime.now(zone).toLocalTime()
             delay(1000)

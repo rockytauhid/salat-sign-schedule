@@ -320,12 +320,14 @@ fun ScreensaverHost(
                     ) { slide ->
                         when (slide) {
                             is ScreensaverSlideState.Schedule -> ScreensaverScheduleSlide(slide)
+
                             is ScreensaverSlideState.Calendar -> SharedIslamicCalendarSlide(
                                 rows = slide.rows,
                                 hijriDate = slide.hijriDate,
                                 gregorianDate = slide.gregorianDate,
                                 modifier = Modifier.background(ScreensaverBg)
                             )
+
                             is ScreensaverSlideState.Quran -> QuranVerseSlide(
                                 verse = slide.verse,
                                 showTranslation = slide.showTranslation,

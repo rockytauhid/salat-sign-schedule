@@ -2,37 +2,15 @@
 // Copyright (C) 2026 Rocky Adam Tauhid and SalatSign contributors
 
 plugins {
-    alias(libs.plugins.android.library)
-    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.salatsign.android.library)
+    alias(libs.plugins.salatsign.android.compose)
 }
 
 android {
     namespace = "com.salatsign.core.tv"
-    compileSdk = 37
-    compileSdkMinor = 1
-
-    defaultConfig {
-        minSdk = 26
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    buildFeatures {
-        compose = true
-    }
 
     lint {
-        error.add("NewApi")
         error.add("MissingTranslation")
-        abortOnError = true
-    }
-
-    testOptions {
-        unitTests.isReturnDefaultValues = true
     }
 }
 

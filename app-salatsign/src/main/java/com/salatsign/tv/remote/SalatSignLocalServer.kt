@@ -186,9 +186,9 @@ class SalatSignLocalServer(
 ) {
     companion object {
         private const val TAG = "SalatSignLocalServer"
-        private const val MAX_PRE_AUTH_BODY_BYTES = 2 * 1024           // 2 KB for /api/v1/auth
-        private const val MAX_JSON_BODY_BYTES = 256 * 1024             // 256 KB for authenticated JSON
-        private const val MAX_UPLOAD_BODY_BYTES = 15 * 1024 * 1024     // 15 MB for image/logo uploads
+        private const val MAX_PRE_AUTH_BODY_BYTES = 2 * 1024 // 2 KB for /api/v1/auth
+        private const val MAX_JSON_BODY_BYTES = 256 * 1024 // 256 KB for authenticated JSON
+        private const val MAX_UPLOAD_BODY_BYTES = 15 * 1024 * 1024 // 15 MB for image/logo uploads
         private const val MAX_REQUEST_LINE_BYTES = 4096
         private const val MAX_HEADER_LINE_BYTES = 8192
         private const val MAX_HEADERS = 64
@@ -231,8 +231,10 @@ class SalatSignLocalServer(
     private val cachedActivePairedHashes = ConcurrentHashMap.newKeySet<String>()
     private val lastTouchByDeviceId = ConcurrentHashMap<String, Long>()
     private val peerHealthById = ConcurrentHashMap<String, PeerHealthDto>()
+
     // Review 5 R5-4: Cache slide image SHA-256 by (length, lastModified) to avoid repeated disk hashing
     private val slideSha256Cache = ConcurrentHashMap<String, Triple<Long, Long, String>>()
+
     // Review 6 R6-4 + Review 7 R7-2: Retry queue & visible status for undelivered ECIES secret rotations
     private data class PendingRotation(
         val peer: PeerTvRecord,
@@ -243,6 +245,7 @@ class SalatSignLocalServer(
     )
     private val pendingRotationsByPeerId = ConcurrentHashMap<String, PendingRotation>()
     private val rotationGaveUpByPeerId = ConcurrentHashMap<String, PeerRotationStatusDto>()
+
     // Review 7 R7-1: Track mismatched peer EC keys so a MANAGE admin can explicitly accept a reset TV's new key
     private val pendingKeyMismatchesByPeerId = ConcurrentHashMap<String, PeerKeyMismatchDto>()
 
@@ -365,8 +368,14 @@ class SalatSignLocalServer(
         client.use { socket ->
             socket.soTimeout = headerDeadlineMillis.coerceIn(500L, 15_000L).toInt()
             val response = when (val outcome = readHttpRequest(socket, socket.getInputStream(), remoteIp)) {
-                is ReadRequestOutcome.Closed -> return
-                is ReadRequestOutcome.Error -> outcome.response
+                is ReadRequestOutcome.Closed -> {
+                    return
+                }
+
+                is ReadRequestOutcome.Error -> {
+                    outcome.response
+                }
+
                 is ReadRequestOutcome.Success -> {
                     val req = outcome.request
                     val hostHeader = req.headers["host"]
@@ -518,12 +527,14 @@ class SalatSignLocalServer(
                                 role = authCtx.role.name
                             )
                         )
+
                         is AuthContext.PinSession -> typedJsonResponse(
                             200, "OK",
                             AuthMeResponse(authType = "PIN_SESSION", role = authCtx.role.name)
                         )
                     }
                 }
+
                 method == "PATCH" && path == "/api/v1/auth/me" -> {
                     if (authCtx !is AuthContext.Paired) {
                         errorResponse(400, "Bad Request", "not_paired_device", "Only paired devices can set a device name")
@@ -546,53 +557,125 @@ class SalatSignLocalServer(
                         }
                     }
                 }
+
                 method == "POST" && path == "/api/v1/logout" -> {
                     if (authCtx is AuthContext.PinSession) {
                         sessions.remove(authCtx.token)
                     }
                     typedJsonResponse(200, "OK", LogoutResponse(loggedOut = true))
                 }
-                method == "GET" && path == "/api/v1/peers" -> handleGetPeers(currentSettings)
-                method == "GET" && path == "/api/v1/notices" -> handleGetNotice(currentSettings)
-                method == "POST" && path == "/api/v1/notices" -> handleSendNotice(req, currentSettings)
-                method == "DELETE" && path == "/api/v1/notices" -> handleClearNotice(currentSettings)
+
+                method == "GET" && path == "/api/v1/peers" -> {
+                    handleGetPeers(currentSettings)
+                }
+
+                method == "GET" && path == "/api/v1/notices" -> {
+                    handleGetNotice(currentSettings)
+                }
+
+                method == "POST" && path == "/api/v1/notices" -> {
+                    handleSendNotice(req, currentSettings)
+                }
+
+                method == "DELETE" && path == "/api/v1/notices" -> {
+                    handleClearNotice(currentSettings)
+                }
+
                 !authCtx.role.hasPermission(RemoteRole.MANAGE) -> {
                     errorResponse(403, "Forbidden", "insufficient_role", "This device only has Notify permission")
                 }
-                method == "POST" && path == "/api/v1/peers/code" -> handleCreateGroupJoinCode()
-                method == "POST" && path == "/api/v1/peers/join" -> handleBrowserJoinGroup(req, currentSettings)
-                method == "POST" && path == "/api/v1/peers/push" -> handlePushConfigToPeers(currentSettings)
-                method == "POST" && path == "/api/v1/peers/remove" -> handleRemovePeerAndRotate(req, currentSettings)
-                method == "POST" && path == "/api/v1/peers/accept-key" -> handleAcceptPeerKey(req, currentSettings)
-                method == "POST" && path == "/api/v1/peers/leave" -> handleLeaveGroup()
-                method == "GET" && path == "/api/v1/devices" -> handleGetDevices(currentSettings)
+
+                method == "POST" && path == "/api/v1/peers/code" -> {
+                    handleCreateGroupJoinCode()
+                }
+
+                method == "POST" && path == "/api/v1/peers/join" -> {
+                    handleBrowserJoinGroup(req, currentSettings)
+                }
+
+                method == "POST" && path == "/api/v1/peers/push" -> {
+                    handlePushConfigToPeers(currentSettings)
+                }
+
+                method == "POST" && path == "/api/v1/peers/remove" -> {
+                    handleRemovePeerAndRotate(req, currentSettings)
+                }
+
+                method == "POST" && path == "/api/v1/peers/accept-key" -> {
+                    handleAcceptPeerKey(req, currentSettings)
+                }
+
+                method == "POST" && path == "/api/v1/peers/leave" -> {
+                    handleLeaveGroup()
+                }
+
+                method == "GET" && path == "/api/v1/devices" -> {
+                    handleGetDevices(currentSettings)
+                }
+
                 method == "DELETE" && path.startsWith("/api/v1/devices/") -> {
                     val devId = URLDecoder.decode(path.removePrefix("/api/v1/devices/"), "UTF-8")
                     handleRevokeDevice(devId)
                 }
-                method == "GET" && path == "/api/v1/config" -> handleGetFullConfig()
-                method == "PUT" && path == "/api/v1/config" -> handlePutFullConfig(req)
-                method == "GET" && path == "/api/v1/settings" -> handleGetSettings()
-                method == "PATCH" && path == "/api/v1/settings" -> handlePatchSettings(req)
-                method == "POST" && path == "/api/v1/silent/start" -> handleStartManualSilent(req)
-                method == "POST" && path == "/api/v1/silent/stop" -> handleStopManualSilent()
-                method == "GET" && path == "/api/v1/slides" -> handleGetSlides()
-                method == "POST" && path == "/api/v1/slides/text" -> handleAddTextSlide(req)
-                method == "POST" && path == "/api/v1/slides/image" -> handleAddImageSlide(req)
+
+                method == "GET" && path == "/api/v1/config" -> {
+                    handleGetFullConfig()
+                }
+
+                method == "PUT" && path == "/api/v1/config" -> {
+                    handlePutFullConfig(req)
+                }
+
+                method == "GET" && path == "/api/v1/settings" -> {
+                    handleGetSettings()
+                }
+
+                method == "PATCH" && path == "/api/v1/settings" -> {
+                    handlePatchSettings(req)
+                }
+
+                method == "POST" && path == "/api/v1/silent/start" -> {
+                    handleStartManualSilent(req)
+                }
+
+                method == "POST" && path == "/api/v1/silent/stop" -> {
+                    handleStopManualSilent()
+                }
+
+                method == "GET" && path == "/api/v1/slides" -> {
+                    handleGetSlides()
+                }
+
+                method == "POST" && path == "/api/v1/slides/text" -> {
+                    handleAddTextSlide(req)
+                }
+
+                method == "POST" && path == "/api/v1/slides/image" -> {
+                    handleAddImageSlide(req)
+                }
+
                 method == "PUT" && path.startsWith("/api/v1/slides/") -> {
                     val id = URLDecoder.decode(path.removePrefix("/api/v1/slides/"), "UTF-8")
                     handlePutSlide(id, req)
                 }
+
                 method == "PATCH" && path.startsWith("/api/v1/slides/") -> {
                     val id = URLDecoder.decode(path.removePrefix("/api/v1/slides/"), "UTF-8")
                     handlePatchSlide(id, req)
                 }
+
                 method == "DELETE" && path.startsWith("/api/v1/slides/") -> {
                     val id = URLDecoder.decode(path.removePrefix("/api/v1/slides/"), "UTF-8")
                     handleDeleteSlide(id)
                 }
-                method == "POST" && path == "/api/v1/logo" -> handleUploadLogo(req)
-                else -> errorResponse(404, "Not Found", "not_found", "Unknown endpoint")
+
+                method == "POST" && path == "/api/v1/logo" -> {
+                    handleUploadLogo(req)
+                }
+
+                else -> {
+                    errorResponse(404, "Not Found", "not_found", "Unknown endpoint")
+                }
             }
         } catch (_: IllegalArgumentException) {
             errorResponse(400, "Bad Request", "invalid_json", "Malformed JSON payload")
@@ -635,15 +718,19 @@ class SalatSignLocalServer(
                     )
                 )
             }
+
             is PairRedeemResult.NoActivePairing -> {
                 errorResponse(400, "Bad Request", "pairing_inactive", "Open Settings → PIN & Remote → Pair Phone on the TV first.")
             }
+
             is PairRedeemResult.Expired -> {
                 errorResponse(400, "Bad Request", "pairing_expired", "Pairing code expired. Generate a new code on the TV.")
             }
+
             is PairRedeemResult.InvalidCode -> {
                 errorResponse(401, "Unauthorized", "invalid_pairing_code", "Incorrect pairing code.")
             }
+
             is PairRedeemResult.RateLimited -> {
                 typedJsonResponse(
                     429, "Too Many Requests",
@@ -805,7 +892,10 @@ class SalatSignLocalServer(
                 identityPublicKeyBase64 = joinReq.identityPublicKeyBase64.trim()
             )
         ) {
-            is JoinCodeRedeemResult.Success -> res.normalizedCode
+            is JoinCodeRedeemResult.Success -> {
+                res.normalizedCode
+            }
+
             is JoinCodeRedeemResult.RateLimited -> {
                 return typedJsonResponse(
                     429, "Too Many Requests",
@@ -816,9 +906,11 @@ class SalatSignLocalServer(
                     )
                 )
             }
+
             is JoinCodeRedeemResult.Expired -> {
                 return errorResponse(401, "Unauthorized", "join_code_expired", "TV group join code expired")
             }
+
             is JoinCodeRedeemResult.NoActiveCode,
             is JoinCodeRedeemResult.InvalidCode -> {
                 return errorResponse(401, "Unauthorized", "invalid_join_code", "Invalid or expired TV group join code")
@@ -1162,9 +1254,11 @@ class SalatSignLocalServer(
                         mapOf("ok" to 1L, "serverTimeEpochMillis" to nowMillisProvider(), "configVersion" to settings.configVersion)
                     )
                 }
+
                 method == "GET" && path == "/api/v1/peer/sync" -> {
                     typedJsonResponse(200, "OK", buildPeerSyncPayload(settings))
                 }
+
                 method == "POST" && path == "/api/v1/peer/sync" -> {
                     val incoming = PhoneControllerJson.decode<PeerSyncPayload>(req.body.toString(StandardCharsets.UTF_8))
                     val knownPeer = settings.peerTvs.firstOrNull { it.deviceId == senderPeerId }
@@ -1172,11 +1266,13 @@ class SalatSignLocalServer(
                     val ack = applyIncomingPeerSync(incoming, settings, authenticatedPeer = knownPeer)
                     typedJsonResponse(200, "OK", ack)
                 }
+
                 method == "POST" && path == "/api/v1/peer/notice" -> {
                     val msg = PhoneControllerJson.decode<PeerNoticeMessage>(req.body.toString(StandardCharsets.UTF_8))
                     applyIncomingPeerNotice(msg)
                     typedJsonResponse(200, "OK", LogoutResponse(loggedOut = false))
                 }
+
                 method == "POST" && path == "/api/v1/peer/rotate" -> {
                     // Review 5 R5-1: Decrypt ECIES-encrypted secret rotation payload with this TV's EC private key
                     val env = PhoneControllerJson.decode<PeerSecretRotateRequest>(req.body.toString(StandardCharsets.UTF_8))
@@ -1207,6 +1303,7 @@ class SalatSignLocalServer(
                         typedJsonResponse(200, "OK", LogoutResponse(loggedOut = false))
                     }
                 }
+
                 method == "POST" && path == "/api/v1/peer/leave" -> {
                     // Review 5 R5-5: Remove peer cleanly when it leaves the group
                     if (senderPeerId.isNotBlank()) {
@@ -1215,10 +1312,14 @@ class SalatSignLocalServer(
                     }
                     typedJsonResponse(200, "OK", LogoutResponse(loggedOut = false))
                 }
+
                 method == "GET" && path.startsWith("/api/v1/peer/asset/") -> {
                     handleServePeerAsset(path.removePrefix("/api/v1/peer/asset/"))
                 }
-                else -> errorResponse(404, "Not Found", "not_found", "Unknown peer endpoint")
+
+                else -> {
+                    errorResponse(404, "Not Found", "not_found", "Unknown peer endpoint")
+                }
             }
         } catch (_: IllegalArgumentException) {
             errorResponse(400, "Bad Request", "invalid_json", "Malformed peer JSON payload")
@@ -1724,6 +1825,7 @@ class SalatSignLocalServer(
                 sessions[token] = now + SESSION_TTL_MILLIS
                 typedJsonResponse(200, "OK", AuthResponse(token = token, expiresInSeconds = SESSION_TTL_MILLIS / 1000L))
             }
+
             is PinVerifyResult.Incorrect -> {
                 val lockout = PinHasher.calculateLockout(remoteFailedAttempts, now)
                 remoteFailedAttempts = lockout.newFailedAttempts
@@ -1737,6 +1839,7 @@ class SalatSignLocalServer(
                     )
                 )
             }
+
             is PinVerifyResult.LockedOut -> {
                 typedJsonResponse(
                     429, "Too Many Requests",
@@ -1747,9 +1850,11 @@ class SalatSignLocalServer(
                     )
                 )
             }
+
             is PinVerifyResult.InvalidFormat -> {
                 errorResponse(400, "Bad Request", "invalid_format", "PIN must be 4–8 digits")
             }
+
             is PinVerifyResult.ResetRequired -> {
                 errorResponse(423, "Locked", "reset_required", "PIN storage corrupted. Clear app data on TV.")
             }

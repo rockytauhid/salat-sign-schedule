@@ -287,7 +287,7 @@ class AssetImporter(
             .digest(bytes)
             .joinToString("") { "%02x".format(it) }
             .take(16)
-        val targetFileName = "adhan_${contentHash}.$ext"
+        val targetFileName = "adhan_$contentHash.$ext"
         val targetFile = File(audioDir, targetFileName)
 
         // Reuse existing identical audio file on disk (prevents duplicate copies across prayers)

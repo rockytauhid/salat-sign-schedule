@@ -3,11 +3,9 @@
 
 package com.salatsign.tv.ui.mosque
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.compose.runtime.Immutable
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.salatsign.core.tv.R
-import com.salatsign.tv.SalatSignApp
 import com.salatsign.tv.data.model.ActiveSilentState
 import com.salatsign.tv.data.model.AnnouncementSlide
 import com.salatsign.tv.data.model.AppSettings
@@ -20,18 +18,22 @@ import com.salatsign.tv.data.model.QuranVerseItem
 import com.salatsign.tv.data.model.SilentScreenConfig
 import com.salatsign.tv.data.model.SilentWindow
 import com.salatsign.tv.data.model.SilentWindowKind
+import com.salatsign.tv.data.repository.IContentRepository
+import com.salatsign.tv.data.repository.ISettingsRepository
 import com.salatsign.tv.engine.BuiltInSlideId
 import com.salatsign.tv.engine.DailyPrayerCacheKey
 import com.salatsign.tv.engine.IslamicCalendarSlideRows
 import com.salatsign.tv.engine.PrayerCalculationEngine
 import com.salatsign.tv.engine.PrayerDayCache
 import com.salatsign.tv.engine.QuranShuffleBag
+import com.salatsign.tv.engine.QuranVerseRepository
 import com.salatsign.tv.engine.RotationSlideItem
 import com.salatsign.tv.engine.SilentScreenCalculator
 import com.salatsign.tv.engine.SlideshowRotationBuilder
 import com.salatsign.tv.engine.WallClockSlideshowScheduler
 import com.salatsign.tv.engine.WallClockSlot
-import com.salatsign.tv.ui.common.LocaleHelper
+import com.salatsign.tv.util.AppClock
+import com.salatsign.tv.util.HijriMonthNamesProvider
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,6 +49,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
+@Immutable
 sealed interface SlideState {
     data class PrayerSchedule(val durationSeconds: Int) : SlideState
     data class AnnouncementImage(
@@ -68,6 +71,7 @@ sealed interface SlideState {
     ) : SlideState
 }
 
+@Immutable
 data class MosqueSignageUiState(
     val currentSlideState: SlideState = SlideState.PrayerSchedule(60),
     val prayerTimesDay: PrayerTimesDay? = null,
@@ -85,12 +89,14 @@ private data class SilentWindowsCacheKey(
     val iqamahOffsets: Map<Prayer, Int>
 )
 
-class MosqueSlideshowViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val app = application as SalatSignApp
-    private val settingsRepository = app.settingsRepository
-    private val contentRepository = app.contentRepository
-    private val quranRepository = app.quranVerseRepository
+class MosqueSlideshowViewModel(
+    private val settingsRepository: ISettingsRepository,
+    private val contentRepository: IContentRepository,
+    private val quranRepository: QuranVerseRepository,
+    private val hijriMonthNamesProvider: HijriMonthNamesProvider,
+    private val clock: AppClock = AppClock.Default(),
+    private val tickIntervalMs: Long = 1_000L
+) : ViewModel() {
 
     @Volatile
     private var skipCurrentQuranRequested: Boolean = false
@@ -111,12 +117,13 @@ class MosqueSlideshowViewModel(application: Application) : AndroidViewModel(appl
     private val _interruptedActivePrayer = MutableStateFlow<Prayer?>(null)
     val interruptedActivePrayer: StateFlow<Prayer?> = _interruptedActivePrayer.asStateFlow()
 
-    private val _tickerTime = MutableStateFlow(LocalTime.now())
+    private val _tickerTime = MutableStateFlow(clock.nowLocalTime())
     private var slideshowLoopJob: Job? = null
     private val prayerDayCache = PrayerDayCache()
 
     @Volatile
     private var cachedSilentKey: SilentWindowsCacheKey? = null
+
     @Volatile
     private var cachedSilentWindows: List<SilentWindow> = emptyList()
 
@@ -154,9 +161,7 @@ class MosqueSlideshowViewModel(application: Application) : AndroidViewModel(appl
     }
 
     private fun getPrayerTimesDay(settings: AppSettings, nowZoned: ZonedDateTime): PrayerTimesDay {
-        val hijriMonthNames = runCatching {
-            LocaleHelper.wrap(app, settings.appLanguage).resources.getStringArray(R.array.hijri_months).toList()
-        }.getOrDefault(emptyList())
+        val hijriMonthNames = hijriMonthNamesProvider.monthNamesFor(settings.appLanguage)
         val key = DailyPrayerCacheKey(
             date = nowZoned.toLocalDate(),
             config = settings.prayerConfig(),
@@ -175,10 +180,12 @@ class MosqueSlideshowViewModel(application: Application) : AndroidViewModel(appl
 
     init {
         // 1-second ticker for prayer strike monitoring and live clock
-        viewModelScope.launch {
-            while (isActive) {
-                _tickerTime.value = LocalTime.now()
-                delay(1000)
+        if (tickIntervalMs > 0L) {
+            viewModelScope.launch {
+                while (isActive) {
+                    _tickerTime.value = clock.nowLocalTime()
+                    delay(tickIntervalMs)
+                }
             }
         }
 
@@ -195,7 +202,7 @@ class MosqueSlideshowViewModel(application: Application) : AndroidViewModel(appl
             while (isActive) {
                 val settings = settingsState.value
                 val zone = runCatching { ZoneId.of(settings.zoneId) }.getOrDefault(ZoneId.systemDefault())
-                val nowZoned = ZonedDateTime.now(zone)
+                val nowZoned = clock.nowZoned(zone)
                 val now = nowZoned.toLocalTime()
                 val prayerTimes = getPrayerTimesDay(settings, nowZoned)
                 val scheduleDuration = settings.scheduleDurationSeconds.coerceAtLeast(10)
@@ -249,6 +256,7 @@ class MosqueSlideshowViewModel(application: Application) : AndroidViewModel(appl
                                             durationSeconds = item.slide.durationSeconds.coerceAtLeast(3)
                                         )
                                     )
+
                                     is RotationSlideItem.BuiltIn -> when (item.id) {
                                         BuiltInSlideId.ISLAMIC_CALENDAR -> add(
                                             WallClockSlot(
@@ -256,6 +264,7 @@ class MosqueSlideshowViewModel(application: Application) : AndroidViewModel(appl
                                                 durationSeconds = settings.islamicCalendarSlideDurationSeconds.coerceIn(10, 60)
                                             )
                                         )
+
                                         BuiltInSlideId.QURAN_VERSE -> add(
                                             WallClockSlot(
                                                 slotId = "builtin:QURAN_VERSE",
@@ -290,7 +299,9 @@ class MosqueSlideshowViewModel(application: Application) : AndroidViewModel(appl
                                         durationSeconds = resolution.durationSeconds
                                     )
                                 }
-                                is RotationSlideItem.BuiltIn -> when (item.id) {
+
+                                is RotationSlideItem.BuiltIn -> {
+                                    when (item.id) {
                                     BuiltInSlideId.ISLAMIC_CALENDAR -> {
                                         activeQuranSlotKey = null
                                         activeQuranSlide = null
@@ -303,6 +314,7 @@ class MosqueSlideshowViewModel(application: Application) : AndroidViewModel(appl
                                             SlideState.PrayerSchedule(scheduleDuration)
                                         }
                                     }
+
                                     BuiltInSlideId.QURAN_VERSE -> {
                                         val slotKey = Triple(
                                             resolution.cycleIndex,
@@ -333,6 +345,8 @@ class MosqueSlideshowViewModel(application: Application) : AndroidViewModel(appl
                                         _slideState.value = activeQuranSlide ?: SlideState.PrayerSchedule(scheduleDuration)
                                     }
                                 }
+                                }
+
                                 null -> {
                                     activeQuranSlotKey = null
                                     activeQuranSlide = null
@@ -344,7 +358,8 @@ class MosqueSlideshowViewModel(application: Application) : AndroidViewModel(appl
                 }
 
                 // Sleep aligned to the next wall-clock second boundary so NTP-synced TVs flip together
-                val delayMs = (1000L - (System.currentTimeMillis() % 1000L)).coerceIn(100L, 1000L)
+                if (tickIntervalMs <= 0L) break
+                val delayMs = (1000L - (clock.nowEpochMillis() % 1000L)).coerceIn(100L, 1000L)
                 delay(delayMs)
             }
         }
@@ -357,7 +372,7 @@ class MosqueSlideshowViewModel(application: Application) : AndroidViewModel(appl
         _interruptedActivePrayer
     ) { currentSlide, settings, _, activePrayer ->
         val zone = runCatching { ZoneId.of(settings.zoneId) }.getOrDefault(ZoneId.systemDefault())
-        val nowZoned = ZonedDateTime.now(zone)
+        val nowZoned = clock.nowZoned(zone)
 
         val prayerTimes = getPrayerTimesDay(settings, nowZoned)
         val silentActive = evaluateSilentScreen(settings, nowZoned)

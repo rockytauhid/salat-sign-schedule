@@ -65,6 +65,7 @@ interface ISettingsRepository {
     suspend fun setShowArabicPrayerNames(enabled: Boolean)
     suspend fun setJumuahMode(mode: JumuahMode)
     suspend fun setJumuahTimes(times: List<String>)
+
     // Silent Screen settings (Mosque / SalatSign)
     suspend fun setSilentJumuahEnabled(enabled: Boolean)
     suspend fun setSilentJumuahLeadMinutes(minutes: Int)
@@ -72,28 +73,33 @@ interface ISettingsRepository {
     suspend fun setSilentDailyPrayerConfig(prayer: Prayer, config: PrayerSilentConfig)
     suspend fun setSilentDailyPrayerConfigs(configs: Map<Prayer, PrayerSilentConfig>)
     suspend fun setManualSilentUntil(epochMillis: Long)
+
     // Islamic Calendar Events settings
     suspend fun setEnabledIslamicEventIds(ids: Set<String>)
     suspend fun setShowNextEventOnHome(show: Boolean)
     suspend fun setIslamicCalendarSlideEnabled(enabled: Boolean)
     suspend fun setIslamicCalendarSlideDurationSeconds(seconds: Int)
+
     // Offline Quran Verse Slide settings (Mosque / SalatSign)
     suspend fun setQuranVerseEnabled(enabled: Boolean)
     suspend fun setQuranShowTranslation(show: Boolean)
     suspend fun setQuranVerseDurationSeconds(seconds: Int)
     suspend fun setQuranShuffleBagState(serializedState: String)
+
     // Android TV Screensaver settings (Home / SalatSchedule)
     suspend fun setScreensaverScheduleEnabled(enabled: Boolean)
     suspend fun setScreensaverCalendarEnabled(enabled: Boolean)
     suspend fun setScreensaverQuranEnabled(enabled: Boolean)
     suspend fun setScreensaverScheduleDurationSeconds(seconds: Int)
     suspend fun setScreensaverCalendarDurationSeconds(seconds: Int)
+
     // TV Identity & Multi-TV Sync Metadata (SalatSign Phone Controller Phase 0)
     suspend fun ensureDeviceId(): String
     suspend fun ensureDeviceEcKeyPair(): Pair<String, String>
     suspend fun setDeviceIdentity(name: String, roomGroup: String)
     suspend fun bumpConfigVersion(): Long
     suspend fun setConfigVersion(version: Long)
+
     // Paired Phone Controller Devices & Auth Policy (SalatSign Phase 1)
     suspend fun addPairedDevice(record: com.salatsign.tv.security.PairedDeviceRecord)
     suspend fun revokePairedDevice(deviceId: String, revokedAtEpochMillis: Long)
@@ -102,6 +108,7 @@ interface ISettingsRepository {
     suspend fun setLanPinLoginEnabled(enabled: Boolean)
     suspend fun setPairedTokenExpiryDays(days: Int)
     suspend fun setPhoneControllerAlwaysOn(enabled: Boolean)
+
     // Multi-TV Group Sync & Urgent Notice (SalatSign Phase 3)
     suspend fun setGroupSecretHex(secretHex: String)
     suspend fun upsertPeerTv(peer: com.salatsign.tv.security.PeerTvRecord)

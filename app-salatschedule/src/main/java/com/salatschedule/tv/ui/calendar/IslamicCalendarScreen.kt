@@ -400,11 +400,15 @@ fun IslamicCalendarScreen(
                                         stepYear(-1)
                                         true
                                     }
+
                                     Key.DirectionRight -> {
                                         stepYear(1)
                                         true
                                     }
-                                    else -> false
+
+                                    else -> {
+                                        false
+                                    }
                                 }
                             } else {
                                 false

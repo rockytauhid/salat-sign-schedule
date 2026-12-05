@@ -69,14 +69,12 @@ object IslamicEventDefinitions {
         IslamicEventDefinition("eid_fitr", hijriMonth = 10, startDay = 1, group = IslamicEventGroup.MAJOR, defaultEnabled = true),
         IslamicEventDefinition("arafah", hijriMonth = 12, startDay = 9, group = IslamicEventGroup.MAJOR, defaultEnabled = true),
         IslamicEventDefinition("eid_adha", hijriMonth = 12, startDay = 10, group = IslamicEventGroup.MAJOR, defaultEnabled = true),
-
         // Commonly observed (default ON)
         IslamicEventDefinition("mawlid", hijriMonth = 3, startDay = 12, group = IslamicEventGroup.COMMONLY_OBSERVED, defaultEnabled = true),
         IslamicEventDefinition("isra_miraj", hijriMonth = 7, startDay = 27, group = IslamicEventGroup.COMMONLY_OBSERVED, defaultEnabled = true),
         IslamicEventDefinition("nisfu_shaban", hijriMonth = 8, startDay = 15, group = IslamicEventGroup.COMMONLY_OBSERVED, defaultEnabled = true),
         IslamicEventDefinition("nuzul_quran", hijriMonth = 9, startDay = 17, group = IslamicEventGroup.COMMONLY_OBSERVED, defaultEnabled = true),
         IslamicEventDefinition("last_ten_ramadan", hijriMonth = 9, startDay = 21, untilMonthEnd = true, group = IslamicEventGroup.COMMONLY_OBSERVED, defaultEnabled = true),
-
         // Fasting and other days (default OFF)
         IslamicEventDefinition("tasua", hijriMonth = 1, startDay = 9, group = IslamicEventGroup.FASTING_AND_OTHER, defaultEnabled = false),
         IslamicEventDefinition("six_shawwal", hijriMonth = 10, startDay = 2, lengthDays = 6, group = IslamicEventGroup.FASTING_AND_OTHER, defaultEnabled = false),

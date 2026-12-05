@@ -83,6 +83,7 @@ fun MosqueEmblemIcon(
                         modifier = Modifier.size((size.value * 0.72f).dp)
                     )
                 }
+
                 MosqueIconPreset.MINARET -> {
                     Image(
                         painter = painterResource(id = R.drawable.ic_mosque_minaret),
@@ -90,6 +91,7 @@ fun MosqueEmblemIcon(
                         modifier = Modifier.size((size.value * 0.72f).dp)
                     )
                 }
+
                 MosqueIconPreset.MIHRAB -> {
                     Image(
                         painter = painterResource(id = R.drawable.ic_mosque_mihrab),
@@ -97,6 +99,7 @@ fun MosqueEmblemIcon(
                         modifier = Modifier.size((size.value * 0.72f).dp)
                     )
                 }
+
                 MosqueIconPreset.CUSTOM -> {
                     if (!customLogoUri.isNullOrBlank()) {
                         AsyncImage(
@@ -139,6 +142,7 @@ fun getMosqueTitleStyle(preset: MosqueFontPreset, color: Color): TextStyle {
             letterSpacing = 0.sp,
             color = color
         )
+
         MosqueFontPreset.TRADITIONAL_SERIF -> TextStyle(
             fontFamily = FontFamily.Serif,
             fontWeight = FontWeight.Bold,
@@ -146,6 +150,7 @@ fun getMosqueTitleStyle(preset: MosqueFontPreset, color: Color): TextStyle {
             letterSpacing = 0.5.sp,
             color = color
         )
+
         MosqueFontPreset.ELEGANT_DISPLAY -> TextStyle(
             fontFamily = FontFamily.Serif,
             fontWeight = FontWeight.Medium,
@@ -153,6 +158,7 @@ fun getMosqueTitleStyle(preset: MosqueFontPreset, color: Color): TextStyle {
             letterSpacing = 1.sp,
             color = color
         )
+
         MosqueFontPreset.CLEAN_TECH -> TextStyle(
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,

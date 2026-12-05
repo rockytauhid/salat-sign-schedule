@@ -208,7 +208,7 @@ class ImageImporter(
         }
         val timestamp = System.currentTimeMillis()
         val randomSuffix = UUID.randomUUID().toString().replace("-", "").take(8)
-        return "${targetType.prefix}_${timestamp}_${randomSuffix}.$extension"
+        return "${targetType.prefix}_${timestamp}_$randomSuffix.$extension"
     }
 
     companion object {

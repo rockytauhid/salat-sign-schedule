@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Rocky Adam Tauhid and SalatSign contributors
 
 pluginManagement {
+    includeBuild("build-logic")
     repositories {
         google {
             content {
@@ -28,5 +29,6 @@ dependencyResolutionManagement {
 rootProject.name = "SalatSign"
 include(":core")
 include(":core-tv-ui")
+include(":core-testing")
 include(":app-salatsign")
 include(":app-salatschedule")

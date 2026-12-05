@@ -3,23 +3,22 @@
 
 package com.salatschedule.tv.ui.home
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.compose.runtime.Immutable
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.salatsign.core.tv.R
-import com.salatschedule.tv.SalatScheduleApp
 import com.salatsign.tv.data.model.AppSettings
 import com.salatsign.tv.data.model.Prayer
 import com.salatsign.tv.data.model.PrayerTimesDay
+import com.salatsign.tv.data.repository.ISettingsRepository
 import com.salatsign.tv.engine.DailyPrayerCacheKey
 import com.salatsign.tv.engine.PrayerCalculationEngine
 import com.salatsign.tv.engine.PrayerDayCache
-import com.salatsign.tv.ui.common.LocaleHelper
+import com.salatsign.tv.util.AppClock
+import com.salatsign.tv.util.HijriMonthNamesProvider
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
@@ -27,8 +26,8 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.ZonedDateTime
 
+@Immutable
 data class HomeUiState(
     val selectedDate: LocalDate = LocalDate.now(),
     val isViewingToday: Boolean = true,
@@ -37,21 +36,25 @@ data class HomeUiState(
     val activeStrikePrayer: Prayer? = null
 )
 
-class HomeViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val app = application as SalatScheduleApp
-    private val settingsRepository = app.settingsRepository
+class HomeViewModel(
+    private val settingsRepository: ISettingsRepository,
+    private val hijriMonthNamesProvider: HijriMonthNamesProvider,
+    private val clock: AppClock = AppClock.Default(),
+    private val tickIntervalMs: Long = 1_000L
+) : ViewModel() {
 
     private val _selectedDate = MutableStateFlow<LocalDate?>(null)
-    private val _ticker = MutableStateFlow(0L)
+    private val _ticker = MutableStateFlow(clock.nowEpochMillis())
     private val prayerDayCache = PrayerDayCache()
 
     init {
         // 1-second ticker for live countdown & accurate prayer transitions
-        viewModelScope.launch {
-            while (isActive) {
-                _ticker.value = System.currentTimeMillis()
-                delay(1000)
+        if (tickIntervalMs > 0L) {
+            viewModelScope.launch {
+                while (isActive) {
+                    _ticker.value = clock.nowEpochMillis()
+                    delay(tickIntervalMs)
+                }
             }
         }
     }
@@ -62,14 +65,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _ticker
     ) { customDate, settings, _ ->
         val zone = runCatching { ZoneId.of(settings.zoneId) }.getOrDefault(ZoneId.systemDefault())
-        val nowZoned = ZonedDateTime.now(zone)
+        val nowZoned = clock.nowZoned(zone)
         val today = nowZoned.toLocalDate()
         val date = customDate ?: today
         val isToday = (date == today)
 
-        val hijriMonthNames = runCatching {
-            LocaleHelper.wrap(app, settings.appLanguage).resources.getStringArray(R.array.hijri_months).toList()
-        }.getOrDefault(emptyList())
+        val hijriMonthNames = hijriMonthNamesProvider.monthNamesFor(settings.appLanguage)
 
         val key = DailyPrayerCacheKey(
             date = date,
@@ -98,7 +99,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = HomeUiState()
+        initialValue = HomeUiState(selectedDate = clock.nowLocalDate())
     )
 
     fun previousDay() {

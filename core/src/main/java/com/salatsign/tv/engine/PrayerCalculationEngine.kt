@@ -49,9 +49,18 @@ object PrayerCalculationEngine {
         }
 
         when (highLatitudeRule?.uppercase()) {
-            "MIDDLE_OF_THE_NIGHT" -> params.highLatitudeRule = HighLatitudeRule.MIDDLE_OF_THE_NIGHT
-            "SEVENTH_OF_THE_NIGHT" -> params.highLatitudeRule = HighLatitudeRule.SEVENTH_OF_THE_NIGHT
-            "TWILIGHT_ANGLE" -> params.highLatitudeRule = HighLatitudeRule.TWILIGHT_ANGLE
+            "MIDDLE_OF_THE_NIGHT" -> {
+                params.highLatitudeRule = HighLatitudeRule.MIDDLE_OF_THE_NIGHT
+            }
+
+            "SEVENTH_OF_THE_NIGHT" -> {
+                params.highLatitudeRule = HighLatitudeRule.SEVENTH_OF_THE_NIGHT
+            }
+
+            "TWILIGHT_ANGLE" -> {
+                params.highLatitudeRule = HighLatitudeRule.TWILIGHT_ANGLE
+            }
+
             else -> { /* retain default HighLatitudeRule from calculation parameters */ }
         }
 

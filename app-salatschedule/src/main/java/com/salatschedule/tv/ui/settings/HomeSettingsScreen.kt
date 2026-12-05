@@ -42,8 +42,8 @@ import com.salatschedule.tv.screensaver.ScreensaverPreviewActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -145,8 +145,8 @@ fun HomeSettingsScreen(
     val recordInteraction = { lastInteractionTime = System.currentTimeMillis() }
 
     val adhanPreviewPlayer = remember(context) { AdhanPreviewPlayer(context) }
-    val adhanPreviewState by adhanPreviewPlayer.state.collectAsState()
-    val adhanPreviewError by adhanPreviewPlayer.errorMessage.collectAsState()
+    val adhanPreviewState by adhanPreviewPlayer.state.collectAsStateWithLifecycle()
+    val adhanPreviewError by adhanPreviewPlayer.errorMessage.collectAsStateWithLifecycle()
     var selectedTestPrayer by remember { mutableStateOf(Prayer.SUBUH) }
 
     DisposableEffect(Unit) {
@@ -432,9 +432,20 @@ private fun HomeAdhanAndRemindersPane(
             Card(
                 onClick = {
                     val hasCustom = !currentOption.customUri.isNullOrBlank()
+                    val defaultAdhanType = if (prayer == Prayer.SUBUH) {
+                        AdhanAudioType.DEFAULT_SUBUH
+                    } else {
+                        AdhanAudioType.DEFAULT_STANDARD
+                    }
                     val nextOption = when (currentOption.type) {
-                        AdhanAudioType.SILENT -> currentOption.copy(type = AdhanAudioType.BEEP)
-                        AdhanAudioType.BEEP,
+                        AdhanAudioType.SILENT -> {
+                            currentOption.copy(type = AdhanAudioType.BEEP)
+                        }
+
+                        AdhanAudioType.BEEP -> {
+                            currentOption.copy(type = defaultAdhanType)
+                        }
+
                         AdhanAudioType.DEFAULT_SUBUH,
                         AdhanAudioType.DEFAULT_STANDARD -> {
                             if (hasCustom) {
@@ -443,7 +454,10 @@ private fun HomeAdhanAndRemindersPane(
                                 currentOption.copy(type = AdhanAudioType.SILENT)
                             }
                         }
-                        AdhanAudioType.CUSTOM_FILE -> currentOption.copy(type = AdhanAudioType.SILENT)
+
+                        AdhanAudioType.CUSTOM_FILE -> {
+                            currentOption.copy(type = AdhanAudioType.SILENT)
+                        }
                     }
                     onSetAdhanAudio(prayer, nextOption)
                 },

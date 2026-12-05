@@ -67,6 +67,7 @@ class AdhanPreviewPlayer(private val context: Context) {
                     stop()
                 }
             }
+
             AdhanPreviewState.PAUSED -> {
                 val player = mediaPlayer
                 if (player != null) {
@@ -81,7 +82,10 @@ class AdhanPreviewPlayer(private val context: Context) {
                     startNew(option)
                 }
             }
-            AdhanPreviewState.STOPPED -> startNew(option)
+
+            AdhanPreviewState.STOPPED -> {
+                startNew(option)
+            }
         }
     }
 

@@ -45,8 +45,9 @@ Details on audio provenance, file checksums, and license status are maintained i
 
 | Asset File | Status | License | Attribution |
 |------------|--------|---------|-------------|
-| `adhan_default.wav` | Placeholder tone (silent WAV header) | CC0 1.0 Universal | Public Domain |
-| `adhan_subuh.wav` | Placeholder tone (silent WAV header) | CC0 1.0 Universal | Public Domain |
+| `adhan_standard.ogg` | Built-in Standard Adhan (OGG Vorbis, -16 LUFS) | Unspecified upstream (see `docs/AUDIO_SOURCES.md`) | Mishary Rashid Alafasy — Kuwait Adhan |
+| `adhan_fajr.ogg` | Built-in Fajr Adhan (OGG Vorbis, -16 LUFS) | Unspecified upstream (see `docs/AUDIO_SOURCES.md`) | Mishary Rashid Alafasy — Fajr Kuwait Adhan |
+| `adhan_beep.wav` | Built-in Beep-Beep alert chime | CC0 1.0 Universal | Synthesized dual-tone chime |
 
 ---
 

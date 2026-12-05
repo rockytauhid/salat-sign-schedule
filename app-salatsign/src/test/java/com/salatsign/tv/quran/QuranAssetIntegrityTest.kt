@@ -38,12 +38,12 @@ class QuranAssetIntegrityTest {
     }
 
     private fun isAllowedArabicCodePoint(cp: Int): Boolean {
-        return cp == 0x0020 ||              // Space
-            cp in 0x0600..0x06FF ||       // Arabic block (letters, harakat, Quranic annotation signs)
-            cp in 0x0750..0x077F ||       // Arabic Supplement
-            cp in 0x08A0..0x08FF ||       // Arabic Extended-A
-            cp in 0xFB50..0xFDFF ||       // Arabic Presentation Forms-A
-            cp in 0xFE70..0xFEFF          // Arabic Presentation Forms-B
+        return cp == 0x0020 || // Space
+            cp in 0x0600..0x06FF || // Arabic block (letters, harakat, Quranic annotation signs)
+            cp in 0x0750..0x077F || // Arabic Supplement
+            cp in 0x08A0..0x08FF || // Arabic Extended-A
+            cp in 0xFB50..0xFDFF || // Arabic Presentation Forms-A
+            cp in 0xFE70..0xFEFF // Arabic Presentation Forms-B
     }
 
     @Test

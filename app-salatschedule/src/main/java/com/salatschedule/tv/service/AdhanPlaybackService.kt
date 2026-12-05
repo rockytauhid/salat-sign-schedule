@@ -219,11 +219,17 @@ class AdhanPlaybackService : Service() {
             }
 
             if (!customLoaded) {
-                setRawDataSource(player, type)
+                val fallbackType = if (type == AdhanAudioType.CUSTOM_FILE) {
+                    if (prayer == Prayer.SUBUH) AdhanAudioType.DEFAULT_SUBUH else AdhanAudioType.DEFAULT_STANDARD
+                } else {
+                    type
+                }
+                setRawDataSource(player, fallbackType)
             }
 
-            // Built-in beep alert (~1.65s) repeats once more so slow HDMI ARC/Fire TV sinks never swallow it
-            var remainingPlays = if (!customLoaded) 2 else 1
+            // Built-in beep alert (~1.65s) repeats once more so slow HDMI ARC/Fire TV sinks never swallow it.
+            // Full bundled Adhan recordings (DEFAULT_SUBUH / DEFAULT_STANDARD) and custom files play once.
+            var remainingPlays = if (!customLoaded && type == AdhanAudioType.BEEP) 2 else 1
 
             player.setOnPreparedListener { mp ->
                 serviceScope.launch {
@@ -274,7 +280,6 @@ class AdhanPlaybackService : Service() {
 
             mediaPlayer = player
             player.prepareAsync()
-
         } catch (e: Exception) {
             Log.e(TAG, "Failed to initialize MediaPlayer for Adhan playback", e)
             _isPlaying.value = false

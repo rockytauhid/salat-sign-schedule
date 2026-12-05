@@ -18,19 +18,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import com.salatsign.core.tv.R as CoreR
-import com.salatsign.tv.data.model.Prayer
-import com.salatsign.tv.data.model.ThemeMode
 import com.salatsign.tv.data.repository.LanguageSyncCache
 import com.salatsign.tv.ui.common.LocaleHelper
 import com.salatsign.tv.ui.common.PinDialog
@@ -40,13 +36,12 @@ import com.salatsign.tv.ui.mosque.MosqueSlideshowViewModel
 import com.salatsign.tv.ui.settings.MosqueSettingsScreen
 import com.salatsign.tv.ui.settings.MosqueSettingsViewModel
 import com.salatsign.tv.ui.setup.MosqueSetupWizardScreen
+import com.salatsign.tv.ui.theme.AppLanguageChangeEffect
 import com.salatsign.tv.ui.theme.SalatSignTheme
+import com.salatsign.tv.ui.theme.rememberResolvedDarkTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.LocalTime
-import java.time.ZoneId
-import java.time.ZonedDateTime
 
 /**
  * SalatSign MainActivity — Strictly silent Mosque Digital Signage TV experience.
@@ -54,8 +49,12 @@ import java.time.ZonedDateTime
  */
 class MainActivity : ComponentActivity() {
 
-    private val mosqueViewModel: MosqueSlideshowViewModel by viewModels()
-    private val settingsViewModel: MosqueSettingsViewModel by viewModels()
+    private val mosqueViewModel: MosqueSlideshowViewModel by viewModels {
+        (application as SalatSignApp).container.mosqueSlideshowViewModelFactory
+    }
+    private val settingsViewModel: MosqueSettingsViewModel by viewModels {
+        (application as SalatSignApp).container.mosqueSettingsViewModelFactory
+    }
 
     private var dpadCenterHoldJob: Job? = null
     private var backHoldJob: Job? = null
@@ -88,51 +87,20 @@ class MainActivity : ComponentActivity() {
         val appliedLanguage = LanguageSyncCache.getLanguage(this)
 
         setContent {
-            val settings by settingsViewModel.settings.collectAsState()
-            val mosqueUiState by mosqueViewModel.uiState.collectAsState()
+            val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
+            val mosqueUiState by mosqueViewModel.uiState.collectAsStateWithLifecycle()
 
-            var activeLanguage by remember { mutableStateOf(appliedLanguage) }
-            LaunchedEffect(settings.appLanguage) {
-                if (settings.appLanguage != activeLanguage) {
-                    activeLanguage = settings.appLanguage
-                    recreate()
-                }
-            }
+            AppLanguageChangeEffect(
+                appliedLanguage = appliedLanguage,
+                currentLanguage = settings.appLanguage,
+                onLanguageChanged = { recreate() }
+            )
 
-            var themeTick by remember { mutableLongStateOf(0L) }
-            LaunchedEffect(settings.themeMode) {
-                if (settings.themeMode == ThemeMode.AUTO_DAY_NIGHT) {
-                    while (true) {
-                        delay(60_000L)
-                        themeTick++
-                    }
-                }
-            }
-
-            // Resolve Dark / Light Theme (re-evaluates every minute for Sunrise/Maghrib transitions)
-            val isDark = remember(settings.themeMode, mosqueUiState.prayerTimesDay, settings.zoneId, themeTick) {
-                when (settings.themeMode) {
-                    ThemeMode.ALWAYS_DARK -> true
-                    ThemeMode.ALWAYS_LIGHT -> false
-                    ThemeMode.AUTO_DAY_NIGHT -> {
-                        val zone = runCatching { ZoneId.of(settings.zoneId) }.getOrDefault(ZoneId.systemDefault())
-                        val now = ZonedDateTime.now(zone).toLocalTime()
-                        val prayerTimes = mosqueUiState.prayerTimesDay
-                        if (prayerTimes != null) {
-                            val sunrise = prayerTimes.sunrise
-                            val magrib = prayerTimes.prayers.firstOrNull { it.prayer == Prayer.MAGRIB }?.time
-                                ?: LocalTime.of(18, 0)
-                            if (sunrise != null) {
-                                !(now.isAfter(sunrise) && now.isBefore(magrib))
-                            } else {
-                                now.hour < 6 || now.hour >= 18
-                            }
-                        } else {
-                            now.hour < 6 || now.hour >= 18
-                        }
-                    }
-                }
-            }
+            val isDark = rememberResolvedDarkTheme(
+                themeMode = settings.themeMode,
+                prayerTimesDay = mosqueUiState.prayerTimesDay,
+                zoneId = settings.zoneId
+            )
 
             SalatSignTheme(isDark = isDark) {
                 SalatSignMainContent(
@@ -257,16 +225,16 @@ private fun SalatSignMainContent(
     onClosePinDialog: () -> Unit,
     onTriggerExitHint: () -> Unit = {}
 ) {
-    val settings by settingsViewModel.settings.collectAsState()
-    val isSettingsLoaded by settingsViewModel.isSettingsLoaded.collectAsState()
-    val mosqueUiState by mosqueViewModel.uiState.collectAsState()
-    val slideContainer by settingsViewModel.slides.collectAsState()
-    val slideLimitError by settingsViewModel.slideLimitError.collectAsState()
-    val isPhoneControllerRunning by settingsViewModel.isPhoneControllerRunning.collectAsState()
-    val phoneControllerUrl by settingsViewModel.phoneControllerUrl.collectAsState()
+    val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
+    val isSettingsLoaded by settingsViewModel.isSettingsLoaded.collectAsStateWithLifecycle()
+    val mosqueUiState by mosqueViewModel.uiState.collectAsStateWithLifecycle()
+    val slideContainer by settingsViewModel.slides.collectAsStateWithLifecycle()
+    val slideLimitError by settingsViewModel.slideLimitError.collectAsStateWithLifecycle()
+    val isPhoneControllerRunning by settingsViewModel.isPhoneControllerRunning.collectAsStateWithLifecycle()
+    val phoneControllerUrl by settingsViewModel.phoneControllerUrl.collectAsStateWithLifecycle()
     val view = LocalView.current
     val app = view.context.applicationContext as? SalatSignApp
-    val pairedDeviceNotice by (app?.lastPairedDeviceNotice?.collectAsState() ?: remember { mutableStateOf(null) })
+    val pairedDeviceNotice by (app?.lastPairedDeviceNotice?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) })
 
     LaunchedEffect(pairedDeviceNotice) {
         if (pairedDeviceNotice != null) {
@@ -299,6 +267,7 @@ private fun SalatSignMainContent(
                     .background(com.salatsign.tv.ui.theme.DarkBackground)
             )
         }
+
         !settings.isSetupCompleted -> {
             MosqueSetupWizardScreen(
                 settings = settings,
@@ -314,6 +283,7 @@ private fun SalatSignMainContent(
                 onCompleteSetup = { settingsViewModel.completeSetup() }
             )
         }
+
         isSettingsOpen -> {
             MosqueSettingsScreen(
                 settings = settings,
@@ -384,6 +354,7 @@ private fun SalatSignMainContent(
                 onBack = onCloseSettings
             )
         }
+
         else -> {
             MosqueSignageScreen(
                 uiState = mosqueUiState,

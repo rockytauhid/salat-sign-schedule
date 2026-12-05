@@ -27,9 +27,18 @@ object LocaleHelper {
                     else -> Locale.forLanguageTag("en-AU")
                 }
             }
-            AppLanguage.EN -> Locale.forLanguageTag("en-AU")
-            AppLanguage.ID -> Locale("in", "ID")
-            AppLanguage.AR -> Locale.forLanguageTag("ar-u-nu-latn")
+
+            AppLanguage.EN -> {
+                Locale.forLanguageTag("en-AU")
+            }
+
+            AppLanguage.ID -> {
+                Locale("in", "ID")
+            }
+
+            AppLanguage.AR -> {
+                Locale.forLanguageTag("ar-u-nu-latn")
+            }
         }
     }
 

@@ -3,10 +3,9 @@
 
 package com.salatschedule.tv.ui.settings
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.salatschedule.tv.SalatScheduleApp
+import com.salatschedule.tv.service.AlarmScheduler
 import com.salatsign.tv.data.model.AdhanAudioOption
 import com.salatsign.tv.data.model.AdhanAudioType
 import com.salatsign.tv.data.model.AppLanguage
@@ -14,8 +13,12 @@ import com.salatsign.tv.data.model.AppSettings
 import com.salatsign.tv.data.model.CityPreset
 import com.salatsign.tv.data.model.Prayer
 import com.salatsign.tv.data.model.ThemeMode
+import com.salatsign.tv.data.repository.ISettingsRepository
+import com.salatsign.tv.engine.ScreensaverRotationEngine
+import com.salatsign.tv.engine.ScreensaverSlideKind
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -24,11 +27,10 @@ import kotlinx.coroutines.launch
  * Home Prayer Times Settings ViewModel for SalatSchedule.
  * Manages prayer calculation, Hijri, display, 15-min reminders, and per-prayer Adhan audio.
  */
-class HomeSettingsViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val app = application as SalatScheduleApp
-    private val repository = app.settingsRepository
-    private val scheduler = app.alarmScheduler
+class HomeSettingsViewModel(
+    private val repository: ISettingsRepository,
+    private val scheduler: AlarmScheduler
+) : ViewModel() {
 
     val settings: StateFlow<AppSettings> = repository.appSettingsFlow.stateIn(
         scope = viewModelScope,
@@ -44,6 +46,11 @@ class HomeSettingsViewModel(application: Application) : AndroidViewModel(applica
             initialValue = false
         )
 
+    private suspend fun rescheduleFromCanonicalSettings() {
+        val canonical = repository.appSettingsFlow.first()
+        scheduler.scheduleNext(canonical)
+    }
+
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { repository.setThemeMode(mode) }
     }
@@ -51,50 +58,35 @@ class HomeSettingsViewModel(application: Application) : AndroidViewModel(applica
     fun selectCity(city: CityPreset) {
         viewModelScope.launch {
             repository.selectCity(city)
-            val updated = settings.value.copy(
-                cityName = city.name,
-                latitude = city.latitude,
-                longitude = city.longitude,
-                calculationMethodName = city.calculationMethod,
-                zoneId = city.zoneId
-            )
-            scheduler.scheduleNext(updated)
+            rescheduleFromCanonicalSettings()
         }
     }
 
     fun setCalculationMethod(methodName: String) {
         viewModelScope.launch {
             repository.setCalculationMethod(methodName)
-            scheduler.scheduleNext(settings.value.copy(calculationMethodName = methodName))
+            rescheduleFromCanonicalSettings()
         }
     }
 
     fun setMadhab(madhab: String) {
         viewModelScope.launch {
             repository.setMadhab(madhab)
-            scheduler.scheduleNext(settings.value.copy(madhab = madhab))
+            rescheduleFromCanonicalSettings()
         }
     }
 
     fun setHighLatitudeRule(rule: String?) {
         viewModelScope.launch {
             repository.setHighLatitudeRule(rule)
-            scheduler.scheduleNext(settings.value.copy(highLatitudeRule = rule))
+            rescheduleFromCanonicalSettings()
         }
     }
 
     fun setPrayerOffset(prayer: Prayer, minutes: Int) {
         viewModelScope.launch {
             repository.setPrayerOffset(prayer, minutes)
-            val current = settings.value
-            val updated = when (prayer) {
-                Prayer.SUBUH -> current.copy(offsetSubuh = minutes)
-                Prayer.ZUHUR -> current.copy(offsetZuhur = minutes)
-                Prayer.ASHR -> current.copy(offsetAshr = minutes)
-                Prayer.MAGRIB -> current.copy(offsetMagrib = minutes)
-                Prayer.ISYA -> current.copy(offsetIsya = minutes)
-            }
-            scheduler.scheduleNext(updated)
+            rescheduleFromCanonicalSettings()
         }
     }
 
@@ -113,22 +105,14 @@ class HomeSettingsViewModel(application: Application) : AndroidViewModel(applica
     fun togglePrePrayerReminder(enabled: Boolean) {
         viewModelScope.launch {
             repository.setPrePrayerReminder(enabled)
-            scheduler.scheduleNext(settings.value.copy(prePrayerReminderEnabled = enabled))
+            rescheduleFromCanonicalSettings()
         }
     }
 
     fun setAdhanAudio(prayer: Prayer, option: AdhanAudioOption) {
         viewModelScope.launch {
             repository.updateAdhanOption(prayer, option)
-            val current = settings.value
-            val updated = when (prayer) {
-                Prayer.SUBUH -> current.copy(adhanSubuh = option)
-                Prayer.ZUHUR -> current.copy(adhanZuhur = option)
-                Prayer.ASHR -> current.copy(adhanAshr = option)
-                Prayer.MAGRIB -> current.copy(adhanMagrib = option)
-                Prayer.ISYA -> current.copy(adhanIsya = option)
-            }
-            scheduler.scheduleNext(updated)
+            rescheduleFromCanonicalSettings()
         }
     }
 
@@ -169,8 +153,8 @@ class HomeSettingsViewModel(application: Application) : AndroidViewModel(applica
 
     fun setScreensaverScheduleEnabled(enabled: Boolean) {
         val s = settings.value
-        if (!enabled && !com.salatsign.tv.engine.ScreensaverRotationEngine.canDisableSlide(
-                com.salatsign.tv.engine.ScreensaverSlideKind.SCHEDULE,
+        if (!enabled && !ScreensaverRotationEngine.canDisableSlide(
+                ScreensaverSlideKind.SCHEDULE,
                 s.screensaverScheduleEnabled,
                 s.screensaverCalendarEnabled,
                 s.screensaverQuranEnabled
@@ -181,8 +165,8 @@ class HomeSettingsViewModel(application: Application) : AndroidViewModel(applica
 
     fun setScreensaverCalendarEnabled(enabled: Boolean) {
         val s = settings.value
-        if (!enabled && !com.salatsign.tv.engine.ScreensaverRotationEngine.canDisableSlide(
-                com.salatsign.tv.engine.ScreensaverSlideKind.CALENDAR,
+        if (!enabled && !ScreensaverRotationEngine.canDisableSlide(
+                ScreensaverSlideKind.CALENDAR,
                 s.screensaverScheduleEnabled,
                 s.screensaverCalendarEnabled,
                 s.screensaverQuranEnabled
@@ -193,8 +177,8 @@ class HomeSettingsViewModel(application: Application) : AndroidViewModel(applica
 
     fun setScreensaverQuranEnabled(enabled: Boolean) {
         val s = settings.value
-        if (!enabled && !com.salatsign.tv.engine.ScreensaverRotationEngine.canDisableSlide(
-                com.salatsign.tv.engine.ScreensaverSlideKind.QURAN,
+        if (!enabled && !ScreensaverRotationEngine.canDisableSlide(
+                ScreensaverSlideKind.QURAN,
                 s.screensaverScheduleEnabled,
                 s.screensaverCalendarEnabled,
                 s.screensaverQuranEnabled
@@ -214,7 +198,7 @@ class HomeSettingsViewModel(application: Application) : AndroidViewModel(applica
     fun completeSetup() {
         viewModelScope.launch {
             repository.setSetupCompleted(true)
-            scheduler.scheduleNext(settings.value)
+            rescheduleFromCanonicalSettings()
         }
     }
 

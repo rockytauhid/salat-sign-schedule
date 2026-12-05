@@ -66,12 +66,10 @@ val PopularCityPresets = listOf(
     CityPreset("Townsville, QLD, Australia", -19.2590, 146.8169, "MUSLIM_WORLD_LEAGUE", "Australia/Brisbane"),
     CityPreset("Toowoomba, QLD, Australia", -27.5598, 151.9507, "MUSLIM_WORLD_LEAGUE", "Australia/Brisbane"),
     CityPreset("Launceston, TAS, Australia", -41.4332, 147.1441, "MUSLIM_WORLD_LEAGUE", "Australia/Hobart"),
-
     // New Zealand
     CityPreset("Auckland, New Zealand", -36.8485, 174.7633, "MUSLIM_WORLD_LEAGUE", "Pacific/Auckland"),
     CityPreset("Wellington, New Zealand", -41.2865, 174.7762, "MUSLIM_WORLD_LEAGUE", "Pacific/Auckland"),
     CityPreset("Christchurch, New Zealand", -43.5321, 172.6362, "MUSLIM_WORLD_LEAGUE", "Pacific/Auckland"),
-
     // Indonesian presets (Major cities & provincial capitals)
     CityPreset("Jakarta, Indonesia", -6.2088, 106.8456, "SINGAPORE", "Asia/Jakarta"),
     CityPreset("Surabaya, Indonesia", -7.2575, 112.7521, "SINGAPORE", "Asia/Jakarta"),
@@ -104,7 +102,6 @@ val PopularCityPresets = listOf(
     CityPreset("Ambon, Indonesia", -3.6954, 128.1814, "SINGAPORE", "Asia/Jayapura"),
     CityPreset("Jayapura, Indonesia", -2.5916, 140.6690, "SINGAPORE", "Asia/Jayapura"),
     CityPreset("Kupang, Indonesia", -10.1772, 123.6070, "SINGAPORE", "Asia/Makassar"),
-
     // Malaysia, Singapore & Brunei
     CityPreset("Kuala Lumpur, Malaysia", 3.1390, 101.6869, "SINGAPORE", "Asia/Kuala_Lumpur"),
     CityPreset("Penang, Malaysia", 5.4141, 100.3288, "SINGAPORE", "Asia/Kuala_Lumpur"),
@@ -112,7 +109,6 @@ val PopularCityPresets = listOf(
     CityPreset("Kota Kinabalu, Malaysia", 5.9804, 116.0735, "SINGAPORE", "Asia/Kuala_Lumpur"),
     CityPreset("Singapore", 1.3521, 103.8198, "SINGAPORE", "Asia/Singapore"),
     CityPreset("Bandar Seri Begawan, Brunei", 4.9031, 114.9398, "SINGAPORE", "Asia/Brunei"),
-
     // Middle East
     CityPreset("Makkah, Saudi Arabia", 21.4225, 39.8262, "UMM_AL_QURA", "Asia/Riyadh"),
     CityPreset("Madinah, Saudi Arabia", 24.5247, 39.5692, "UMM_AL_QURA", "Asia/Riyadh"),
@@ -127,7 +123,6 @@ val PopularCityPresets = listOf(
     CityPreset("Izmir, Turkey", 38.4237, 27.1428, "TURKEY", "Europe/Istanbul"),
     CityPreset("Cairo, Egypt", 30.0444, 31.2357, "EGYPTIAN", "Africa/Cairo"),
     CityPreset("Alexandria, Egypt", 31.2001, 29.9187, "EGYPTIAN", "Africa/Cairo"),
-
     // South Asia
     CityPreset("Karachi, Pakistan", 24.8607, 67.0011, "KARACHI", "Asia/Karachi"),
     CityPreset("Lahore, Pakistan", 31.5204, 74.3587, "KARACHI", "Asia/Karachi"),
@@ -138,7 +133,6 @@ val PopularCityPresets = listOf(
     CityPreset("Bengaluru, India", 12.9716, 77.5946, "KARACHI", "Asia/Kolkata"),
     CityPreset("Dhaka, Bangladesh", 23.8103, 90.4125, "KARACHI", "Asia/Dhaka"),
     CityPreset("Chittagong, Bangladesh", 22.3569, 91.7832, "KARACHI", "Asia/Dhaka"),
-
     // Europe
     CityPreset("London, United Kingdom", 51.5074, -0.1278, "MUSLIM_WORLD_LEAGUE", "Europe/London"),
     CityPreset("Birmingham, United Kingdom", 52.4862, -1.8904, "MUSLIM_WORLD_LEAGUE", "Europe/London"),
@@ -150,7 +144,6 @@ val PopularCityPresets = listOf(
     CityPreset("Berlin, Germany", 52.5200, 13.4050, "MUSLIM_WORLD_LEAGUE", "Europe/Berlin"),
     CityPreset("Munich, Germany", 48.1351, 11.5820, "MUSLIM_WORLD_LEAGUE", "Europe/Berlin"),
     CityPreset("Frankfurt, Germany", 50.1109, 8.6821, "MUSLIM_WORLD_LEAGUE", "Europe/Berlin"),
-
     // North America
     CityPreset("New York, USA", 40.7128, -74.0060, "NORTH_AMERICA", "America/New_York"),
     CityPreset("Los Angeles, USA", 34.0522, -118.2437, "NORTH_AMERICA", "America/Los_Angeles"),
@@ -161,7 +154,6 @@ val PopularCityPresets = listOf(
     CityPreset("Montreal, Canada", 45.5017, -73.5673, "NORTH_AMERICA", "America/Toronto"),
     CityPreset("Vancouver, Canada", 49.2827, -123.1207, "NORTH_AMERICA", "America/Vancouver"),
     CityPreset("Calgary, Canada", 51.0447, -114.0719, "NORTH_AMERICA", "America/Edmonton"),
-
     // Africa
     CityPreset("Johannesburg, South Africa", -26.2041, 28.0473, "MUSLIM_WORLD_LEAGUE", "Africa/Johannesburg"),
     CityPreset("Cape Town, South Africa", -33.9249, 18.4241, "MUSLIM_WORLD_LEAGUE", "Africa/Johannesburg"),
@@ -169,14 +161,12 @@ val PopularCityPresets = listOf(
     CityPreset("Casablanca, Morocco", 33.5731, -7.5898, "MUSLIM_WORLD_LEAGUE", "Africa/Casablanca"),
     CityPreset("Lagos, Nigeria", 6.5244, 3.3792, "EGYPTIAN", "Africa/Lagos"),
     CityPreset("Nairobi, Kenya", -1.2921, 36.8219, "EGYPTIAN", "Africa/Nairobi"),
-
     // East & Southeast Asia
     CityPreset("Tokyo, Japan", 35.6762, 139.6503, "MUSLIM_WORLD_LEAGUE", "Asia/Tokyo"),
     CityPreset("Osaka, Japan", 34.6937, 135.5023, "MUSLIM_WORLD_LEAGUE", "Asia/Tokyo"),
     CityPreset("Seoul, South Korea", 37.5665, 126.9780, "MUSLIM_WORLD_LEAGUE", "Asia/Seoul"),
     CityPreset("Bangkok, Thailand", 13.7563, 100.5018, "SINGAPORE", "Asia/Bangkok"),
     CityPreset("Manila, Philippines", 14.5995, 120.9842, "SINGAPORE", "Asia/Manila"),
-
     // Additional Middle East & Europe
     CityPreset("Amman, Jordan", 31.9454, 35.9284, "MUSLIM_WORLD_LEAGUE", "Asia/Amman"),
     CityPreset("Kuwait City, Kuwait", 29.3759, 47.9774, "KUWAIT", "Asia/Kuwait"),

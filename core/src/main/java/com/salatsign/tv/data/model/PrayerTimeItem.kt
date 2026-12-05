@@ -39,6 +39,7 @@ data class PrayerTimeItem(
     companion object {
         val TimeFormatter24: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
         val TimeFormatter12: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.forLanguageTag("en-AU"))
+
         // Backwards compatibility alias
         val TimeFormatter: DateTimeFormatter = TimeFormatter24
 

@@ -12,11 +12,17 @@ import com.salatsign.tv.data.repository.SettingsRepository
 import com.salatsign.tv.engine.QuranVerseRepository
 import com.salatsign.tv.quran.AssetQuranVerseRepository
 import com.salatsign.tv.remote.LocalNetworkUtils
+import com.salatsign.tv.remote.PhoneControllerBridge
 import com.salatsign.tv.remote.SalatSignLocalServer
 import com.salatsign.tv.remote.SalatSignNsdHelper
+import com.salatsign.tv.security.ActivePairingCode
+import com.salatsign.tv.security.RemoteRole
+import com.salatsign.tv.ui.common.ResourceHijriMonthNamesProvider
+import com.salatsign.tv.util.AppClock
+import com.salatsign.tv.util.AppDispatchers
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,6 +51,12 @@ class SalatSignApp : Application() {
 
     lateinit var localServer: SalatSignLocalServer
         private set
+
+    lateinit var container: SalatSignAppContainer
+        private set
+
+    val dispatchers: AppDispatchers = AppDispatchers()
+    val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + dispatchers.default)
 
     private lateinit var nsdHelper: SalatSignNsdHelper
 
@@ -91,8 +103,32 @@ class SalatSignApp : Application() {
         )
         nsdHelper = SalatSignNsdHelper(this)
 
+        val phoneControllerBridge = object : PhoneControllerBridge {
+            override val isRunning: StateFlow<Boolean> get() = localServer.isRunning
+            override val controllerUrl: StateFlow<String?> get() = phoneControllerUrl
+            override fun setEnabled(enabled: Boolean) = setPhoneControllerEnabled(enabled)
+            override fun generatePairingCode(role: RemoteRole): ActivePairingCode {
+                if (!localServer.isRunning.value) {
+                    setPhoneControllerEnabled(true)
+                }
+                return localServer.pairingManager.generatePairingCode(role)
+            }
+            override fun cancelPairingCode() = localServer.pairingManager.cancelPairingCode()
+            override fun notifyDeviceRevoked() = localServer.notifyDeviceRevoked()
+        }
+
+        container = SalatSignAppContainer(
+            settingsRepository = settingsRepository,
+            contentRepository = contentRepository,
+            quranVerseRepository = quranVerseRepository,
+            hijriMonthNamesProvider = ResourceHijriMonthNamesProvider(this),
+            phoneControllerBridge = phoneControllerBridge,
+            dispatchers = dispatchers,
+            clock = AppClock.Default()
+        )
+
         // Ensure stable TV device ID, any legacy slide migration, and Always-On auto-start
-        CoroutineScope(Dispatchers.IO).launch {
+        applicationScope.launch(dispatchers.io) {
             LegacySlideMigration.migrateIfNeeded(this@SalatSignApp, contentRepository)
             settingsRepository.ensureDeviceId()
             val settings = settingsRepository.appSettingsFlow.first()
@@ -109,7 +145,7 @@ class SalatSignApp : Application() {
             if (localServer.start()) {
                 val initialIp = LocalNetworkUtils.getLocalIpv4Address()
                 _phoneControllerUrl.value = initialIp?.let { "http://$it:${localServer.port}" }
-                ipRefreshJob = CoroutineScope(Dispatchers.IO).launch {
+                ipRefreshJob = applicationScope.launch(dispatchers.io) {
                     val deviceId = settingsRepository.ensureDeviceId()
                     val s = settingsRepository.appSettingsFlow.first()
                     nsdHelper.register(
@@ -120,7 +156,7 @@ class SalatSignApp : Application() {
                     )
                     // Phase 3a + Review 4 H2: Verify mDNS peer address changes via signed challenge before adopting
                     nsdHelper.startPeerDiscovery(deviceId) { peerId, peerName, peerGroup, peerHost, peerPort ->
-                        CoroutineScope(Dispatchers.IO).launch {
+                        applicationScope.launch(dispatchers.io) {
                             localServer.verifyAndUpdatePeerAddress(
                                 peerId = peerId,
                                 peerName = peerName,

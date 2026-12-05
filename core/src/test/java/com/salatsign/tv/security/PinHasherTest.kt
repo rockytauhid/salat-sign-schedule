@@ -281,10 +281,10 @@ class PinHasherTest {
     fun malformedV2Hash_returnsResetRequired() {
         val saltHex = "00112233445566778899aabbccddeeff"
         val badHashes = listOf(
-            "v2:100:" + "a".repeat(64),        // below minimum iterations
-            "v2:notanint:" + "a".repeat(64),   // non-numeric iterations
-            "v2:120000:abcd",                  // wrong digest length
-            "v2:120000"                        // missing digest
+            "v2:100:" + "a".repeat(64), // below minimum iterations
+            "v2:notanint:" + "a".repeat(64), // non-numeric iterations
+            "v2:120000:abcd", // wrong digest length
+            "v2:120000" // missing digest
         )
         for (bad in badHashes) {
             assertTrue("Expected corrupted for $bad", PinHasher.isStoredPinCorrupted(true, saltHex, bad))

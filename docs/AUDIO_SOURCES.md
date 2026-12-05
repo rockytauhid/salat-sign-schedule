@@ -8,37 +8,33 @@ Every audio asset bundled with the application **must** be listed here with veri
 
 ## Bundled Audio Registry
 
-### 1. `adhan_default.wav`
-- **File Name:** `adhan_default.wav`
-- **Path:** `app-salatschedule/src/main/res/raw/adhan_default.wav`
-- **SHA-256 Checksum:** `8b8fbafe8679076454429756fa72f11d5f442c87381cc6a4285451d826a9e629`
-- **Format:** RIFF PCM WAV, 44 bytes
-- **Performer / Artist:** Locally generated synthetic silence placeholder
-- **Status:** **PLACEHOLDER TONE** (Pending human task H1 delivery of licensed standard Adhan)
-- **Source / Origin:** Synthetically generated local WAV header (zero media payload) for offline build and service testing
-- **License:** CC0 1.0 Universal (Public Domain Dedication)
-- **License URL:** https://creativecommons.org/publicdomain/zero/1.0/
-- **Date Added:** 2026-11-17
-- **Modifications:** None
-- **Attribution Line:** Development placeholder tone (CC0)
-- **Target Replacement File:** `adhan_standard.ogg` (OGG Vorbis, ~96-128 kbps, -16 LUFS integrated loudness)
+### 1. `adhan_standard.ogg`
+- **File Name:** `adhan_standard.ogg`
+- **Path:** `app-salatschedule/src/main/res/raw/adhan_standard.ogg`
+- **SHA-256 Checksum:** `a3cbf83f35d70c8147e52eb5cdc6cc7257637fc42b8f9e181d31dcecb19499f7`
+- **Format:** OGG Vorbis, 44.1 kHz, stereo, ~75 kb/s VBR (`-q:a 4`), 2,441,828 bytes (04:17.17)
+- **Performer / Artist:** Sheikh Mishary Rashid Alafasy (Kuwait)
+- **Status:** **SHIPPED BUILT-IN STANDARD ADHAN** (`AdhanAudioType.DEFAULT_STANDARD`, opted-in per prayer; fresh installs default to `SILENT`)
+- **Source / Origin:** `Mishary_Rashid_Alafasy_2_-_Kuwait_(مشاري_راشد_العفاسي_-_الكويت).mp3` from https://github.com/Kiwifu/adhan-mp3
+- **License:** Unspecified upstream (bundled directly by repository owner decision; verify redistribution rights before public store submission)
+- **Date Added:** 2026-12-06
+- **Modifications:** Stripped metadata (`-map_metadata -1`), two-pass EBU R128 loudness normalized (`-16 LUFS`, `-1.5 dBTP`), transcoded to 44.1 kHz OGG Vorbis (`libvorbis -q:a 4`)
+- **Attribution Line:** Mishary Rashid Alafasy — Kuwait Adhan
 
 ---
 
-### 2. `adhan_subuh.wav`
-- **File Name:** `adhan_subuh.wav`
-- **Path:** `app-salatschedule/src/main/res/raw/adhan_subuh.wav`
-- **SHA-256 Checksum:** `8b8fbafe8679076454429756fa72f11d5f442c87381cc6a4285451d826a9e629`
-- **Format:** RIFF PCM WAV, 44 bytes
-- **Performer / Artist:** Locally generated synthetic silence placeholder
-- **Status:** **PLACEHOLDER TONE** (Pending human task H1 delivery of licensed Fajr Adhan)
-- **Source / Origin:** Synthetically generated local WAV header (zero media payload) for offline build and service testing
-- **License:** CC0 1.0 Universal (Public Domain Dedication)
-- **License URL:** https://creativecommons.org/publicdomain/zero/1.0/
-- **Date Added:** 2026-11-17
-- **Modifications:** None
-- **Attribution Line:** Development placeholder tone (CC0)
-- **Target Replacement File:** `adhan_fajr.ogg` (OGG Vorbis, ~96-128 kbps, includes *As-salatu khayrum minan-nawm*)
+### 2. `adhan_fajr.ogg`
+- **File Name:** `adhan_fajr.ogg`
+- **Path:** `app-salatschedule/src/main/res/raw/adhan_fajr.ogg`
+- **SHA-256 Checksum:** `3ec80f4004f3c4fdacaa219c2f68bfe9c4ee945db2e32d0ebdb30b37de5b9ef8`
+- **Format:** OGG Vorbis, 44.1 kHz, stereo, ~76 kb/s VBR (`-q:a 4`), 2,756,005 bytes (04:48.50)
+- **Performer / Artist:** Sheikh Mishary Rashid Alafasy (Fajr Kuwait — includes *As-salatu khayrum minan-nawm*)
+- **Status:** **SHIPPED BUILT-IN FAJR ADHAN** (`AdhanAudioType.DEFAULT_SUBUH`, opted-in for Fajr; fresh installs default to `SILENT`)
+- **Source / Origin:** `Mishary_Rashid_Alafasy_4_-_Fajr_Kuwait_(مشاري_راشد_العفاسي_-_فجر_الكويت).mp3` from https://github.com/Kiwifu/adhan-mp3
+- **License:** Unspecified upstream (bundled directly by repository owner decision; verify redistribution rights before public store submission)
+- **Date Added:** 2026-12-06
+- **Modifications:** Stripped metadata (`-map_metadata -1`), two-pass EBU R128 loudness normalized (`-16 LUFS`, `-1.5 dBTP`), transcoded to 44.1 kHz OGG Vorbis (`libvorbis -q:a 4`)
+- **Attribution Line:** Mishary Rashid Alafasy — Fajr Kuwait Adhan
 
 ---
 

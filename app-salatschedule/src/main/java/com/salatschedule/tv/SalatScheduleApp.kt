@@ -6,11 +6,10 @@ package com.salatschedule.tv
 import android.app.Application
 import com.salatschedule.tv.service.DailyScheduleWorker
 import com.salatschedule.tv.service.PrayerAlarmScheduler
-import com.salatsign.tv.data.repository.SettingsRepository
+import com.salatsign.tv.data.repository.ISettingsRepository
 import com.salatsign.tv.engine.QuranVerseRepository
-import com.salatsign.tv.quran.AssetQuranVerseRepository
+import com.salatsign.tv.util.AppDispatchers
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -20,22 +19,20 @@ import kotlinx.coroutines.launch
  */
 class SalatScheduleApp : Application() {
 
-    lateinit var settingsRepository: SettingsRepository
+    lateinit var container: SalatScheduleAppContainer
         private set
 
-    lateinit var alarmScheduler: PrayerAlarmScheduler
-        private set
-
-    lateinit var quranVerseRepository: QuranVerseRepository
-        private set
+    val settingsRepository: ISettingsRepository get() = container.settingsRepository
+    val alarmScheduler: PrayerAlarmScheduler get() = container.alarmScheduler
+    val quranVerseRepository: QuranVerseRepository get() = container.quranVerseRepository
+    val dispatchers: AppDispatchers get() = container.dispatchers
+    val applicationScope: CoroutineScope get() = container.applicationScope
 
     override fun onCreate() {
         super.onCreate()
-        settingsRepository = SettingsRepository(this)
-        alarmScheduler = PrayerAlarmScheduler(this)
-        quranVerseRepository = AssetQuranVerseRepository(this)
+        container = SalatScheduleAppContainer(this)
 
-        CoroutineScope(Dispatchers.IO).launch {
+        applicationScope.launch(dispatchers.io) {
             val settings = settingsRepository.appSettingsFlow.first()
             DailyScheduleWorker.enqueueDailyWork(this@SalatScheduleApp, settings.zoneId)
             alarmScheduler.scheduleNext(settings)
