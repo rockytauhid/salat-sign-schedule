@@ -964,17 +964,12 @@ function renderIqamah() {
     left.appendChild(leftStrong);
     const controls = document.createElement('div');
     controls.className = 'iq-chips';
-    controls.style.alignItems = 'center';
     const minus = document.createElement('button');
     minus.className = 'chip';
     minus.textContent = '-5';
     minus.onclick = () => { iqamahValues[p.key] = Math.max(0, (iqamahValues[p.key] || 0) - 5); renderIqamah(); };
     const valLabel = document.createElement('span');
-    valLabel.style.minWidth = '96px';
-    valLabel.style.textAlign = 'center';
-    valLabel.style.fontSize = '13px';
-    valLabel.style.fontWeight = '700';
-    valLabel.style.color = val > 0 ? '#10b981' : '#9ca3af';
+    valLabel.className = 'iq-val' + (val > 0 ? ' active' : '');
     valLabel.textContent = val === 0 ? 'Disabled (0m)' : '+' + val + ' min';
     const plus = document.createElement('button');
     plus.className = 'chip';
