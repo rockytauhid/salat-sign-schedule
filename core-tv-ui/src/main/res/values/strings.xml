@@ -182,9 +182,9 @@
     <string name="settings_hijri_rollover_magrib">At Sunset / Maghrib (Traditional Islamic standard)</string>
     <string name="settings_hijri_rollover_midnight">At Midnight 00:00 (Civil calendar sync)</string>
     <string name="settings_section_home_reminders">15-Minute Pre-Prayer Reminder</string>
-    <string name="settings_reminder_toggle_on">15-Minute Pre-Prayer Reminder: ACTIVE</string>
-    <string name="settings_reminder_toggle_off">15-Minute Pre-Prayer Reminder: DISABLED</string>
-    <string name="settings_reminder_toggle_desc">Display a notification on the TV 15 minutes before prayer time.</string>
+    <string name="settings_reminder_toggle_on">15-Minute Knock-Knock Reminder: ON</string>
+    <string name="settings_reminder_toggle_off">15-Minute Knock-Knock Reminder: OFF</string>
+    <string name="settings_reminder_toggle_desc">Plays a gentle wooden knock-knock sound on the TV 15 minutes before each prayer.</string>
     <string name="settings_section_home_adhan">Adhan Audio per Prayer Time</string>
     <string name="settings_btn_usb_file">USB / File</string>
     <string name="settings_prayer_alert_banner_toggle">Prayer-Time Alert Banner (5 min)</string>

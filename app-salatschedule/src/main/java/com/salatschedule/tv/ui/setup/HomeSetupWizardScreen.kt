@@ -54,6 +54,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import com.salatschedule.tv.R as AppR
 import com.salatsign.core.tv.R
 import com.salatsign.tv.data.model.AppLanguage
 import com.salatsign.tv.data.model.AppSettings
@@ -81,6 +82,7 @@ fun HomeSetupWizardScreen(
     onSetCalculationMethod: (String) -> Unit,
     onSetMadhab: (String) -> Unit,
     onTogglePrePrayerReminder: (Boolean) -> Unit,
+    onTogglePrayerTimeNotification: (Boolean) -> Unit = {},
     onCompleteSetup: () -> Unit
 ) {
     var currentStep by remember { mutableIntStateOf(1) }
@@ -328,7 +330,7 @@ fun HomeSetupWizardScreen(
                     }
 
                     3 -> {
-                        // Step 3: 15-Minute Pre-Prayer Reminders
+                        // Step 3: 15-Minute Knock-Knock Reminder & Prayer Time Notification
                         val shape = RoundedCornerShape(14.dp)
                         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             Text(
@@ -354,7 +356,7 @@ fun HomeSetupWizardScreen(
                                     Icon(
                                         imageVector = Icons.Default.NotificationsActive,
                                         contentDescription = null,
-                                        tint = if (settings.prePrayerReminderEnabled) AccentEmerald else colorScheme.onSurface.copy(alpha = 0.5f),
+                                        tint = if (settings.prePrayerReminderEnabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.5f),
                                         modifier = Modifier.size(32.dp)
                                     )
                                     Spacer(modifier = Modifier.width(16.dp))
@@ -365,6 +367,39 @@ fun HomeSetupWizardScreen(
                                         )
                                         Text(
                                             text = stringResource(R.string.settings_reminder_toggle_desc),
+                                            style = TvTypography.BodyLabel.copy(fontSize = 14.sp, color = colorScheme.onSurface.copy(alpha = 0.75f))
+                                        )
+                                    }
+                                }
+                            }
+                            Card(
+                                onClick = { onTogglePrayerTimeNotification(!settings.prayerTimeNotificationEnabled) },
+                                colors = CardDefaults.colors(
+                                    containerColor = if (settings.prayerTimeNotificationEnabled) colorScheme.surfaceVariant else colorScheme.surface
+                                ),
+                                shape = CardDefaults.shape(shape),
+                                scale = tvCardScale(1.0f),
+                                border = tvSelectableCardBorder(selected = settings.prayerTimeNotificationEnabled, shape = shape),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(20.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.NotificationsActive,
+                                        contentDescription = null,
+                                        tint = if (settings.prayerTimeNotificationEnabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.5f),
+                                        modifier = Modifier.size(32.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(16.dp))
+                                    Column {
+                                        Text(
+                                            text = if (settings.prayerTimeNotificationEnabled) stringResource(AppR.string.settings_prayer_notif_toggle_on) else stringResource(AppR.string.settings_prayer_notif_toggle_off),
+                                            style = TvTypography.CardTitle.copy(fontSize = 18.sp, color = colorScheme.onSurface)
+                                        )
+                                        Text(
+                                            text = stringResource(AppR.string.settings_prayer_notif_toggle_desc),
                                             style = TvTypography.BodyLabel.copy(fontSize = 14.sp, color = colorScheme.onSurface.copy(alpha = 0.75f))
                                         )
                                     }

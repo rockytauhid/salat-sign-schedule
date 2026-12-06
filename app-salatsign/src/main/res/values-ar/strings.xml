@@ -50,7 +50,7 @@
     <string name="settings_slides_builtin_quran_verse">آية قرآنية</string>
     <string name="settings_slides_return_to_schedule_title">العودة إلى جدول الصلاة بعد كل شريحة</string>
     <string name="settings_slides_return_to_schedule_desc">يعرض جدول الصلاة الرئيسي بين كل إعلان وشريحة مدمجة.</string>
-    <string name="settings_slides_main_schedule_name">جدول الصلاة الرئيسي</string>
+    <string name="settings_slides_main_schedule_name">جدول الصلاة</string>
     <string name="settings_slides_pinned_first">مثبت #1</string>
     <string name="settings_slides_always_active">دائماً</string>
     <string name="settings_slides_col_slide">الشريحة</string>

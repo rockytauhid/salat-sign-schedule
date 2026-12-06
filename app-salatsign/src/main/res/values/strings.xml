@@ -52,7 +52,7 @@
     <string name="settings_slides_builtin_quran_verse">Quran verse</string>
     <string name="settings_slides_return_to_schedule_title">Return to Prayer Schedule After Each Slide</string>
     <string name="settings_slides_return_to_schedule_desc">Shows the main prayer schedule between every announcement and built-in slide.</string>
-    <string name="settings_slides_main_schedule_name">Main Prayer Schedule</string>
+    <string name="settings_slides_main_schedule_name">Prayer Schedule</string>
     <string name="settings_slides_pinned_first">Pinned #1</string>
     <string name="settings_slides_always_active">Always</string>
     <string name="settings_slides_col_slide">Slide</string>

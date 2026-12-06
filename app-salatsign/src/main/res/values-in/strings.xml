@@ -50,7 +50,7 @@
     <string name="settings_slides_builtin_quran_verse">Ayat Al-Qur\'an</string>
     <string name="settings_slides_return_to_schedule_title">Kembali ke Jadwal Shalat Setelah Setiap Slide</string>
     <string name="settings_slides_return_to_schedule_desc">Menampilkan jadwal shalat utama di antara setiap pengumuman dan slide bawaan.</string>
-    <string name="settings_slides_main_schedule_name">Jadwal Shalat Utama</string>
+    <string name="settings_slides_main_schedule_name">Jadwal Shalat</string>
     <string name="settings_slides_pinned_first">Tetap #1</string>
     <string name="settings_slides_always_active">Selalu</string>
     <string name="settings_slides_col_slide">Slide</string>

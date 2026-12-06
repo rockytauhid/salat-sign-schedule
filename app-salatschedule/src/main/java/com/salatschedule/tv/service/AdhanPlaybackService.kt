@@ -91,6 +91,8 @@ class AdhanPlaybackService : Service() {
             return START_NOT_STICKY
         }
 
+        val isReminderKnock = intent.action == PrayerAlarmScheduler.ACTION_PLAY_REMINDER_KNOCK
+
         val prayerName = intent.getStringExtra(PrayerAlarmScheduler.EXTRA_PRAYER_NAME) ?: "SUBUH"
         val adhanTypeStr = intent.getStringExtra(PrayerAlarmScheduler.EXTRA_ADHAN_TYPE)
         val customUriStr = intent.getStringExtra(PrayerAlarmScheduler.EXTRA_ADHAN_URI)
@@ -109,11 +111,6 @@ class AdhanPlaybackService : Service() {
             LanguageSyncCache.getLanguage(this)
         }
 
-        val passedZoneId = intent.getStringExtra(PrayerAlarmScheduler.EXTRA_ZONE_ID)
-        val zone = runCatching {
-            if (!passedZoneId.isNullOrBlank()) ZoneId.of(passedZoneId) else ZoneId.systemDefault()
-        }.getOrDefault(ZoneId.systemDefault())
-
         val localizedContext = LocaleHelper.wrap(this, language)
         // SalatSchedule displays Friday as plain Zuhr (D16/D18)
         val prayerDisplayName = localizedContext.getString(
@@ -121,7 +118,7 @@ class AdhanPlaybackService : Service() {
         )
 
         createNotificationChannel(localizedContext)
-        val notification = buildForegroundNotification(localizedContext, prayerDisplayName)
+        val notification = buildForegroundNotification(localizedContext, prayerDisplayName, isReminderKnock)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
@@ -144,13 +141,17 @@ class AdhanPlaybackService : Service() {
                 val updatedName = updatedContext.getString(
                     prayer.labelRes(isFriday = false)
                 )
-                val updatedNotification = buildForegroundNotification(updatedContext, updatedName)
+                val updatedNotification = buildForegroundNotification(updatedContext, updatedName, isReminderKnock)
                 val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 notificationManager.notify(NOTIFICATION_ID, updatedNotification)
             }
         }
 
-        playAdhan(prayer, adhanType, customUriStr)
+        if (isReminderKnock) {
+            playReminderKnock(prayer)
+        } else {
+            playAdhan(prayer, adhanType, customUriStr)
+        }
 
         return START_NOT_STICKY
     }
@@ -287,6 +288,80 @@ class AdhanPlaybackService : Service() {
         }
     }
 
+    private fun playReminderKnock(prayer: Prayer) {
+        releaseAudioResources()
+
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+
+        val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(audioAttributes)
+            .setAcceptsDelayedFocusGain(false)
+            .setWillPauseWhenDucked(true)
+            .setOnAudioFocusChangeListener { focusChange ->
+                when (focusChange) {
+                    AudioManager.AUDIOFOCUS_LOSS,
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                        Log.d(TAG, "Audio focus lost ($focusChange). Stopping reminder knock.")
+                        stopSelf()
+                    }
+                }
+            }
+            .build()
+        audioFocusRequest = focusRequest
+
+        val focusResult = audioManager?.requestAudioFocus(focusRequest)
+        Log.d(TAG, "Reminder knock audio focus request result: $focusResult")
+
+        try {
+            val player = MediaPlayer().apply {
+                setAudioAttributes(audioAttributes)
+            }
+            val afd = resources.openRawResourceFd(R.raw.reminder_knock)
+            player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            afd.close()
+
+            player.setOnPreparedListener { mp ->
+                serviceScope.launch {
+                    delay(450L)
+                    runCatching {
+                        if (mediaPlayer === mp) {
+                            mp.start()
+                            _isPlaying.value = true
+                            Log.d(TAG, "15-min reminder knock started for ${prayer.name}.")
+                        }
+                    }.onFailure { e ->
+                        Log.e(TAG, "Failed to start MediaPlayer for reminder knock", e)
+                        _isPlaying.value = false
+                        stopSelf()
+                    }
+                }
+            }
+
+            player.setOnCompletionListener {
+                Log.d(TAG, "15-min reminder knock completed normally.")
+                _isPlaying.value = false
+                stopSelf()
+            }
+
+            player.setOnErrorListener { _, what, extra ->
+                Log.e(TAG, "Reminder knock MediaPlayer error: what=$what extra=$extra")
+                _isPlaying.value = false
+                stopSelf()
+                true
+            }
+
+            mediaPlayer = player
+            player.prepareAsync()
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to initialize MediaPlayer for reminder knock", e)
+            _isPlaying.value = false
+            stopSelf()
+        }
+    }
+
     private fun setRawDataSource(player: MediaPlayer, type: AdhanAudioType) {
         val rawResId = AdhanAudioResolver.resolveRawResource(type)
         if (rawResId == null) {
@@ -299,7 +374,11 @@ class AdhanPlaybackService : Service() {
         afd.close()
     }
 
-    private fun buildForegroundNotification(localizedContext: Context, prayerDisplayName: String): Notification {
+    private fun buildForegroundNotification(
+        localizedContext: Context,
+        prayerDisplayName: String,
+        isReminderKnock: Boolean = false
+    ): Notification {
         val tapIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -320,13 +399,25 @@ class AdhanPlaybackService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val title = if (isReminderKnock) {
+            localizedContext.getString(CoreR.string.notif_reminder_title, prayerDisplayName)
+        } else {
+            localizedContext.getString(CoreR.string.notif_adhan_title, prayerDisplayName)
+        }
+        val text = if (isReminderKnock) {
+            localizedContext.getString(CoreR.string.notif_reminder_text, prayerDisplayName)
+        } else {
+            localizedContext.getString(CoreR.string.notif_adhan_text, prayerDisplayName)
+        }
+
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(localizedContext.getString(CoreR.string.notif_adhan_title, prayerDisplayName))
-            .setContentText(localizedContext.getString(CoreR.string.notif_adhan_text, prayerDisplayName))
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setPriority(if (isReminderKnock) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_MAX)
+            .setCategory(if (isReminderKnock) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_ALARM)
             .setOngoing(true)
+            .setSilent(isReminderKnock)
             .setContentIntent(tapPendingIntent)
             .addAction(
                 android.R.drawable.ic_media_pause,

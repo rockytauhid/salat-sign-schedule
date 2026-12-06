@@ -109,6 +109,12 @@ class HomeSettingsViewModel(
         }
     }
 
+    fun togglePrayerTimeNotification(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setPrayerTimeNotification(enabled)
+        }
+    }
+
     fun setAdhanAudio(prayer: Prayer, option: AdhanAudioOption) {
         viewModelScope.launch {
             repository.updateAdhanOption(prayer, option)

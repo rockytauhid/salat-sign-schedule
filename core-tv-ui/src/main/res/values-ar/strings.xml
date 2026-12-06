@@ -181,9 +181,9 @@
     <string name="settings_hijri_rollover_magrib">عند غروب الشمس / المغرب (المعتمد شرعاً)</string>
     <string name="settings_hijri_rollover_midnight">عند منتصف الليل 00:00 (تزامن مع التقويم الميلادي)</string>
     <string name="settings_section_home_reminders">تذكير قبل الصلاة بـ 15 دقيقة</string>
-    <string name="settings_reminder_toggle_on">التذكير قبل الصلاة: مفعل</string>
-    <string name="settings_reminder_toggle_off">التذكير قبل الصلاة: معطل</string>
-    <string name="settings_reminder_toggle_desc">إظهار تنبيه على الشاشة قبل موعد الصلاة بـ 15 دقيقة.</string>
+    <string name="settings_reminder_toggle_on">تذكير الطرق قبل 15 دقيقة: مفعل</string>
+    <string name="settings_reminder_toggle_off">تذكير الطرق قبل 15 دقيقة: معطل</string>
+    <string name="settings_reminder_toggle_desc">تشغيل صوت طرق خشبي لطيف على التلفاز قبل كل صلاة بـ 15 دقيقة.</string>
     <string name="settings_section_home_adhan">أصوات الأذان لكل صلاة</string>
     <string name="settings_btn_usb_file">ملف USB</string>
     <string name="settings_prayer_alert_banner_toggle">تنبيه وقت الصلاة المرئي (5 دقائق)</string>

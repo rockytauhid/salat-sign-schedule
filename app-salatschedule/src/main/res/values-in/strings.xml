@@ -9,6 +9,17 @@
     <string name="settings_adhan_test_playing">Memutar %1$s…</string>
     <string name="settings_adhan_test_paused">Dijeda (%1$s)</string>
 
+    <!-- 15-Minute Knock-Knock Reminder & Prayer Time Notification (SalatSchedule only) -->
+    <string name="settings_reminder_test_knock">Uji Ketukan</string>
+    <string name="settings_reminder_test_knock_playing">Mengetuk…</string>
+    <string name="settings_prayer_notif_toggle_on">Notifikasi Waktu Shalat: AKTIF</string>
+    <string name="settings_prayer_notif_toggle_off">Notifikasi Waktu Shalat: NONAKTIF</string>
+    <string name="settings_prayer_notif_toggle_desc">Menampilkan notifikasi TV untuk 5 waktu shalat tepat saat masuk waktu (meski Azan Senyap).</string>
+    <string name="notif_channel_prayer_time_name">Waktu Shalat</string>
+    <string name="notif_channel_prayer_time_desc">Notifikasi saat waktu shalat tiba</string>
+    <string name="notif_prayer_time_title">Waktu Shalat %1$s</string>
+    <string name="notif_prayer_time_text">Telah masuk waktu shalat %1$s.</string>
+
     <!-- Android TV Screensaver (SalatSchedule only) -->
     <string name="settings_hub_cat_screensaver">Screensaver</string>
     <string name="screensaver_countdown_hm">%1$s dalam %2$d jam %3$d mnt</string>

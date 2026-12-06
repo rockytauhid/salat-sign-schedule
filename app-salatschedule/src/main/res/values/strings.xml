@@ -11,6 +11,17 @@
     <string name="settings_adhan_test_playing">Playing %1$s…</string>
     <string name="settings_adhan_test_paused">Paused (%1$s)</string>
 
+    <!-- 15-Minute Knock-Knock Reminder & Prayer Time Notification (SalatSchedule only) -->
+    <string name="settings_reminder_test_knock">Test Knock</string>
+    <string name="settings_reminder_test_knock_playing">Knocking…</string>
+    <string name="settings_prayer_notif_toggle_on">Prayer Time Notification: ON</string>
+    <string name="settings_prayer_notif_toggle_off">Prayer Time Notification: OFF</string>
+    <string name="settings_prayer_notif_toggle_desc">Posts a TV notification for all 5 prayers at exact prayer time (even when Adhan is Silent).</string>
+    <string name="notif_channel_prayer_time_name">Prayer Time</string>
+    <string name="notif_channel_prayer_time_desc">Notification when prayer time arrives</string>
+    <string name="notif_prayer_time_title">%1$s Prayer Time</string>
+    <string name="notif_prayer_time_text">It is now time for %1$s prayer.</string>
+
     <!-- Android TV Screensaver (SalatSchedule only) -->
     <string name="settings_hub_cat_screensaver">Screensaver</string>
     <string name="screensaver_countdown_hm">%1$s in %2$d h %3$d min</string>

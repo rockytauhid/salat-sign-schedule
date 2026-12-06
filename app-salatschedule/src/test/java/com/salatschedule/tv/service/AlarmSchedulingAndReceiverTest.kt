@@ -36,7 +36,16 @@ class AlarmSchedulingAndReceiverTest {
     fun prayerAlarmScheduler_usesDistinctRequestCodesAndActions() {
         assertNotEquals(PrayerAlarmScheduler.REQUEST_CODE_ADHAN, PrayerAlarmScheduler.REQUEST_CODE_REMINDER)
         assertNotEquals(PrayerAlarmScheduler.ACTION_PLAY_ADHAN, PrayerAlarmScheduler.ACTION_PRE_PRAYER_REMINDER)
+        assertNotEquals(PrayerAlarmScheduler.ACTION_PLAY_ADHAN, PrayerAlarmScheduler.ACTION_PLAY_REMINDER_KNOCK)
+        assertNotEquals(PrayerAlarmScheduler.ACTION_PRE_PRAYER_REMINDER, PrayerAlarmScheduler.ACTION_PLAY_REMINDER_KNOCK)
         assertNotEquals(PrayerAlarmScheduler.ACTION_PLAY_ADHAN, PrayerAlarmScheduler.ACTION_STOP_ADHAN)
+    }
+
+    @Test
+    fun freshInstallDefaults_disableReminderKnockAndPrayerTimeNotification() {
+        val defaults = AppSettings()
+        assertFalse(defaults.prePrayerReminderEnabled)
+        assertFalse(defaults.prayerTimeNotificationEnabled)
     }
 
     @Test

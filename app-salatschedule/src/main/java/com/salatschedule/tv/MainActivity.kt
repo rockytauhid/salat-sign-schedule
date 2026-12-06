@@ -213,6 +213,7 @@ private fun SalatScheduleMainContent(
                     onSetCalculationMethod = { settingsViewModel.setCalculationMethod(it) },
                     onSetMadhab = { settingsViewModel.setMadhab(it) },
                     onTogglePrePrayerReminder = { settingsViewModel.togglePrePrayerReminder(it) },
+                    onTogglePrayerTimeNotification = { settingsViewModel.togglePrayerTimeNotification(it) },
                     onCompleteSetup = { settingsViewModel.completeSetup() }
                 )
             }
@@ -230,6 +231,7 @@ private fun SalatScheduleMainContent(
                     onSetHijriOffset = { settingsViewModel.setHijriOffset(it) },
                     onSetHijriChangeAtMidnight = { settingsViewModel.setHijriChangeAtMidnight(it) },
                     onTogglePrePrayerReminder = { settingsViewModel.togglePrePrayerReminder(it) },
+                    onTogglePrayerTimeNotification = { settingsViewModel.togglePrayerTimeNotification(it) },
                     onSetAdhanAudio = { prayer, option -> settingsViewModel.setAdhanAudio(prayer, option) },
                     onSetCustomAdhan = { prayer, file, name -> settingsViewModel.setCustomAdhan(prayer, file, name) },
                     onSetAppLanguage = { settingsViewModel.setAppLanguage(it) },

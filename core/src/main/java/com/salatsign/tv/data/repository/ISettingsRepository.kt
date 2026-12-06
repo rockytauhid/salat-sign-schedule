@@ -41,6 +41,7 @@ interface ISettingsRepository {
     suspend fun updateHijriOffset(offsetDays: Int)
     suspend fun setHijriChangeAtMidnight(atMidnight: Boolean)
     suspend fun setPrePrayerReminder(enabled: Boolean)
+    suspend fun setPrayerTimeNotification(enabled: Boolean)
     suspend fun updatePrayerOffset(prayer: Prayer, offsetMinutes: Int)
     suspend fun setPrayerOffset(prayer: Prayer, offsetMinutes: Int)
     suspend fun updateSunriseOffset(offsetMinutes: Int)

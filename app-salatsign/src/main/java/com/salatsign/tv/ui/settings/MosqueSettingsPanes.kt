@@ -657,7 +657,6 @@ fun MosqueBrandingPane(
 
 private val SCHEDULE_DURATION_PRESETS = listOf(30, 60, 90, 120)
 private val SLIDE_DURATION_PRESETS = listOf(10, 15, 20, 30, 45, 60)
-private val QURAN_DURATION_PRESETS = listOf(15, 20, 25, 30, 45, 60)
 
 private fun nextDurationPreset(current: Int, presets: List<Int>): Int {
     val idx = presets.indexOf(current)
@@ -995,7 +994,7 @@ fun MosqueSlideshowPane(
             Text(
                 text = "#",
                 style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.6f)),
-                modifier = Modifier.width(34.dp)
+                modifier = Modifier.width(28.dp)
             )
             Text(
                 text = stringResource(AppR.string.settings_slides_col_slide),
@@ -1005,24 +1004,24 @@ fun MosqueSlideshowPane(
             Text(
                 text = stringResource(AppR.string.settings_slides_col_duration),
                 style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.6f)),
-                modifier = Modifier.width(72.dp),
+                modifier = Modifier.width(60.dp),
                 textAlign = TextAlign.Center
             )
             Text(
                 text = stringResource(AppR.string.settings_slides_col_status),
                 style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.6f)),
-                modifier = Modifier.width(74.dp),
+                modifier = Modifier.width(68.dp),
                 textAlign = TextAlign.Center
             )
             Text(
                 text = stringResource(AppR.string.settings_slides_col_actions),
                 style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.6f)),
-                modifier = Modifier.width(200.dp),
+                modifier = Modifier.width(136.dp),
                 textAlign = TextAlign.End
             )
         }
 
-        // Row #1: Pinned Main Prayer Schedule (always first, unmovable)
+        // Row #1: Pinned Prayer Schedule (always first, unmovable)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1033,7 +1032,7 @@ fun MosqueSlideshowPane(
             Text(
                 text = "1",
                 style = TvTypography.BodyLabel.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colorScheme.primary),
-                modifier = Modifier.width(34.dp)
+                modifier = Modifier.width(28.dp)
             )
             Row(
                 modifier = Modifier.weight(1f),
@@ -1053,7 +1052,7 @@ fun MosqueSlideshowPane(
                     style = TvTypography.BodyLabel.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
                 )
             }
-            Box(modifier = Modifier.width(72.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.width(60.dp), contentAlignment = Alignment.Center) {
                 Surface(
                     onClick = {
                         onUpdateScheduleDuration(
@@ -1068,21 +1067,21 @@ fun MosqueSlideshowPane(
                     Text(
                         text = "${settings.scheduleDurationSeconds}s",
                         style = TvTypography.BodyLabel.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colorScheme.primary),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
                     )
                 }
             }
-            Box(modifier = Modifier.width(74.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.width(68.dp), contentAlignment = Alignment.Center) {
                 Text(
                     text = stringResource(AppR.string.settings_slides_always_active),
                     style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.primary)
                 )
             }
-            Box(modifier = Modifier.width(200.dp), contentAlignment = Alignment.CenterEnd) {
+            Box(modifier = Modifier.width(136.dp), contentAlignment = Alignment.CenterEnd) {
                 Text(
                     text = stringResource(AppR.string.settings_slides_pinned_first),
                     style = TvTypography.BodyLabel.copy(fontSize = 11.sp, color = colorScheme.onSurface.copy(alpha = 0.6f)),
-                    modifier = Modifier.padding(end = 6.dp)
+                    modifier = Modifier.padding(end = 4.dp)
                 )
             }
         }
@@ -1129,7 +1128,7 @@ fun MosqueSlideshowPane(
                 Text(
                     text = "$positionNumber",
                     style = TvTypography.BodyLabel.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.8f)),
-                    modifier = Modifier.width(34.dp)
+                    modifier = Modifier.width(28.dp)
                 )
                 Row(
                     modifier = Modifier.weight(1f),
@@ -1159,7 +1158,7 @@ fun MosqueSlideshowPane(
                 }
 
                 // Inline duration cycler
-                Box(modifier = Modifier.width(72.dp), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.width(60.dp), contentAlignment = Alignment.Center) {
                     Surface(
                         onClick = {
                             when (item) {
@@ -1174,7 +1173,7 @@ fun MosqueSlideshowPane(
                                     )
 
                                     BuiltInSlideId.QURAN_VERSE -> onSetQuranVerseDurationSeconds(
-                                        nextDurationPreset(effectiveQuranSeconds, QURAN_DURATION_PRESETS)
+                                        nextDurationPreset(effectiveQuranSeconds, SLIDE_DURATION_PRESETS)
                                     )
                                 }
                             }
@@ -1193,7 +1192,7 @@ fun MosqueSlideshowPane(
                 }
 
                 // Active toggle
-                Box(modifier = Modifier.width(74.dp), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.width(68.dp), contentAlignment = Alignment.Center) {
                     Surface(
                         onClick = {
                             when (item) {
@@ -1218,113 +1217,124 @@ fun MosqueSlideshowPane(
                     }
                 }
 
-                // Order & Action buttons
+                // Order & Action buttons (fixed sub-columns so ▲/▼ align across all slide types)
                 Row(
-                    modifier = Modifier.width(200.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                    modifier = Modifier.width(136.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (showOrderButtons) {
-                        Surface(
-                            onClick = { onMoveRotationSlide(item.slotKey, -1) },
-                            enabled = canMoveUp,
-                            shape = ClickableSurfaceDefaults.shape(chipShape),
-                            scale = tvSurfaceScale(1.03f),
-                            colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
-                            border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.KeyboardArrowUp,
-                                contentDescription = stringResource(AppR.string.settings_slides_move_up),
-                                tint = if (canMoveUp) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.28f),
-                                modifier = Modifier
-                                    .padding(4.dp)
-                                    .size(16.dp)
-                            )
-                        }
-                        Surface(
-                            onClick = { onMoveRotationSlide(item.slotKey, +1) },
-                            enabled = canMoveDown,
-                            shape = ClickableSurfaceDefaults.shape(chipShape),
-                            scale = tvSurfaceScale(1.03f),
-                            colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
-                            border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.KeyboardArrowDown,
-                                contentDescription = stringResource(AppR.string.settings_slides_move_down),
-                                tint = if (canMoveDown) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.28f),
-                                modifier = Modifier
-                                    .padding(4.dp)
-                                    .size(16.dp)
-                            )
+                    Row(
+                        modifier = Modifier.width(56.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (showOrderButtons) {
+                            Surface(
+                                onClick = { onMoveRotationSlide(item.slotKey, -1) },
+                                enabled = canMoveUp,
+                                shape = ClickableSurfaceDefaults.shape(chipShape),
+                                scale = tvSurfaceScale(1.03f),
+                                colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
+                                border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.KeyboardArrowUp,
+                                    contentDescription = stringResource(AppR.string.settings_slides_move_up),
+                                    tint = if (canMoveUp) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.28f),
+                                    modifier = Modifier
+                                        .padding(4.dp)
+                                        .size(16.dp)
+                                )
+                            }
+                            Surface(
+                                onClick = { onMoveRotationSlide(item.slotKey, +1) },
+                                enabled = canMoveDown,
+                                shape = ClickableSurfaceDefaults.shape(chipShape),
+                                scale = tvSurfaceScale(1.03f),
+                                colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
+                                border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.KeyboardArrowDown,
+                                    contentDescription = stringResource(AppR.string.settings_slides_move_down),
+                                    tint = if (canMoveDown) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.28f),
+                                    modifier = Modifier
+                                        .padding(4.dp)
+                                        .size(16.dp)
+                                )
+                            }
                         }
                     }
 
-                    when (item) {
-                        is RotationSlideItem.Announcement -> {
-                            Surface(
-                                onClick = { onEditSlide(item.slide) },
-                                shape = ClickableSurfaceDefaults.shape(chipShape),
-                                scale = tvSurfaceScale(1.03f),
-                                colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
-                                border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = stringResource(AppR.string.settings_slide_edit_btn),
-                                    tint = colorScheme.secondary,
-                                    modifier = Modifier
-                                        .padding(5.dp)
-                                        .size(15.dp)
-                                )
-                            }
-                            Surface(
-                                onClick = { onDeleteSlide(item.slide.id) },
-                                shape = ClickableSurfaceDefaults.shape(chipShape),
-                                scale = tvSurfaceScale(1.03f),
-                                colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
-                                border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Delete,
-                                    contentDescription = stringResource(R.string.btn_delete),
-                                    tint = Color(0xFFEF4444),
-                                    modifier = Modifier
-                                        .padding(5.dp)
-                                        .size(15.dp)
-                                )
-                            }
-                        }
-
-                        is RotationSlideItem.BuiltIn -> {
-                            Surface(
-                                onClick = {
-                                    when (item.id) {
-                                        BuiltInSlideId.ISLAMIC_CALENDAR -> showCalendarConfigDialog = true
-                                        BuiltInSlideId.QURAN_VERSE -> showQuranConfigDialog = true
-                                    }
-                                },
-                                shape = ClickableSurfaceDefaults.shape(chipShape),
-                                scale = tvSurfaceScale(1.03f),
-                                colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
-                                border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    Row(
+                        modifier = Modifier.width(80.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        when (item) {
+                            is RotationSlideItem.Announcement -> {
+                                Surface(
+                                    onClick = { onEditSlide(item.slide) },
+                                    shape = ClickableSurfaceDefaults.shape(chipShape),
+                                    scale = tvSurfaceScale(1.03f),
+                                    colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
+                                    border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Tune,
-                                        contentDescription = null,
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = stringResource(AppR.string.settings_slide_edit_btn),
                                         tint = colorScheme.secondary,
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier
+                                            .padding(5.dp)
+                                            .size(15.dp)
                                     )
-                                    Text(
-                                        text = stringResource(AppR.string.settings_slides_config_btn),
-                                        style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
+                                }
+                                Surface(
+                                    onClick = { onDeleteSlide(item.slide.id) },
+                                    shape = ClickableSurfaceDefaults.shape(chipShape),
+                                    scale = tvSurfaceScale(1.03f),
+                                    colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
+                                    border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = stringResource(R.string.btn_delete),
+                                        tint = Color(0xFFEF4444),
+                                        modifier = Modifier
+                                            .padding(5.dp)
+                                            .size(15.dp)
                                     )
+                                }
+                            }
+
+                            is RotationSlideItem.BuiltIn -> {
+                                Surface(
+                                    onClick = {
+                                        when (item.id) {
+                                            BuiltInSlideId.ISLAMIC_CALENDAR -> showCalendarConfigDialog = true
+                                            BuiltInSlideId.QURAN_VERSE -> showQuranConfigDialog = true
+                                        }
+                                    },
+                                    shape = ClickableSurfaceDefaults.shape(chipShape),
+                                    scale = tvSurfaceScale(1.03f),
+                                    colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.background),
+                                    border = tvSelectableSurfaceBorder(selected = false, shape = chipShape)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Tune,
+                                            contentDescription = null,
+                                            tint = colorScheme.secondary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(AppR.string.settings_slides_config_btn),
+                                            style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1368,7 +1378,7 @@ fun MosqueSlideshowPane(
                     Text(
                         text = "—",
                         style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.45f)),
-                        modifier = Modifier.width(34.dp)
+                        modifier = Modifier.width(28.dp)
                     )
                     Row(
                         modifier = Modifier.weight(1f),
@@ -1392,13 +1402,13 @@ fun MosqueSlideshowPane(
                             style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.68f))
                         )
                     }
-                    Box(modifier = Modifier.width(72.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.width(60.dp), contentAlignment = Alignment.Center) {
                         Text(
                             text = durText,
                             style = TvTypography.BodyLabel.copy(fontSize = 12.sp, color = colorScheme.onSurface.copy(alpha = 0.55f))
                         )
                     }
-                    Box(modifier = Modifier.width(74.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.width(68.dp), contentAlignment = Alignment.Center) {
                         Surface(
                             onClick = {
                                 when (bi.id) {
@@ -1419,7 +1429,7 @@ fun MosqueSlideshowPane(
                         }
                     }
                     Row(
-                        modifier = Modifier.width(200.dp),
+                        modifier = Modifier.width(136.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1467,7 +1477,7 @@ fun MosqueSlideshowPane(
                     Text(
                         text = "—",
                         style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.45f)),
-                        modifier = Modifier.width(34.dp)
+                        modifier = Modifier.width(28.dp)
                     )
                     Row(
                         modifier = Modifier.weight(1f),
@@ -1491,13 +1501,13 @@ fun MosqueSlideshowPane(
                             style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.68f))
                         )
                     }
-                    Box(modifier = Modifier.width(72.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.width(60.dp), contentAlignment = Alignment.Center) {
                         Text(
                             text = "${slide.durationSeconds}s",
                             style = TvTypography.BodyLabel.copy(fontSize = 12.sp, color = colorScheme.onSurface.copy(alpha = 0.55f))
                         )
                     }
-                    Box(modifier = Modifier.width(74.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.width(68.dp), contentAlignment = Alignment.Center) {
                         Surface(
                             onClick = { onToggleSlideEnabled(slide.id) },
                             shape = ClickableSurfaceDefaults.shape(chipShape),
@@ -1513,7 +1523,7 @@ fun MosqueSlideshowPane(
                         }
                     }
                     Row(
-                        modifier = Modifier.width(200.dp),
+                        modifier = Modifier.width(136.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1707,7 +1717,6 @@ fun MosqueRemoteSecurityPane(
     onSetPhoneControllerAlwaysOn: (Boolean) -> Unit = {},
     onOpenPairPhone: () -> Unit = {},
     onRevokePairedDevice: (String) -> Unit = {},
-    onSetLanPinLoginEnabled: (Boolean) -> Unit = {},
     onSetPairedTokenExpiryDays: (Int) -> Unit = {},
     onOpenChangePin: () -> Unit,
     onResetPin: () -> Unit
@@ -1913,33 +1922,6 @@ fun MosqueRemoteSecurityPane(
             Text(
                 text = stringResource(AppR.string.pair_btn_open_desc),
                 style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.8f))
-            )
-        }
-    }
-
-    // Allow PIN login over LAN toggle
-    val lanPinShape = RoundedCornerShape(12.dp)
-    Surface(
-        onClick = { onSetLanPinLoginEnabled(!settings.lanPinLoginEnabled) },
-        shape = ClickableSurfaceDefaults.shape(lanPinShape),
-        scale = tvSurfaceScale(1.0f),
-        colors = tvSelectableSurfaceColors(selected = settings.lanPinLoginEnabled),
-        border = tvSelectableSurfaceBorder(selected = settings.lanPinLoginEnabled, shape = lanPinShape),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = stringResource(
-                    if (settings.lanPinLoginEnabled) AppR.string.pair_pin_login_on else AppR.string.pair_pin_login_off
-                ),
-                style = TvTypography.CardTitle.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
-            )
-            Text(
-                text = stringResource(AppR.string.pair_pin_login_desc),
-                style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.78f))
             )
         }
     }

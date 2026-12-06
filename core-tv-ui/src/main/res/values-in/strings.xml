@@ -181,9 +181,9 @@
     <string name="settings_hijri_rollover_magrib">Saat Terbenam / Magrib (Tradisional Islam)</string>
     <string name="settings_hijri_rollover_midnight">Saat Tengah Malam 00:00 (Sinkron Kalender Masehi)</string>
     <string name="settings_section_home_reminders">Pengingat 15 Menit Sebelum Shalat</string>
-    <string name="settings_reminder_toggle_on">Pengingat 15 Menit Sebelum Shalat: AKTIF</string>
-    <string name="settings_reminder_toggle_off">Pengingat 15 Menit Sebelum Shalat: NONAKTIF</string>
-    <string name="settings_reminder_toggle_desc">Menampilkan notifikasi di layar TV 15 menit menjelang waktu adhan tiba.</string>
+    <string name="settings_reminder_toggle_on">Pengingat Ketukan 15 Menit: AKTIF</string>
+    <string name="settings_reminder_toggle_off">Pengingat Ketukan 15 Menit: NONAKTIF</string>
+    <string name="settings_reminder_toggle_desc">Memutar suara ketukan kayu lembut di TV 15 menit sebelum setiap waktu shalat.</string>
     <string name="settings_section_home_adhan">Pilihan Suara Adhan per Waktu Shalat</string>
     <string name="settings_btn_usb_file">USB / File</string>
     <string name="settings_prayer_alert_banner_toggle">Banner Peringatan Waktu Shalat (5 mnt)</string>

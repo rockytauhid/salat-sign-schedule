@@ -194,7 +194,8 @@ data class AppSettings(
     val highLatitudeRule: String? = null, // null (NONE), "MIDDLE_OF_THE_NIGHT", "SEVENTH_OF_THE_NIGHT", "TWILIGHT_ANGLE"
     val hijriOffsetDays: Int = 0,
     val hijriChangeAtMidnight: Boolean = false, // default false: advances at Maghrib
-    val prePrayerReminderEnabled: Boolean = true,
+    val prePrayerReminderEnabled: Boolean = false,
+    val prayerTimeNotificationEnabled: Boolean = false,
     val adhanSubuh: AdhanAudioOption = AdhanAudioOption.Silent,
     val adhanZuhur: AdhanAudioOption = AdhanAudioOption.Silent,
     val adhanAshr: AdhanAudioOption = AdhanAudioOption.Silent,
@@ -266,7 +267,7 @@ data class AppSettings(
     val configVersion: Long = 1L,
     // Paired Phone Controller Devices & Auth Policy (SalatSign Phase 1 & 2)
     val pairedDevices: List<com.salatsign.tv.security.PairedDeviceRecord> = emptyList(),
-    val lanPinLoginEnabled: Boolean = true,
+    val lanPinLoginEnabled: Boolean = false,
     val pairedTokenExpiryDays: Int = 0,
     val phoneControllerAlwaysOn: Boolean = false,
     // Multi-TV Group Sync & Urgent Notice (SalatSign Phase 3)

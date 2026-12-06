@@ -208,7 +208,7 @@ fun QuranVerseSettingsSection(
                     val durShape = RoundedCornerShape(8.dp)
                     val effectiveQuranSeconds = com.salatsign.tv.engine.WallClockSlideshowScheduler
                         .resolveQuranSlotDurationSeconds(settings.quranVerseDurationSeconds)
-                    for (secs in listOf(15, 20, 25, 30, 45, 60)) {
+                    for (secs in listOf(10, 15, 20, 30, 45, 60)) {
                         val selected = effectiveQuranSeconds == secs
                         val label = "${secs}s"
                         Surface(

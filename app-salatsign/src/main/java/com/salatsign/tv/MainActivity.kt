@@ -345,7 +345,6 @@ private fun SalatSignMainContent(
                 onGeneratePairingCode = { role -> settingsViewModel.generatePairingCode(role) },
                 onCancelPairingCode = { settingsViewModel.cancelPairingCode() },
                 onRevokePairedDevice = { settingsViewModel.revokePairedDevice(it) },
-                onSetLanPinLoginEnabled = { settingsViewModel.setLanPinLoginEnabled(it) },
                 onSetPairedTokenExpiryDays = { settingsViewModel.setPairedTokenExpiryDays(it) },
                 onRestartSetupWizard = {
                     onCloseSettings()

@@ -8,7 +8,7 @@ This document contains all metadata, store listings, graphic asset guidelines, a
 
 - **Application ID:** `com.salatschedule.tv`
 - **Category:** Lifestyle
-- **Audio & Notifications:** Silent by default (built-in Fajr & Standard Adhan, Beep-Beep alert, or import custom Adhan from USB/local storage) + optional 15-minute pre-prayer reminders
+- **Audio & Notifications:** Silent by default (built-in Fajr & Standard Adhan, Beep-Beep alert, or import custom Adhan from USB/local storage) + optional 15-minute wooden knock-knock audio reminder and optional on-time prayer notifications
 
 ### App Title (Max 30 characters)
 - **English:** `SalatSchedule: TV Prayer Times`

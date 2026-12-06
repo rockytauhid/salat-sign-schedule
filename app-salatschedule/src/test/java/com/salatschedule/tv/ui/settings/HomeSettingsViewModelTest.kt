@@ -55,6 +55,9 @@ class HomeSettingsViewModelTest {
         viewModel.togglePrePrayerReminder(true)
         assertTrue(scheduledSettings.last().prePrayerReminderEnabled)
 
+        viewModel.togglePrayerTimeNotification(true)
+        assertTrue(repo.current.prayerTimeNotificationEnabled)
+
         val beep = AdhanAudioOption(type = AdhanAudioType.DEFAULT_STANDARD, displayName = "Beep")
         viewModel.setAdhanAudio(Prayer.ZUHUR, beep)
         assertEquals(AdhanAudioType.DEFAULT_STANDARD, scheduledSettings.last().adhanZuhur.type)

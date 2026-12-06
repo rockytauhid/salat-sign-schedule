@@ -99,6 +99,10 @@ class FakeSettingsRepository(
         state.value = state.value.copy(prePrayerReminderEnabled = enabled)
     }
 
+    override suspend fun setPrayerTimeNotification(enabled: Boolean) {
+        state.value = state.value.copy(prayerTimeNotificationEnabled = enabled)
+    }
+
     override suspend fun updatePrayerOffset(prayer: Prayer, offsetMinutes: Int) =
         setPrayerOffset(prayer, offsetMinutes)
 

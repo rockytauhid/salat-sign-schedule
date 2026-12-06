@@ -54,6 +54,22 @@ Every audio asset bundled with the application **must** be listed here with veri
 
 ---
 
+### 4. `reminder_knock.ogg`
+- **File Name:** `reminder_knock.ogg`
+- **Path:** `app-salatschedule/src/main/res/raw/reminder_knock.ogg`
+- **SHA-256 Checksum:** `94b1556a459c5ad7e222eef4b59fad8aea64c9ee22f3422f6d29fe1eed9f4d18`
+- **Format:** OGG Vorbis, 44.1 kHz, mono, ~47 kb/s VBR (`-q:a 5`), 10,822 bytes (00:01.85)
+- **Performer / Artist:** Locally synthesized warm hollow wooden door knock-knock reminder
+- **Status:** **SHIPPED BUILT-IN 15-MINUTE REMINDER** (played when `prePrayerReminderEnabled` is ON; fresh installs default to OFF)
+- **Source / Origin:** Synthetically generated damped wooden modal resonance + filtered knuckle transient (double-knock repeated once) created directly in this repository
+- **License:** CC0 1.0 Universal (Public Domain Dedication)
+- **License URL:** https://creativecommons.org/publicdomain/zero/1.0/
+- **Date Added:** 2026-12-06
+- **Modifications:** Stripped metadata (`-map_metadata -1`), peak-normalized to `-1.5 dBFS`, transcoded to 44.1 kHz mono OGG Vorbis (`libvorbis -q:a 5`)
+- **Attribution Line:** Synthesized wooden knock-knock prayer reminder sound (CC0)
+
+---
+
 ## Licensing Requirements & Acceptance Criteria (Decision D15)
 
 All bundled adhan audio files must satisfy the following licensing policy — accepted licenses are CC0, public domain, CC BY, or a signed release from the performer; NonCommercial/NoDerivatives and site-specific licenses are not accepted:

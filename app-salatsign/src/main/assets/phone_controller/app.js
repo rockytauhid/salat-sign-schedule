@@ -174,7 +174,7 @@ async function loadAll() {
     document.getElementById('calSlideDuration').value = String(d.islamicCalendarSlideDurationSeconds || 20);
     document.getElementById('quranEnabled').value = String(!!d.quranVerseEnabled);
     document.getElementById('quranTrans').value = String(d.quranShowTranslation !== false);
-    document.getElementById('quranDur').value = String((d.quranVerseDurationSeconds || 0) <= 0 ? 25 : d.quranVerseDurationSeconds);
+    document.getElementById('quranDur').value = String([10, 15, 20, 30, 45, 60].includes(d.quranVerseDurationSeconds) ? d.quranVerseDurationSeconds : 20);
     window.__cachedSettings = d;
     const retEl = document.getElementById('returnToScheduleSelect');
     if (retEl) retEl.value = String(!!d.returnToScheduleAfterEachSlide);
@@ -511,7 +511,7 @@ function renderRotationOrder(slides, settings) {
   list.innerHTML = '';
   const pinned = document.createElement('div');
   pinned.className = 'item-box';
-  pinned.innerHTML = '<div class="flex-between"><div><strong>#1 🔒 Main Prayer Schedule</strong><div class="meta">Pinned #1 • ' + schedDur + 's</div></div><span class="pill idle">Always</span></div>';
+  pinned.innerHTML = '<div class="flex-between"><div><strong>#1 🔒 Prayer Schedule</strong><div class="meta">Pinned #1 • ' + schedDur + 's</div></div><span class="pill idle">Always</span></div>';
   list.appendChild(pinned);
 
   active.forEach((item, idx) => {

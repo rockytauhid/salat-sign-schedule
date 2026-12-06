@@ -79,6 +79,7 @@ class SalatSignLocalServerTest {
         override suspend fun updateHijriOffset(offsetDays: Int) { state.value = state.value.copy(hijriOffsetDays = offsetDays) }
         override suspend fun setHijriChangeAtMidnight(atMidnight: Boolean) { state.value = state.value.copy(hijriChangeAtMidnight = atMidnight) }
         override suspend fun setPrePrayerReminder(enabled: Boolean) {}
+        override suspend fun setPrayerTimeNotification(enabled: Boolean) {}
         override suspend fun updatePrayerOffset(prayer: Prayer, offsetMinutes: Int) {}
         override suspend fun setPrayerOffset(prayer: Prayer, offsetMinutes: Int) {}
         override suspend fun updateSunriseOffset(offsetMinutes: Int) {}
@@ -319,9 +320,14 @@ class SalatSignLocalServerTest {
     ): Triple<SalatSignLocalServer, FakeSettingsRepository, FakeContentRepository> {
         val initial = if (customPin != null) {
             val hashed = PinHasher.createHashedPin(customPin)
-            AppSettings(hasCustomPin = true, pinSaltHex = hashed.saltHex, pinHashHex = hashed.hashHex)
+            AppSettings(
+                hasCustomPin = true,
+                pinSaltHex = hashed.saltHex,
+                pinHashHex = hashed.hashHex,
+                lanPinLoginEnabled = true
+            )
         } else {
-            AppSettings(hasCustomPin = false)
+            AppSettings(hasCustomPin = false, lanPinLoginEnabled = true)
         }
         val settingsRepo = FakeSettingsRepository(initial)
         val dir = createTempDirectory("salatsign-remote-test").toFile()
@@ -710,7 +716,8 @@ class SalatSignLocalServerTest {
             AppSettings(
                 hasCustomPin = true,
                 pinSaltHex = legacySaltHex,
-                pinHashHex = legacyHashHex
+                pinHashHex = legacyHashHex,
+                lanPinLoginEnabled = true
             )
         )
         val dir = createTempDirectory("salatsign-rehash-test").toFile()

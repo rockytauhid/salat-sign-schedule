@@ -23,6 +23,7 @@ class PrayerAlarmScheduler(private val context: Context) : AlarmScheduler {
 
         const val ACTION_PLAY_ADHAN = "com.salatschedule.tv.action.PLAY_ADHAN"
         const val ACTION_PRE_PRAYER_REMINDER = "com.salatschedule.tv.action.PRE_PRAYER_REMINDER"
+        const val ACTION_PLAY_REMINDER_KNOCK = "com.salatschedule.tv.action.PLAY_REMINDER_KNOCK"
         const val ACTION_STOP_ADHAN = "com.salatschedule.tv.action.STOP_ADHAN"
 
         const val EXTRA_PRAYER_NAME = "extra_prayer_name"

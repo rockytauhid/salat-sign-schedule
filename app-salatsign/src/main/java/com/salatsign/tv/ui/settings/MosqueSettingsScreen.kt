@@ -88,7 +88,6 @@ fun MosqueSettingsScreen(
     },
     onCancelPairingCode: () -> Unit = {},
     onRevokePairedDevice: (String) -> Unit = {},
-    onSetLanPinLoginEnabled: (Boolean) -> Unit = {},
     onSetPairedTokenExpiryDays: (Int) -> Unit = {},
     onSetScheduleDuration: (Int) -> Unit,
     onSetReturnToScheduleAfterEachSlide: (Boolean) -> Unit = {},
@@ -361,10 +360,6 @@ fun MosqueSettingsScreen(
                         onRevokePairedDevice = {
                             recordInteraction()
                             onRevokePairedDevice(it)
-                        },
-                        onSetLanPinLoginEnabled = {
-                            recordInteraction()
-                            onSetLanPinLoginEnabled(it)
                         },
                         onSetPairedTokenExpiryDays = {
                             recordInteraction()

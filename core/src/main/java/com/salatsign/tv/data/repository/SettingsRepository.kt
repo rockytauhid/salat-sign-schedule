@@ -54,6 +54,7 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
         val HIJRI_OFFSET_DAYS = intPreferencesKey("hijri_offset_days")
         val HIJRI_CHANGE_AT_MIDNIGHT = booleanPreferencesKey("hijri_change_at_midnight")
         val PRE_PRAYER_REMINDER = booleanPreferencesKey("pre_prayer_reminder")
+        val PRAYER_TIME_NOTIFICATION = booleanPreferencesKey("prayer_time_notification")
 
         // Per-prayer offsets (-30..+30 mins)
         val OFFSET_SUBUH = intPreferencesKey("offset_subuh")
@@ -179,7 +180,8 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
             val highLatitudeRule = preferences[PreferencesKeys.HIGH_LATITUDE_RULE]
             val hijriOffset = preferences[PreferencesKeys.HIJRI_OFFSET_DAYS] ?: 0
             val hijriChangeAtMidnight = preferences[PreferencesKeys.HIJRI_CHANGE_AT_MIDNIGHT] ?: false
-            val preReminder = preferences[PreferencesKeys.PRE_PRAYER_REMINDER] ?: true
+            val preReminder = preferences[PreferencesKeys.PRE_PRAYER_REMINDER] ?: false
+            val prayerTimeNotification = preferences[PreferencesKeys.PRAYER_TIME_NOTIFICATION] ?: false
 
             val offsetSubuh = preferences[PreferencesKeys.OFFSET_SUBUH] ?: 0
             val offsetSunrise = preferences[PreferencesKeys.OFFSET_SUNRISE] ?: 0
@@ -315,6 +317,7 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
                 hijriOffsetDays = hijriOffset,
                 hijriChangeAtMidnight = hijriChangeAtMidnight,
                 prePrayerReminderEnabled = preReminder,
+                prayerTimeNotificationEnabled = prayerTimeNotification,
                 adhanSubuh = adhanSubuh,
                 adhanZuhur = adhanZuhur,
                 adhanAshr = adhanAshr,
@@ -383,7 +386,7 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
                         com.salatsign.tv.data.api.PhoneControllerJson.decode<List<com.salatsign.tv.security.PairedDeviceRecord>>(raw)
                     }.getOrDefault(emptyList())
                 } ?: emptyList(),
-                lanPinLoginEnabled = preferences[PreferencesKeys.LAN_PIN_LOGIN_ENABLED] ?: true,
+                lanPinLoginEnabled = false,
                 pairedTokenExpiryDays = com.salatsign.tv.security.PairingManager.normalizeExpiryDays(
                     preferences[PreferencesKeys.PAIRED_TOKEN_EXPIRY_DAYS] ?: 0
                 ),
@@ -496,6 +499,12 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
     override suspend fun setPrePrayerReminder(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[PreferencesKeys.PRE_PRAYER_REMINDER] = enabled
+        }
+    }
+
+    override suspend fun setPrayerTimeNotification(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[PreferencesKeys.PRAYER_TIME_NOTIFICATION] = enabled
         }
     }
 

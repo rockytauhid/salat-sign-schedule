@@ -37,7 +37,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TAG = "PrayerAlarmReceiver"
-        const val REMINDER_CHANNEL_ID = "channel_prayer_reminder"
+        const val PRAYER_TIME_CHANNEL_ID = "channel_prayer_time_notification"
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -66,6 +66,11 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     } else {
                         when (action) {
                             PrayerAlarmScheduler.ACTION_PLAY_ADHAN -> {
+                                val prayer = runCatching { Prayer.valueOf(prayerName) }.getOrNull()
+                                if (settings.prayerTimeNotificationEnabled && prayer != null) {
+                                    val localizedContext = LocaleHelper.wrap(context, settings.appLanguage)
+                                    showPrayerTimeNotification(localizedContext, prayer)
+                                }
                                 if (adhanType != AdhanAudioType.SILENT.name) {
                                     val serviceIntent = Intent(context, AdhanPlaybackService::class.java).apply {
                                         putExtra(PrayerAlarmScheduler.EXTRA_PRAYER_NAME, prayerName)
@@ -82,11 +87,13 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
 
                             PrayerAlarmScheduler.ACTION_PRE_PRAYER_REMINDER -> {
                                 if (isReminderAllowed) {
-                                    val prayer = runCatching { Prayer.valueOf(prayerName) }.getOrNull()
-                                    if (prayer != null) {
-                                        val localizedContext = LocaleHelper.wrap(context, settings.appLanguage)
-                                        showReminderNotification(localizedContext, prayer, settings)
+                                    val serviceIntent = Intent(context, AdhanPlaybackService::class.java).apply {
+                                        this.action = PrayerAlarmScheduler.ACTION_PLAY_REMINDER_KNOCK
+                                        putExtra(PrayerAlarmScheduler.EXTRA_PRAYER_NAME, prayerName)
+                                        putExtra(PrayerAlarmScheduler.EXTRA_LANGUAGE, settings.appLanguage.name)
+                                        putExtra(PrayerAlarmScheduler.EXTRA_ZONE_ID, settings.zoneId)
                                     }
+                                    ContextCompat.startForegroundService(context, serviceIntent)
                                 }
                             }
                         }
@@ -104,16 +111,16 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun showReminderNotification(context: Context, prayer: Prayer, settings: AppSettings) {
+    private fun showPrayerTimeNotification(context: Context, prayer: Prayer) {
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
-                REMINDER_CHANNEL_ID,
-                context.getString(CoreR.string.notif_channel_reminder_name),
+                PRAYER_TIME_CHANNEL_ID,
+                context.getString(R.string.notif_channel_prayer_time_name),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = context.getString(CoreR.string.notif_channel_reminder_desc)
+                description = context.getString(R.string.notif_channel_prayer_time_desc)
                 enableVibration(true)
             }
             notificationManager.createNotificationChannel(channel)
@@ -132,10 +139,10 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(context, REMINDER_CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, PRAYER_TIME_CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(context.getString(CoreR.string.notif_reminder_title, prayerLabel))
-            .setContentText(context.getString(CoreR.string.notif_reminder_text, prayerLabel))
+            .setContentTitle(context.getString(R.string.notif_prayer_time_title, prayerLabel))
+            .setContentText(context.getString(R.string.notif_prayer_time_text, prayerLabel))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)

@@ -122,6 +122,7 @@ fun HomeSettingsScreen(
     onSetHijriOffset: (Int) -> Unit,
     onSetHijriChangeAtMidnight: (Boolean) -> Unit,
     onTogglePrePrayerReminder: (Boolean) -> Unit,
+    onTogglePrayerTimeNotification: (Boolean) -> Unit = {},
     onSetAdhanAudio: (Prayer, AdhanAudioOption) -> Unit,
     onSetCustomAdhan: (Prayer, String, String) -> Unit,
     onSetAppLanguage: (AppLanguage) -> Unit,
@@ -151,6 +152,7 @@ fun HomeSettingsScreen(
 
     val adhanPreviewPlayer = remember(context) { AdhanPreviewPlayer(context) }
     val adhanPreviewState by adhanPreviewPlayer.state.collectAsStateWithLifecycle()
+    val isPlayingKnock by adhanPreviewPlayer.isPlayingKnock.collectAsStateWithLifecycle()
     val adhanPreviewError by adhanPreviewPlayer.errorMessage.collectAsStateWithLifecycle()
     var selectedTestPrayer by remember { mutableStateOf(Prayer.SUBUH) }
 
@@ -159,8 +161,8 @@ fun HomeSettingsScreen(
     }
 
     val isPickerOpen = activePickerKind != null
-    LaunchedEffect(lastInteractionTime, isPickerOpen, adhanPreviewState) {
-        if (adhanPreviewState == AdhanPreviewState.PLAYING) return@LaunchedEffect
+    LaunchedEffect(lastInteractionTime, isPickerOpen, adhanPreviewState, isPlayingKnock) {
+        if (adhanPreviewState == AdhanPreviewState.PLAYING || isPlayingKnock) return@LaunchedEffect
         delay(if (isPickerOpen) 300_000L else 120_000L)
         onClose()
     }
@@ -261,10 +263,12 @@ fun HomeSettingsScreen(
                         settings = settings,
                         adhanPreviewPlayer = adhanPreviewPlayer,
                         adhanPreviewState = adhanPreviewState,
+                        isPlayingKnock = isPlayingKnock,
                         adhanPreviewError = adhanPreviewError,
                         selectedTestPrayer = selectedTestPrayer,
                         onSelectTestPrayer = { selectedTestPrayer = it },
                         onToggleReminder = onTogglePrePrayerReminder,
+                        onTogglePrayerTimeNotification = onTogglePrayerTimeNotification,
                         onSetAdhanAudio = onSetAdhanAudio,
                         onOpenAudioPicker = { prayer ->
                             pickerTargetPrayer = prayer
@@ -373,10 +377,12 @@ private fun HomeAdhanAndRemindersPane(
     settings: AppSettings,
     adhanPreviewPlayer: AdhanPreviewPlayer,
     adhanPreviewState: AdhanPreviewState,
+    isPlayingKnock: Boolean,
     adhanPreviewError: String?,
     selectedTestPrayer: Prayer,
     onSelectTestPrayer: (Prayer) -> Unit,
     onToggleReminder: (Boolean) -> Unit,
+    onTogglePrayerTimeNotification: (Boolean) -> Unit,
     onSetAdhanAudio: (Prayer, AdhanAudioOption) -> Unit,
     onOpenAudioPicker: (Prayer) -> Unit,
     onUserInteraction: () -> Unit
@@ -390,34 +396,104 @@ private fun HomeAdhanAndRemindersPane(
     )
 
     val reminderShape = RoundedCornerShape(10.dp)
-    Surface(
-        onClick = { onToggleReminder(!settings.prePrayerReminderEnabled) },
-        shape = ClickableSurfaceDefaults.shape(reminderShape),
-        scale = tvSurfaceScale(1.0f),
-        colors = tvSelectableSurfaceColors(selected = settings.prePrayerReminderEnabled),
-        border = tvSelectableSurfaceBorder(selected = settings.prePrayerReminderEnabled, shape = reminderShape),
-        modifier = Modifier.fillMaxWidth()
+    val ctrlShape = RoundedCornerShape(8.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colorScheme.surface, RoundedCornerShape(12.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.NotificationsActive,
-                contentDescription = null,
-                tint = if (settings.prePrayerReminderEnabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.5f),
-                modifier = Modifier.size(22.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                        contentDescription = null,
+                        tint = if (settings.prePrayerReminderEnabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.5f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = if (settings.prePrayerReminderEnabled) stringResource(R.string.settings_reminder_toggle_on) else stringResource(R.string.settings_reminder_toggle_off),
+                        style = TvTypography.CardTitle.copy(fontSize = 15.sp, color = colorScheme.onSurface)
+                    )
+                }
                 Text(
-                    text = if (settings.prePrayerReminderEnabled) stringResource(R.string.settings_reminder_toggle_on) else stringResource(R.string.settings_reminder_toggle_off),
-                    style = TvTypography.ButtonText.copy(fontSize = 15.sp, color = colorScheme.onSurface)
+                    text = if (isPlayingKnock) {
+                        stringResource(AppR.string.settings_reminder_test_knock_playing)
+                    } else {
+                        stringResource(R.string.settings_reminder_toggle_desc)
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TvTypography.BodyLabel.copy(
+                        fontSize = 12.sp,
+                        fontWeight = if (isPlayingKnock) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (isPlayingKnock) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.72f)
+                    )
                 )
-                Text(
-                    text = stringResource(R.string.settings_reminder_toggle_desc),
-                    style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.72f))
-                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Surface(
+                    onClick = {
+                        onUserInteraction()
+                        onToggleReminder(!settings.prePrayerReminderEnabled)
+                    },
+                    shape = ClickableSurfaceDefaults.shape(ctrlShape),
+                    scale = tvSurfaceScale(1.03f),
+                    colors = tvSelectableSurfaceColors(selected = settings.prePrayerReminderEnabled),
+                    border = tvSelectableSurfaceBorder(selected = settings.prePrayerReminderEnabled, shape = ctrlShape)
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (settings.prePrayerReminderEnabled) AppR.string.settings_screensaver_status_active
+                            else AppR.string.settings_screensaver_status_disabled
+                        ),
+                        style = TvTypography.ButtonText.copy(
+                            fontSize = 13.sp,
+                            color = if (settings.prePrayerReminderEnabled) colorScheme.primary else colorScheme.onSurface
+                        ),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                    )
+                }
+
+                Surface(
+                    onClick = {
+                        onUserInteraction()
+                        adhanPreviewPlayer.toggleReminderKnock()
+                    },
+                    shape = ClickableSurfaceDefaults.shape(ctrlShape),
+                    scale = tvSurfaceScale(1.03f),
+                    colors = tvSelectableSurfaceColors(selected = isPlayingKnock),
+                    border = tvSelectableSurfaceBorder(selected = isPlayingKnock, shape = ctrlShape)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isPlayingKnock) Icons.Default.Stop else Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = if (isPlayingKnock) Color(0xFFEF4444) else colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = stringResource(
+                                if (isPlayingKnock) AppR.string.settings_adhan_btn_stop
+                                else AppR.string.settings_reminder_test_knock
+                            ),
+                            style = TvTypography.ButtonText.copy(fontSize = 13.sp, color = colorScheme.onSurface)
+                        )
+                    }
+                }
             }
         }
     }
@@ -717,6 +793,42 @@ private fun HomeAdhanAndRemindersPane(
             }
         }
     }
+
+    // Prayer Time Notification toggle (below Test Adhan Audio)
+    Surface(
+        onClick = {
+            onUserInteraction()
+            onTogglePrayerTimeNotification(!settings.prayerTimeNotificationEnabled)
+        },
+        shape = ClickableSurfaceDefaults.shape(reminderShape),
+        scale = tvSurfaceScale(1.0f),
+        colors = tvSelectableSurfaceColors(selected = settings.prayerTimeNotificationEnabled),
+        border = tvSelectableSurfaceBorder(selected = settings.prayerTimeNotificationEnabled, shape = reminderShape),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.NotificationsActive,
+                contentDescription = null,
+                tint = if (settings.prayerTimeNotificationEnabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.5f),
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = if (settings.prayerTimeNotificationEnabled) stringResource(AppR.string.settings_prayer_notif_toggle_on) else stringResource(AppR.string.settings_prayer_notif_toggle_off),
+                    style = TvTypography.ButtonText.copy(fontSize = 15.sp, color = colorScheme.onSurface)
+                )
+                Text(
+                    text = stringResource(AppR.string.settings_prayer_notif_toggle_desc),
+                    style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.72f))
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -953,7 +1065,7 @@ private fun HomeScreensaverPane(
             Text(
                 text = "#",
                 style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.6f)),
-                modifier = Modifier.width(34.dp)
+                modifier = Modifier.width(28.dp)
             )
             Text(
                 text = stringResource(AppR.string.settings_screensaver_col_slide),
@@ -963,19 +1075,19 @@ private fun HomeScreensaverPane(
             Text(
                 text = stringResource(AppR.string.settings_screensaver_col_duration),
                 style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.6f)),
-                modifier = Modifier.width(108.dp),
+                modifier = Modifier.width(86.dp),
                 textAlign = TextAlign.Center
             )
             Text(
                 text = stringResource(AppR.string.settings_screensaver_col_status),
                 style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.6f)),
-                modifier = Modifier.width(84.dp),
+                modifier = Modifier.width(70.dp),
                 textAlign = TextAlign.Center
             )
             Text(
                 text = stringResource(AppR.string.settings_screensaver_col_order),
                 style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.6f)),
-                modifier = Modifier.width(96.dp),
+                modifier = Modifier.width(64.dp),
                 textAlign = TextAlign.End
             )
         }
@@ -991,7 +1103,7 @@ private fun HomeScreensaverPane(
             Text(
                 text = "1",
                 style = TvTypography.BodyLabel.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colorScheme.primary),
-                modifier = Modifier.width(34.dp)
+                modifier = Modifier.width(28.dp)
             )
             Row(
                 modifier = Modifier.weight(1f),
@@ -1011,7 +1123,7 @@ private fun HomeScreensaverPane(
                     style = TvTypography.BodyLabel.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
                 )
             }
-            Box(modifier = Modifier.width(108.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.width(86.dp), contentAlignment = Alignment.Center) {
                 Surface(
                     onClick = { onSetScheduleDuration(nextPreset(settings.screensaverScheduleDurationSeconds)) },
                     shape = ClickableSurfaceDefaults.shape(chipShape),
@@ -1026,17 +1138,17 @@ private fun HomeScreensaverPane(
                     )
                 }
             }
-            Box(modifier = Modifier.width(84.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.width(70.dp), contentAlignment = Alignment.Center) {
                 Text(
                     text = stringResource(AppR.string.settings_screensaver_always),
                     style = TvTypography.BodyLabel.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.primary)
                 )
             }
-            Box(modifier = Modifier.width(96.dp), contentAlignment = Alignment.CenterEnd) {
+            Box(modifier = Modifier.width(64.dp), contentAlignment = Alignment.CenterEnd) {
                 Text(
                     text = stringResource(AppR.string.settings_screensaver_pinned_first),
                     style = TvTypography.BodyLabel.copy(fontSize = 11.sp, color = colorScheme.onSurface.copy(alpha = 0.6f)),
-                    modifier = Modifier.padding(end = 4.dp)
+                    modifier = Modifier.padding(end = 2.dp)
                 )
             }
         }
@@ -1062,7 +1174,7 @@ private fun HomeScreensaverPane(
                         fontWeight = FontWeight.Bold,
                         color = if (row.enabled) colorScheme.onSurface.copy(alpha = 0.85f) else colorScheme.onSurface.copy(alpha = 0.45f)
                     ),
-                    modifier = Modifier.width(34.dp)
+                    modifier = Modifier.width(28.dp)
                 )
                 Row(
                     modifier = Modifier.weight(1f),
@@ -1094,7 +1206,7 @@ private fun HomeScreensaverPane(
                     )
                 }
 
-                Box(modifier = Modifier.width(108.dp), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.width(86.dp), contentAlignment = Alignment.Center) {
                     if (row.onCycleDuration != null && row.enabled) {
                         Surface(
                             onClick = row.onCycleDuration,
@@ -1120,7 +1232,7 @@ private fun HomeScreensaverPane(
                     }
                 }
 
-                Box(modifier = Modifier.width(84.dp), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.width(70.dp), contentAlignment = Alignment.Center) {
                     Surface(
                         onClick = row.onToggle,
                         shape = ClickableSurfaceDefaults.shape(chipShape),
@@ -1144,7 +1256,7 @@ private fun HomeScreensaverPane(
                 }
 
                 Row(
-                    modifier = Modifier.width(96.dp),
+                    modifier = Modifier.width(64.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically
                 ) {

@@ -10,6 +10,7 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
 import android.util.Log
+import com.salatschedule.tv.R
 import com.salatsign.tv.data.model.AdhanAudioOption
 import com.salatsign.tv.data.model.AdhanAudioType
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,8 +43,70 @@ class AdhanPreviewPlayer(private val context: Context) {
     private val _state = MutableStateFlow(AdhanPreviewState.STOPPED)
     val state: StateFlow<AdhanPreviewState> = _state.asStateFlow()
 
+    private val _isPlayingKnock = MutableStateFlow(false)
+    val isPlayingKnock: StateFlow<Boolean> = _isPlayingKnock.asStateFlow()
+
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    fun toggleReminderKnock() {
+        _errorMessage.value = null
+        if (_isPlayingKnock.value) {
+            stop()
+            return
+        }
+        stop()
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+
+        val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(audioAttributes)
+            .setAcceptsDelayedFocusGain(false)
+            .setOnAudioFocusChangeListener { focusChange ->
+                if (focusChange == AudioManager.AUDIOFOCUS_LOSS ||
+                    focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+                ) {
+                    stop()
+                }
+            }
+            .build()
+        audioFocusRequest = focusRequest
+
+        try {
+            val player = MediaPlayer().apply {
+                setAudioAttributes(audioAttributes)
+            }
+            val afd = context.resources.openRawResourceFd(R.raw.reminder_knock)
+            player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            afd.close()
+
+            player.setOnPreparedListener { mp ->
+                val focusResult = audioManager?.requestAudioFocus(focusRequest)
+                Log.d(TAG, "Knock preview audio focus request result: $focusResult")
+                mp.start()
+                _isPlayingKnock.value = true
+            }
+            player.setOnCompletionListener {
+                stop()
+            }
+            player.setOnErrorListener { _, what, extra ->
+                Log.e(TAG, "Knock preview MediaPlayer error: what=$what extra=$extra")
+                _errorMessage.value = "Playback error ($what)"
+                stop()
+                true
+            }
+
+            mediaPlayer = player
+            loadedOption = null
+            player.prepareAsync()
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to start knock preview", e)
+            _errorMessage.value = e.message ?: "Playback failed"
+            stop()
+        }
+    }
 
     fun togglePlayPause(option: AdhanAudioOption) {
         _errorMessage.value = null
@@ -195,6 +258,7 @@ class AdhanPreviewPlayer(private val context: Context) {
         }
         audioFocusRequest = null
         loadedOption = null
+        _isPlayingKnock.value = false
         _state.value = AdhanPreviewState.STOPPED
     }
 }
