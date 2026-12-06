@@ -200,8 +200,9 @@ private fun SalatScheduleMainContent(
     Box(modifier = Modifier.fillMaxSize()) {
         when {
             !isSettingsLoaded -> {
-                // Hold calm dark background briefly while DataStore loads saved setup state
-                Box(modifier = Modifier.fillMaxSize().background(com.salatsign.tv.ui.theme.DarkBackground))
+                com.salatsign.tv.ui.common.AppLaunchLoadingScreen(
+                    appIconRes = com.salatschedule.tv.R.mipmap.ic_launcher
+                )
             }
 
             !settings.isSetupCompleted -> {
@@ -242,6 +243,7 @@ private fun SalatScheduleMainContent(
                     onSetScreensaverQuranEnabled = { settingsViewModel.setScreensaverQuranEnabled(it) },
                     onSetScreensaverScheduleDuration = { settingsViewModel.setScreensaverScheduleDurationSeconds(it) },
                     onSetScreensaverCalendarDuration = { settingsViewModel.setScreensaverCalendarDurationSeconds(it) },
+                    onSetScreensaverCalendarFirst = { settingsViewModel.setScreensaverCalendarFirst(it) },
                     onRestartSetupWizard = {
                         onCloseSettings()
                         settingsViewModel.restartSetupWizard()

@@ -4,6 +4,7 @@
 
     <!-- Prayer Names (Appendix A) -->
     <string name="prayer_subuh">الفجر</string>
+    <string name="app_loading">جارٍ التحميل…</string>
     <string name="prayer_zuhur">الظهر</string>
     <string name="prayer_ashr">العصر</string>
     <string name="prayer_magrib">المغرب</string>

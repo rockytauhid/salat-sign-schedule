@@ -33,6 +33,11 @@
     <string name="settings_screensaver_col_status">Status</string>
     <string name="settings_screensaver_status_active">Active</string>
     <string name="settings_screensaver_status_disabled">Disabled</string>
-    <string name="settings_screensaver_duration_auto">Auto</string>
+    <string name="settings_screensaver_always">Always</string>
+    <string name="settings_screensaver_pinned_first">Pinned #1</string>
+    <string name="settings_screensaver_col_order">Order</string>
+    <string name="settings_screensaver_move_up">Move up</string>
+    <string name="settings_screensaver_move_down">Move down</string>
+    <string name="settings_screensaver_duration_auto">Auto (15–60s)</string>
     <string name="settings_screensaver_cycle_preview">Cycle: %1$s</string>
 </resources>

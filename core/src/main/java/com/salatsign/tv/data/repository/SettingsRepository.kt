@@ -135,6 +135,7 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
         val SCREENSAVER_QURAN_ENABLED = booleanPreferencesKey("screensaver_quran_enabled")
         val SCREENSAVER_SCHEDULE_DURATION_SECONDS = intPreferencesKey("screensaver_schedule_duration_seconds")
         val SCREENSAVER_CALENDAR_DURATION_SECONDS = intPreferencesKey("screensaver_calendar_duration_seconds")
+        val SCREENSAVER_CALENDAR_FIRST = booleanPreferencesKey("screensaver_calendar_first")
 
         // TV Identity & Multi-TV Sync Metadata (SalatSign Phase 0)
         val DEVICE_ID = stringPreferencesKey("device_id")
@@ -372,6 +373,7 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
                     preferences[PreferencesKeys.SCREENSAVER_CALENDAR_DURATION_SECONDS]
                         ?: com.salatsign.tv.engine.ScreensaverDefaults.DEFAULT_CALENDAR_DURATION_SECONDS
                 ),
+                screensaverCalendarFirst = preferences[PreferencesKeys.SCREENSAVER_CALENDAR_FIRST] ?: true,
                 deviceId = preferences[PreferencesKeys.DEVICE_ID] ?: "",
                 deviceName = preferences[PreferencesKeys.DEVICE_NAME] ?: "",
                 roomGroup = preferences[PreferencesKeys.ROOM_GROUP] ?: "",
@@ -870,6 +872,12 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
         val clamped = com.salatsign.tv.engine.ScreensaverDefaults.clampDuration(seconds)
         context.dataStore.edit { prefs ->
             prefs[PreferencesKeys.SCREENSAVER_CALENDAR_DURATION_SECONDS] = clamped
+        }
+    }
+
+    override suspend fun setScreensaverCalendarFirst(calendarFirst: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[PreferencesKeys.SCREENSAVER_CALENDAR_FIRST] = calendarFirst
         }
     }
 

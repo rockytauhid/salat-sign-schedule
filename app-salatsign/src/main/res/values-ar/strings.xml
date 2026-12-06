@@ -70,7 +70,7 @@
     <string name="settings_quran_show_translation_title">عرض الترجمة</string>
     <string name="settings_quran_show_translation_desc">عرض الترجمة أسفل الآية العربية (عطلها للعرض بالعربية فقط).</string>
     <string name="settings_quran_duration_label">مدة الشريحة</string>
-    <string name="settings_quran_duration_auto">تلقائي</string>
+    <string name="settings_quran_duration_auto">تلقائي (25 ث)</string>
     <string name="settings_quran_preview_btn">معاينة آية الآن</string>
     <string name="settings_quran_fit_check_btn">فحص ملاءمة الآيات</string>
     <string name="settings_quran_fit_check_title">فحص ملاءمة الآيات القرآنية</string>
@@ -135,7 +135,9 @@
     <!-- Phase 2: Always-On Phone Controller -->
     <string name="always_on_title_on">إبقاء التحكم عبر الهاتف دائماً: مفعل</string>
     <string name="always_on_title_off">إبقاء التحكم عبر الهاتف دائماً: معطل</string>
-    <string name="always_on_desc">يفتح SalatSign والتحكم عبر الهاتف تلقائياً بعد إعادة تشغيل التلفاز أو انقطاع الكهرباء.</string>
+    <string name="always_on_desc">يشغّل وحدة التحكم المحلية عبر المتصفح ويعيد تشغيل Salat Sign تلقائياً بعد إعادة تشغيل التلفاز.</string>
+    <string name="phone_controller_requires_custom_pin">قم بتغيير رمز PIN الافتراضي 0000 أعلاه أولاً قبل تفعيل وحدة التحكم بالهاتف أو إقران هاتف.</string>
+    <string name="wizard_mosque_phone_controller_hint">اختياري — اتركه فارغاً لعرض الساعة والتاريخ فقط. يمكنك تعديل اسم المسجد والشعار والشرائح لاحقاً من هاتفك عبر وحدة التحكم.</string>
     <string name="tv_identity_summary">التلفاز: %1$s • المعرف: %2$s • %3$d مرتبط</string>
     <string name="tv_identity_unnamed">تلفاز بدون اسم</string>
     <string name="tv_key_fingerprint">بصمة المفتاح: %1$s</string>

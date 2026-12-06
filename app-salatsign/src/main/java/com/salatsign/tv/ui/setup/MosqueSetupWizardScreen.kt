@@ -357,16 +357,6 @@ fun MosqueSetupWizardScreen(
                                     textStyle = TvTypography.CardTitle.copy(fontSize = 17.sp),
                                     modifier = Modifier.focusRequester(initialFocusRequester)
                                 )
-                                if (mosqueNameError) {
-                                    Text(
-                                        text = stringResource(R.string.mosque_name_required_error),
-                                        style = TvTypography.BodyLabel.copy(
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = colorScheme.error
-                                        )
-                                    )
-                                }
                             }
 
                             // Label + 4 Mosque Emblem Icons (Square Tiles)
@@ -667,10 +657,7 @@ fun MosqueSetupWizardScreen(
 
                 Surface(
                     onClick = {
-                        if (currentStep == 3 && settings.mosqueName.isBlank()) {
-                            mosqueNameError = true
-                            runCatching { initialFocusRequester.requestFocus() }
-                        } else if (currentStep < maxSteps) {
+                        if (currentStep < maxSteps) {
                             mosqueNameError = false
                             currentStep += 1
                         } else {

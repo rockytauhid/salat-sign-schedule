@@ -4,6 +4,7 @@
 
     <!-- Prayer Names (Appendix A) -->
     <string name="prayer_subuh">Subuh</string>
+    <string name="app_loading">Memuat…</string>
     <string name="prayer_zuhur">Zuhur</string>
     <string name="prayer_ashr">Ashr</string>
     <string name="prayer_magrib">Magrib</string>

@@ -59,12 +59,18 @@ object ScreensaverRotationEngine {
         calendarEnabled: Boolean,
         quranEnabled: Boolean,
         hasCalendarEvents: Boolean,
-        hasQuranData: Boolean
+        hasQuranData: Boolean,
+        calendarFirst: Boolean = true
     ): List<ScreensaverSlideKind> {
         val slides = mutableListOf<ScreensaverSlideKind>()
         if (scheduleEnabled) slides.add(ScreensaverSlideKind.SCHEDULE)
-        if (calendarEnabled && hasCalendarEvents) slides.add(ScreensaverSlideKind.CALENDAR)
-        if (quranEnabled && hasQuranData) slides.add(ScreensaverSlideKind.QURAN)
+        if (calendarFirst) {
+            if (calendarEnabled && hasCalendarEvents) slides.add(ScreensaverSlideKind.CALENDAR)
+            if (quranEnabled && hasQuranData) slides.add(ScreensaverSlideKind.QURAN)
+        } else {
+            if (quranEnabled && hasQuranData) slides.add(ScreensaverSlideKind.QURAN)
+            if (calendarEnabled && hasCalendarEvents) slides.add(ScreensaverSlideKind.CALENDAR)
+        }
         if (slides.isEmpty()) {
             slides.add(ScreensaverSlideKind.SCHEDULE)
         }

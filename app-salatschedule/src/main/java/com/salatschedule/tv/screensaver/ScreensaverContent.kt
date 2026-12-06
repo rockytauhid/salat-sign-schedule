@@ -190,11 +190,12 @@ fun ScreensaverHost(
             val (prayerDay, calendarRows) = ensureDailyData(nowZoned)
 
             val activeKinds = ScreensaverRotationEngine.buildActiveSlides(
-                scheduleEnabled = settings.screensaverScheduleEnabled,
+                scheduleEnabled = true,
                 calendarEnabled = settings.screensaverCalendarEnabled,
                 quranEnabled = settings.screensaverQuranEnabled,
                 hasCalendarEvents = calendarRows.isNotEmpty(),
-                hasQuranData = quranRefs.isNotEmpty()
+                hasQuranData = quranRefs.isNotEmpty(),
+                calendarFirst = settings.screensaverCalendarFirst
             )
             if (slideIdx >= activeKinds.size) slideIdx = 0
             val currentKind = activeKinds[slideIdx]

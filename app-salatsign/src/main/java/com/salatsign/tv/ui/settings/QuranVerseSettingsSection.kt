@@ -70,16 +70,19 @@ fun QuranVerseSettingsSection(
     onSetQuranVerseEnabled: (Boolean) -> Unit,
     onSetQuranShowTranslation: (Boolean) -> Unit,
     onSetQuranVerseDurationSeconds: (Int) -> Unit,
-    onRequestPreviewVerse: () -> QuranVerseItem?
+    onRequestPreviewVerse: () -> QuranVerseItem?,
+    showEnableToggle: Boolean = true
 ) {
     val colorScheme = MaterialTheme.colorScheme
     var previewVerse by remember { mutableStateOf<QuranVerseItem?>(null) }
     var showFitCheckDialog by remember { mutableStateOf(false) }
 
-    Text(
-        text = stringResource(AppR.string.settings_section_quran_slide),
-        style = TvTypography.CardTitle.copy(color = colorScheme.secondary)
-    )
+    if (showEnableToggle) {
+        Text(
+            text = stringResource(AppR.string.settings_section_quran_slide),
+            style = TvTypography.CardTitle.copy(color = colorScheme.secondary)
+        )
+    }
 
     Box(
         modifier = Modifier
@@ -88,55 +91,57 @@ fun QuranVerseSettingsSection(
             .padding(16.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Enable toggle (1 slot of 6)
             val toggleShape = RoundedCornerShape(10.dp)
-            Card(
-                onClick = { onSetQuranVerseEnabled(!settings.quranVerseEnabled) },
-                colors = CardDefaults.colors(
-                    containerColor = if (settings.quranVerseEnabled) colorScheme.surfaceVariant else colorScheme.background,
-                    focusedContainerColor = colorScheme.surfaceVariant
-                ),
-                shape = CardDefaults.shape(toggleShape),
-                scale = tvCardScale(1.0f),
-                border = tvSelectableCardBorder(selected = settings.quranVerseEnabled, shape = toggleShape),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            if (showEnableToggle) {
+                // Enable toggle (1 slot of 6)
+                Card(
+                    onClick = { onSetQuranVerseEnabled(!settings.quranVerseEnabled) },
+                    colors = CardDefaults.colors(
+                        containerColor = if (settings.quranVerseEnabled) colorScheme.surfaceVariant else colorScheme.background,
+                        focusedContainerColor = colorScheme.surfaceVariant
+                    ),
+                    shape = CardDefaults.shape(toggleShape),
+                    scale = tvCardScale(1.0f),
+                    border = tvSelectableCardBorder(selected = settings.quranVerseEnabled, shape = toggleShape),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(AppR.string.settings_quran_enable_title),
-                            style = TvTypography.CardTitle.copy(fontSize = 15.sp, color = colorScheme.onSurface)
-                        )
-                        Text(
-                            text = stringResource(AppR.string.settings_quran_enable_desc),
-                            style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.78f))
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .background(
-                                if (settings.quranVerseEnabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.16f),
-                                RoundedCornerShape(8.dp)
-                            )
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = stringResource(
-                                if (settings.quranVerseEnabled) AppR.string.settings_silent_enabled
-                                else AppR.string.settings_silent_disabled
-                            ),
-                            style = TvTypography.ButtonText.copy(
-                                fontSize = 13.sp,
-                                color = if (settings.quranVerseEnabled) Color.White else colorScheme.onSurface
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(AppR.string.settings_quran_enable_title),
+                                style = TvTypography.CardTitle.copy(fontSize = 15.sp, color = colorScheme.onSurface)
                             )
-                        )
+                            Text(
+                                text = stringResource(AppR.string.settings_quran_enable_desc),
+                                style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.78f))
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Box(
+                            modifier = Modifier
+                                .background(
+                                    if (settings.quranVerseEnabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.16f),
+                                    RoundedCornerShape(8.dp)
+                                )
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (settings.quranVerseEnabled) AppR.string.settings_silent_enabled
+                                    else AppR.string.settings_silent_disabled
+                                ),
+                                style = TvTypography.ButtonText.copy(
+                                    fontSize = 13.sp,
+                                    color = if (settings.quranVerseEnabled) Color.White else colorScheme.onSurface
+                                )
+                            )
+                        }
                     }
                 }
             }
@@ -190,7 +195,7 @@ fun QuranVerseSettingsSection(
                 }
             }
 
-            // Duration selector (Auto / 15s / 20s / 30s / 45s / 60s / 90s)
+            // Duration selector (15s / 20s / 25s / 30s / 45s / 60s; fixed slot for D25 multi-TV sync)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = stringResource(AppR.string.settings_quran_duration_label),
@@ -201,13 +206,11 @@ fun QuranVerseSettingsSection(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     val durShape = RoundedCornerShape(8.dp)
-                    for (secs in QuranSlideDefaults.DURATION_PRESETS) {
-                        val selected = settings.quranVerseDurationSeconds == secs
-                        val label = if (secs == QuranSlideDefaults.DURATION_AUTO) {
-                            stringResource(AppR.string.settings_quran_duration_auto)
-                        } else {
-                            "${secs}s"
-                        }
+                    val effectiveQuranSeconds = com.salatsign.tv.engine.WallClockSlideshowScheduler
+                        .resolveQuranSlotDurationSeconds(settings.quranVerseDurationSeconds)
+                    for (secs in listOf(15, 20, 25, 30, 45, 60)) {
+                        val selected = effectiveQuranSeconds == secs
+                        val label = "${secs}s"
                         Surface(
                             onClick = { onSetQuranVerseDurationSeconds(secs) },
                             shape = ClickableSurfaceDefaults.shape(durShape),

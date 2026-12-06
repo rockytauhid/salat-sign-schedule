@@ -86,6 +86,12 @@ class MosqueSettingsViewModel(
         contentRepository.slidesFlow.value.slides.count { it.enabled }
 
     fun setPhoneControllerEnabled(enabled: Boolean) {
+        if (enabled && !settings.value.hasCustomPin) {
+            return
+        }
+        viewModelScope.launch {
+            repository.setPhoneControllerAlwaysOn(enabled)
+        }
         phoneController.setEnabled(enabled)
     }
 

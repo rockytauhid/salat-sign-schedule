@@ -260,11 +260,8 @@ private fun SalatSignMainContent(
 
     when {
         !isSettingsLoaded -> {
-            // Hold calm dark background briefly while DataStore loads saved setup state
-            androidx.compose.foundation.layout.Box(
-                modifier = androidx.compose.ui.Modifier
-                    .fillMaxSize()
-                    .background(com.salatsign.tv.ui.theme.DarkBackground)
+            com.salatsign.tv.ui.common.AppLaunchLoadingScreen(
+                appIconRes = com.salatsign.tv.R.mipmap.ic_launcher
             )
         }
 

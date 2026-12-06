@@ -657,7 +657,7 @@ fun MosqueBrandingPane(
 
 private val SCHEDULE_DURATION_PRESETS = listOf(30, 60, 90, 120)
 private val SLIDE_DURATION_PRESETS = listOf(10, 15, 20, 30, 45, 60)
-private val QURAN_DURATION_PRESETS = listOf(0, 15, 20, 30, 45, 60)
+private val QURAN_DURATION_PRESETS = listOf(15, 20, 25, 30, 45, 60)
 
 private fun nextDurationPreset(current: Int, presets: List<Int>): Int {
     val idx = presets.indexOf(current)
@@ -932,7 +932,9 @@ fun MosqueSlideshowPane(
     val scheduleShort = stringResource(AppR.string.settings_slides_main_schedule_name)
     val calLabel = stringResource(AppR.string.settings_slides_builtin_islamic_calendar)
     val quranLabel = stringResource(AppR.string.settings_slides_builtin_quran_verse)
-    val autoLabel = stringResource(AppR.string.settings_quran_duration_auto)
+    val effectiveQuranSeconds = com.salatsign.tv.engine.WallClockSlideshowScheduler.resolveQuranSlotDurationSeconds(
+        settings.quranVerseDurationSeconds
+    )
     val cycleTokens = buildList {
         val schedToken = "$scheduleShort (${settings.scheduleDurationSeconds}s)"
         if (rotationPlan.runtimeItems.isEmpty()) {
@@ -946,7 +948,7 @@ fun MosqueSlideshowPane(
 
                         is RotationSlideItem.BuiltIn -> when (item.id) {
                             BuiltInSlideId.ISLAMIC_CALENDAR -> "$calLabel (${settings.islamicCalendarSlideDurationSeconds}s)"
-                            BuiltInSlideId.QURAN_VERSE -> "$quranLabel (${if (settings.quranVerseDurationSeconds <= 0) autoLabel else "${settings.quranVerseDurationSeconds}s"})"
+                            BuiltInSlideId.QURAN_VERSE -> "$quranLabel (${effectiveQuranSeconds}s)"
                         }
                     }
                 )
@@ -960,7 +962,7 @@ fun MosqueSlideshowPane(
 
                         is RotationSlideItem.BuiltIn -> when (item.id) {
                             BuiltInSlideId.ISLAMIC_CALENDAR -> "$calLabel (${settings.islamicCalendarSlideDurationSeconds}s)"
-                            BuiltInSlideId.QURAN_VERSE -> "$quranLabel (${if (settings.quranVerseDurationSeconds <= 0) autoLabel else "${settings.quranVerseDurationSeconds}s"})"
+                            BuiltInSlideId.QURAN_VERSE -> "$quranLabel (${effectiveQuranSeconds}s)"
                         }
                     }
                 )
@@ -1113,7 +1115,7 @@ fun MosqueSlideshowPane(
 
                 is RotationSlideItem.BuiltIn -> when (item.id) {
                     BuiltInSlideId.ISLAMIC_CALENDAR -> "${settings.islamicCalendarSlideDurationSeconds}s"
-                    BuiltInSlideId.QURAN_VERSE -> if (settings.quranVerseDurationSeconds <= 0) autoLabel else "${settings.quranVerseDurationSeconds}s"
+                    BuiltInSlideId.QURAN_VERSE -> "${effectiveQuranSeconds}s"
                 }
             }
 
@@ -1172,7 +1174,7 @@ fun MosqueSlideshowPane(
                                     )
 
                                     BuiltInSlideId.QURAN_VERSE -> onSetQuranVerseDurationSeconds(
-                                        nextDurationPreset(settings.quranVerseDurationSeconds, QURAN_DURATION_PRESETS)
+                                        nextDurationPreset(effectiveQuranSeconds, QURAN_DURATION_PRESETS)
                                     )
                                 }
                             }
@@ -1354,7 +1356,7 @@ fun MosqueSlideshowPane(
                 val durText = if (bi.id == BuiltInSlideId.ISLAMIC_CALENDAR) {
                     "${settings.islamicCalendarSlideDurationSeconds}s"
                 } else {
-                    if (settings.quranVerseDurationSeconds <= 0) autoLabel else "${settings.quranVerseDurationSeconds}s"
+                    "${effectiveQuranSeconds}s"
                 }
                 Row(
                     modifier = Modifier
@@ -1688,7 +1690,8 @@ fun MosqueSlideshowPane(
                     onSetQuranVerseEnabled = onSetQuranVerseEnabled,
                     onSetQuranShowTranslation = onSetQuranShowTranslation,
                     onSetQuranVerseDurationSeconds = onSetQuranVerseDurationSeconds,
-                    onRequestPreviewVerse = onRequestPreviewQuranVerse
+                    onRequestPreviewVerse = onRequestPreviewQuranVerse,
+                    showEnableToggle = false
                 )
             }
         }
@@ -1795,15 +1798,22 @@ fun MosqueRemoteSecurityPane(
     )
 
     val phoneShape = RoundedCornerShape(12.dp)
+    val canUsePhoneController = settings.hasCustomPin
     Surface(
-        onClick = { onTogglePhoneController(!isPhoneControllerRunning) },
+        onClick = {
+            if (canUsePhoneController) {
+                onTogglePhoneController(!isPhoneControllerRunning)
+            } else {
+                onOpenChangePin()
+            }
+        },
         shape = ClickableSurfaceDefaults.shape(phoneShape),
         scale = tvSurfaceScale(1.0f),
         colors = tvSelectableSurfaceColors(
-            selected = isPhoneControllerRunning,
-            containerColor = if (isPhoneControllerRunning) colorScheme.primary.copy(alpha = 0.16f) else colorScheme.surface
+            selected = isPhoneControllerRunning && canUsePhoneController,
+            containerColor = if (isPhoneControllerRunning && canUsePhoneController) colorScheme.primary.copy(alpha = 0.16f) else colorScheme.surface
         ),
-        border = tvSelectableSurfaceBorder(selected = isPhoneControllerRunning, shape = phoneShape),
+        border = tvSelectableSurfaceBorder(selected = isPhoneControllerRunning && canUsePhoneController, shape = phoneShape),
         modifier = Modifier.fillMaxWidth()
     ) {
         val activeDevicesCount = settings.pairedDevices.count { !it.isRevoked }
@@ -1813,138 +1823,81 @@ fun MosqueRemoteSecurityPane(
         val keyFingerprint = remember(settings.deviceEcPublicKeyBase64) {
             com.salatsign.tv.security.PeerJoinCrypto.keyFingerprint(settings.deviceEcPublicKeyBase64)
         }
-        val urlQrMatrix = remember(isPhoneControllerRunning, phoneControllerUrl) {
-            if (isPhoneControllerRunning && !phoneControllerUrl.isNullOrBlank()) {
-                runCatching {
-                    com.google.zxing.qrcode.QRCodeWriter().encode(
-                        phoneControllerUrl,
-                        com.google.zxing.BarcodeFormat.QR_CODE,
-                        0,
-                        0,
-                        mapOf(com.google.zxing.EncodeHintType.MARGIN to 1)
-                    )
-                }.getOrNull()
-            } else null
-        }
 
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(18.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
+            Text(
+                text = if (isPhoneControllerRunning && canUsePhoneController) {
+                    stringResource(R.string.settings_phone_controller_on)
+                } else {
+                    stringResource(R.string.settings_phone_controller_off)
+                },
+                style = TvTypography.CardTitle.copy(
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isPhoneControllerRunning && canUsePhoneController) colorScheme.primary else colorScheme.onSurface
+                )
+            )
+            Text(
+                text = stringResource(AppR.string.tv_identity_summary, tvDisplayName, shortId, activeDevicesCount),
+                style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.85f))
+            )
+            if (keyFingerprint.isNotBlank()) {
                 Text(
-                    text = if (isPhoneControllerRunning) {
-                        stringResource(R.string.settings_phone_controller_on)
+                    text = stringResource(AppR.string.tv_key_fingerprint, keyFingerprint),
+                    style = TvTypography.BodyLabel.copy(fontSize = 12.sp, color = colorScheme.secondary)
+                )
+            }
+            Text(
+                text = if (canUsePhoneController) {
+                    stringResource(AppR.string.always_on_desc)
+                } else {
+                    stringResource(AppR.string.phone_controller_requires_custom_pin)
+                },
+                style = TvTypography.BodyLabel.copy(
+                    fontSize = 13.sp,
+                    color = if (canUsePhoneController) colorScheme.onSurface.copy(alpha = 0.78f) else colorScheme.secondary
+                )
+            )
+            if (isPhoneControllerRunning && canUsePhoneController) {
+                Text(
+                    text = if (!phoneControllerUrl.isNullOrBlank()) {
+                        stringResource(R.string.settings_phone_controller_url, phoneControllerUrl)
                     } else {
-                        stringResource(R.string.settings_phone_controller_off)
+                        stringResource(R.string.settings_phone_controller_no_wifi)
                     },
                     style = TvTypography.CardTitle.copy(
-                        fontSize = 18.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isPhoneControllerRunning) colorScheme.primary else colorScheme.onSurface
+                        color = colorScheme.secondary
                     )
                 )
-                Text(
-                    text = stringResource(AppR.string.tv_identity_summary, tvDisplayName, shortId, activeDevicesCount),
-                    style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.85f))
-                )
-                if (keyFingerprint.isNotBlank()) {
-                    Text(
-                        text = stringResource(AppR.string.tv_key_fingerprint, keyFingerprint),
-                        style = TvTypography.BodyLabel.copy(fontSize = 12.sp, color = colorScheme.secondary)
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.settings_phone_controller_desc),
-                    style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.78f))
-                )
-                if (isPhoneControllerRunning) {
-                    Text(
-                        text = if (!phoneControllerUrl.isNullOrBlank()) {
-                            stringResource(R.string.settings_phone_controller_url, phoneControllerUrl)
-                        } else {
-                            stringResource(R.string.settings_phone_controller_no_wifi)
-                        },
-                        style = TvTypography.CardTitle.copy(
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.secondary
-                        )
-                    )
-                }
-            }
-            if (urlQrMatrix != null) {
-                Spacer(modifier = Modifier.width(16.dp))
-                Box(
-                    modifier = Modifier
-                        .size(116.dp)
-                        .background(Color.White, RoundedCornerShape(10.dp))
-                        .padding(6.dp)
-                ) {
-                    androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
-                        val cols = urlQrMatrix.width
-                        val rows = urlQrMatrix.height
-                        val cellW = size.width / cols.toFloat()
-                        val cellH = size.height / rows.toFloat()
-                        for (y in 0 until rows) {
-                            for (x in 0 until cols) {
-                                if (urlQrMatrix[x, y]) {
-                                    drawRect(
-                                        color = Color.Black,
-                                        topLeft = androidx.compose.ui.geometry.Offset(x * cellW, y * cellH),
-                                        size = androidx.compose.ui.geometry.Size(cellW + 0.5f, cellH + 0.5f)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
     }
 
-    // Keep Phone Controller Always On (survives TV reboot via boot launch)
-    val alwaysOnShape = RoundedCornerShape(12.dp)
-    Surface(
-        onClick = { onSetPhoneControllerAlwaysOn(!settings.phoneControllerAlwaysOn) },
-        shape = ClickableSurfaceDefaults.shape(alwaysOnShape),
-        scale = tvSurfaceScale(1.0f),
-        colors = tvSelectableSurfaceColors(selected = settings.phoneControllerAlwaysOn),
-        border = tvSelectableSurfaceBorder(selected = settings.phoneControllerAlwaysOn, shape = alwaysOnShape),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = stringResource(
-                    if (settings.phoneControllerAlwaysOn) AppR.string.always_on_title_on else AppR.string.always_on_title_off
-                ),
-                style = TvTypography.CardTitle.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
-            )
-            Text(
-                text = stringResource(AppR.string.always_on_desc),
-                style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.78f))
-            )
-        }
-    }
-
-    // Pair Phone (QR & one-time code)
+    // Pair Phone (QR & one-time code) — gated on custom PIN
     val pairBtnShape = RoundedCornerShape(12.dp)
     Surface(
-        onClick = onOpenPairPhone,
+        onClick = {
+            if (canUsePhoneController) {
+                if (!isPhoneControllerRunning) {
+                    onTogglePhoneController(true)
+                }
+                onOpenPairPhone()
+            } else {
+                onOpenChangePin()
+            }
+        },
         shape = ClickableSurfaceDefaults.shape(pairBtnShape),
         scale = tvSurfaceScale(1.0f),
         colors = tvSelectableSurfaceColors(
             selected = false,
-            containerColor = colorScheme.primary.copy(alpha = 0.14f)
+            containerColor = if (canUsePhoneController) colorScheme.primary.copy(alpha = 0.14f) else colorScheme.surface
         ),
         border = tvSelectableSurfaceBorder(selected = false, shape = pairBtnShape),
         modifier = Modifier.fillMaxWidth()

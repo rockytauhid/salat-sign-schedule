@@ -70,7 +70,7 @@
     <string name="settings_quran_show_translation_title">Tampilkan Terjemahan</string>
     <string name="settings_quran_show_translation_desc">Tampilkan terjemahan di bawah ayat Arab (nonaktifkan untuk Arab saja).</string>
     <string name="settings_quran_duration_label">Durasi slide</string>
-    <string name="settings_quran_duration_auto">Otomatis</string>
+    <string name="settings_quran_duration_auto">Otomatis (25 dtk)</string>
     <string name="settings_quran_preview_btn">Pratinjau ayat sekarang</string>
     <string name="settings_quran_fit_check_btn">Periksa kesesuaian ayat</string>
     <string name="settings_quran_fit_check_title">Pemeriksaan Kesesuaian Ayat Al-Qur\'an</string>
@@ -133,7 +133,9 @@
     <!-- Phase 2: Always-On Phone Controller -->
     <string name="always_on_title_on">Biarkan Kontroler HP Selalu Aktif: AKTIF</string>
     <string name="always_on_title_off">Biarkan Kontroler HP Selalu Aktif: NONAKTIF</string>
-    <string name="always_on_desc">Otomatis membuka SalatSign dan Kontroler HP setelah TV dinyalakan ulang atau mati listrik.</string>
+    <string name="always_on_desc">Menjalankan kontroler web lokal dan otomatis membuka Salat Sign setelah TV dinyalakan ulang.</string>
+    <string name="phone_controller_requires_custom_pin">Ubah PIN Admin bawaan 0000 di atas terlebih dahulu sebelum mengaktifkan Kontroler HP atau memasangkan ponsel.</string>
+    <string name="wizard_mosque_phone_controller_hint">Opsional — biarkan kosong untuk menampilkan jam &amp; tanggal saja. Nama masjid, logo, dan slide dapat diubah kapan saja nanti dari ponsel melalui Kontroler HP.</string>
     <string name="tv_identity_summary">TV: %1$s • ID: %2$s • %3$d terpasang</string>
     <string name="tv_identity_unnamed">TV Tanpa Nama</string>
     <string name="tv_key_fingerprint">Sidik Kunci: %1$s</string>

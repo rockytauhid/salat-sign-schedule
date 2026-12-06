@@ -46,8 +46,8 @@ class SalatSignBootReceiver : BroadcastReceiver() {
                     val repo = (context.applicationContext as? SalatSignApp)?.settingsRepository
                         ?: SettingsRepository(context.applicationContext)
                     val settings = repo.appSettingsFlow.first()
-                    if (!settings.phoneControllerAlwaysOn) {
-                        Log.d(TAG, "Always-on Phone Controller disabled; skipping boot launch ($action)")
+                    if (!settings.phoneControllerAlwaysOn || !settings.hasCustomPin) {
+                        Log.d(TAG, "Always-on Phone Controller disabled or default PIN active; skipping boot launch ($action)")
                         return@withTimeout
                     }
 

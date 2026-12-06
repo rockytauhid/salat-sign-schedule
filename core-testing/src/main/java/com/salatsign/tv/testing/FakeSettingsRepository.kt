@@ -301,6 +301,10 @@ class FakeSettingsRepository(
         state.value = state.value.copy(screensaverCalendarDurationSeconds = seconds)
     }
 
+    override suspend fun setScreensaverCalendarFirst(calendarFirst: Boolean) {
+        state.value = state.value.copy(screensaverCalendarFirst = calendarFirst)
+    }
+
     override suspend fun ensureDeviceId(): String {
         val existing = state.value.deviceId
         if (existing.isNotBlank()) return existing

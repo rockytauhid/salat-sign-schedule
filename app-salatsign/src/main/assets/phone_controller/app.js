@@ -174,7 +174,7 @@ async function loadAll() {
     document.getElementById('calSlideDuration').value = String(d.islamicCalendarSlideDurationSeconds || 20);
     document.getElementById('quranEnabled').value = String(!!d.quranVerseEnabled);
     document.getElementById('quranTrans').value = String(d.quranShowTranslation !== false);
-    document.getElementById('quranDur').value = String(d.quranVerseDurationSeconds || 0);
+    document.getElementById('quranDur').value = String((d.quranVerseDurationSeconds || 0) <= 0 ? 25 : d.quranVerseDurationSeconds);
     window.__cachedSettings = d;
     const retEl = document.getElementById('returnToScheduleSelect');
     if (retEl) retEl.value = String(!!d.returnToScheduleAfterEachSlide);
@@ -463,12 +463,12 @@ function buildOrderedActiveRotation(slides, settings) {
     });
   }
   if (settings.quranVerseEnabled) {
-    const qDur = settings.quranVerseDurationSeconds || 0;
+    const qDur = (settings.quranVerseDurationSeconds || 0) <= 0 ? 25 : settings.quranVerseDurationSeconds;
     candidates.push({
       slotKey: 'builtin:QURAN_VERSE',
       tag: 'QUR',
       title: 'Quran Verse',
-      durationText: qDur <= 0 ? 'Auto' : (qDur + 's')
+      durationText: qDur + 's'
     });
   }
   const customOrder = Array.isArray(settings.slideRotationOrder) ? settings.slideRotationOrder : [];

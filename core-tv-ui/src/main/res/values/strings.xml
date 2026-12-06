@@ -2,6 +2,7 @@
 <resources>
     <!-- Core Application -->
     <string name="app_name" translatable="false">Salat Sign</string>
+    <string name="app_loading">Loading…</string>
 
     <!-- Prayer Names (Appendix A) -->
     <string name="prayer_subuh">Fajr</string>

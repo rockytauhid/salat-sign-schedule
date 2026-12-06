@@ -31,6 +31,11 @@
     <string name="settings_screensaver_col_status">Status</string>
     <string name="settings_screensaver_status_active">Aktif</string>
     <string name="settings_screensaver_status_disabled">Nonaktif</string>
-    <string name="settings_screensaver_duration_auto">Otomatis</string>
+    <string name="settings_screensaver_always">Selalu</string>
+    <string name="settings_screensaver_pinned_first">Tetap #1</string>
+    <string name="settings_screensaver_col_order">Urutan</string>
+    <string name="settings_screensaver_move_up">Pindah ke atas</string>
+    <string name="settings_screensaver_move_down">Pindah ke bawah</string>
+    <string name="settings_screensaver_duration_auto">Otomatis (15–60 dtk)</string>
     <string name="settings_screensaver_cycle_preview">Siklus: %1$s</string>
 </resources>

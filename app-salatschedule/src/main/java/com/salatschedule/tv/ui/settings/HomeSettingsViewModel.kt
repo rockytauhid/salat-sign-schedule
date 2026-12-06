@@ -195,6 +195,10 @@ class HomeSettingsViewModel(
         viewModelScope.launch { repository.setScreensaverCalendarDurationSeconds(seconds) }
     }
 
+    fun setScreensaverCalendarFirst(calendarFirst: Boolean) {
+        viewModelScope.launch { repository.setScreensaverCalendarFirst(calendarFirst) }
+    }
+
     fun completeSetup() {
         viewModelScope.launch {
             repository.setSetupCompleted(true)

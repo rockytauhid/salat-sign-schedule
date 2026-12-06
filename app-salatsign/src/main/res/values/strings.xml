@@ -72,7 +72,7 @@
     <string name="settings_quran_show_translation_title">Show Translation</string>
     <string name="settings_quran_show_translation_desc">Show translation below the Arabic verse (disable for Arabic only).</string>
     <string name="settings_quran_duration_label">Slide duration</string>
-    <string name="settings_quran_duration_auto">Auto</string>
+    <string name="settings_quran_duration_auto">Auto (25s)</string>
     <string name="settings_quran_preview_btn">Preview a verse now</string>
     <string name="settings_quran_fit_check_btn">Check verse fit</string>
     <string name="settings_quran_fit_check_title">Quran Verse Fit Check</string>
@@ -135,7 +135,9 @@
     <!-- Phase 2: Always-On Phone Controller -->
     <string name="always_on_title_on">Keep Phone Controller Always On: ON</string>
     <string name="always_on_title_off">Keep Phone Controller Always On: OFF</string>
-    <string name="always_on_desc">Auto-starts SalatSign and the Phone Controller after a TV restart or power cut.</string>
+    <string name="always_on_desc">Starts the local web controller and auto-starts Salat Sign after a TV restart or power cut.</string>
+    <string name="phone_controller_requires_custom_pin">Change the default 0000 Admin PIN above first before enabling Phone Controller or pairing a phone.</string>
+    <string name="wizard_mosque_phone_controller_hint">Optional — leave blank to show clock &amp; dates only. You can update mosque name, logo, and slides anytime later from your phone via the Phone Controller.</string>
     <string name="tv_identity_summary">TV: %1$s • ID: %2$s • %3$d paired</string>
     <string name="tv_identity_unnamed">Unnamed TV</string>
     <string name="tv_key_fingerprint">Key Fingerprint: %1$s</string>

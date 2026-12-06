@@ -132,7 +132,7 @@ class SalatSignApp : Application() {
             LegacySlideMigration.migrateIfNeeded(this@SalatSignApp, contentRepository)
             settingsRepository.ensureDeviceId()
             val settings = settingsRepository.appSettingsFlow.first()
-            if (settings.phoneControllerAlwaysOn) {
+            if (settings.phoneControllerAlwaysOn && settings.hasCustomPin) {
                 setPhoneControllerEnabled(true)
             }
         }
