@@ -49,42 +49,30 @@ class PrayerAlarmScheduler(private val context: Context) : AlarmScheduler {
         val zone = runCatching { ZoneId.of(settings.zoneId) }.getOrDefault(ZoneId.systemDefault())
         val effectiveNow = now ?: ZonedDateTime.now(zone)
 
-        val isAdhanAllowed = true
         val isReminderAllowed = settings.prePrayerReminderEnabled
-
-        if (!isAdhanAllowed && !isReminderAllowed) {
-            Log.d(TAG, "No alarms enabled (quiet mode active): Canceling all pending alarms.")
-            cancelAllAlarms()
-            return
-        }
-
         val config = settings.prayerConfig()
 
         // 1. Next Adhan (Single slot with fixed REQUEST_CODE_ADHAN)
-        if (isAdhanAllowed) {
-            val nextAdhan = PrayerCalculationEngine.nextPrayerEvent(effectiveNow, config)
-            if (nextAdhan != null) {
-                val adhanOption = settings.adhanFor(nextAdhan.prayer)
-                val adhanTriggerMillis = nextAdhan.at.toInstant().toEpochMilli()
+        val nextAdhan = PrayerCalculationEngine.nextPrayerEvent(effectiveNow, config)
+        if (nextAdhan != null) {
+            val adhanOption = settings.adhanFor(nextAdhan.prayer)
+            val adhanTriggerMillis = nextAdhan.at.toInstant().toEpochMilli()
 
-                val adhanIntent = Intent(context, PrayerAlarmReceiver::class.java).apply {
-                    action = ACTION_PLAY_ADHAN
-                    putExtra(EXTRA_PRAYER_NAME, nextAdhan.prayer.name)
-                    putExtra(EXTRA_ADHAN_TYPE, adhanOption.type.name)
-                    putExtra(EXTRA_ADHAN_URI, adhanOption.customUri)
-                    putExtra(EXTRA_SCHEDULED_AT_EPOCH_MILLIS, adhanTriggerMillis)
-                }
-                val adhanPendingIntent = PendingIntent.getBroadcast(
-                    context,
-                    REQUEST_CODE_ADHAN,
-                    adhanIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                setExactAlarm(adhanTriggerMillis, adhanPendingIntent)
-                Log.d(TAG, "Scheduled next Adhan for ${nextAdhan.prayer.name} at ${nextAdhan.at} (epoch: $adhanTriggerMillis, type: ${adhanOption.type})")
-            } else {
-                cancelAdhanAlarm()
+            val adhanIntent = Intent(context, PrayerAlarmReceiver::class.java).apply {
+                action = ACTION_PLAY_ADHAN
+                putExtra(EXTRA_PRAYER_NAME, nextAdhan.prayer.name)
+                putExtra(EXTRA_ADHAN_TYPE, adhanOption.type.name)
+                putExtra(EXTRA_ADHAN_URI, adhanOption.customUri)
+                putExtra(EXTRA_SCHEDULED_AT_EPOCH_MILLIS, adhanTriggerMillis)
             }
+            val adhanPendingIntent = PendingIntent.getBroadcast(
+                context,
+                REQUEST_CODE_ADHAN,
+                adhanIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            setExactAlarm(adhanTriggerMillis, adhanPendingIntent)
+            Log.d(TAG, "Scheduled next Adhan for ${nextAdhan.prayer.name} at ${nextAdhan.at} (epoch: $adhanTriggerMillis, type: ${adhanOption.type})")
         } else {
             cancelAdhanAlarm()
         }
@@ -143,9 +131,12 @@ class PrayerAlarmScheduler(private val context: Context) : AlarmScheduler {
             context,
             REQUEST_CODE_ADHAN,
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
         )
-        alarmManager.cancel(pendingIntent)
+        if (pendingIntent != null) {
+            alarmManager.cancel(pendingIntent)
+            pendingIntent.cancel()
+        }
         Log.d(TAG, "Canceled Adhan alarm.")
     }
 
@@ -157,9 +148,12 @@ class PrayerAlarmScheduler(private val context: Context) : AlarmScheduler {
             context,
             REQUEST_CODE_REMINDER,
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
         )
-        alarmManager.cancel(pendingIntent)
+        if (pendingIntent != null) {
+            alarmManager.cancel(pendingIntent)
+            pendingIntent.cancel()
+        }
         Log.d(TAG, "Canceled 15-min reminder alarm.")
     }
 }

@@ -28,8 +28,11 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import java.util.Date
+import java.util.logging.Logger
 
 object PrayerCalculationEngine {
+
+    private val logger = Logger.getLogger("PrayerCalculationEngine")
 
     fun getCalculationParameters(
         methodName: String,
@@ -40,7 +43,10 @@ object PrayerCalculationEngine {
     ): CalculationParameters {
         val method = runCatching {
             CalculationMethod.valueOf(methodName.uppercase())
-        }.getOrDefault(CalculationMethod.SINGAPORE)
+        }.getOrElse {
+            logger.warning("Unknown prayer calculation method '$methodName'; falling back to MUSLIM_WORLD_LEAGUE")
+            CalculationMethod.MUSLIM_WORLD_LEAGUE
+        }
         val params = method.parameters
 
         params.madhab = when (madhab.uppercase()) {
@@ -247,15 +253,15 @@ object PrayerCalculationEngine {
         var secondsUntilNext: Long = 0
 
         if (isToday) {
-            val nonNullPrayers = rawList.filter { it.second != null }
+            val nonNullPrayers = rawList.mapNotNull { (prayer, time) -> time?.let { prayer to it } }
 
             // 1. Next Prayer Today (computed via ZonedDateTime durations for DST accuracy, F17)
             if (key.isMosqueSignage && isFriday && jumuahSittings.isNotEmpty()) {
                 if (effectiveZuhurTime != null && referenceTime.isBefore(effectiveZuhurTime)) {
-                    val upcomingBefore = nonNullPrayers.firstOrNull { (_, time) -> time!!.isAfter(referenceTime) }
+                    val upcomingBefore = nonNullPrayers.firstOrNull { (_, time) -> time.isAfter(referenceTime) }
                     if (upcomingBefore != null) {
                         identifiedNextPrayer = upcomingBefore.first
-                        val targetZoned = ZonedDateTime.of(date, upcomingBefore.second!!, referenceZoned.zone)
+                        val targetZoned = ZonedDateTime.of(date, upcomingBefore.second, referenceZoned.zone)
                         secondsUntilNext = ChronoUnit.SECONDS.between(referenceZoned, targetZoned).coerceAtLeast(0)
                     }
                 } else if (jumuahSittings.size > 1 && referenceTime.isBefore(jumuahSittings.last())) {
@@ -270,12 +276,12 @@ object PrayerCalculationEngine {
                         Prayer.ASHR to ashrTime,
                         Prayer.MAGRIB to magribTime,
                         Prayer.ISYA to isyaTime
-                    ).filter { it.second != null }
+                    ).mapNotNull { (prayer, time) -> time?.let { prayer to it } }
 
-                    val upcomingAfter = afterJumuahPrayers.firstOrNull { (_, time) -> time!!.isAfter(referenceTime) }
+                    val upcomingAfter = afterJumuahPrayers.firstOrNull { (_, time) -> time.isAfter(referenceTime) }
                     if (upcomingAfter != null) {
                         identifiedNextPrayer = upcomingAfter.first
-                        val targetZoned = ZonedDateTime.of(date, upcomingAfter.second!!, referenceZoned.zone)
+                        val targetZoned = ZonedDateTime.of(date, upcomingAfter.second, referenceZoned.zone)
                         secondsUntilNext = ChronoUnit.SECONDS.between(referenceZoned, targetZoned).coerceAtLeast(0)
                     } else if (cached.tomorrowSubuh != null) {
                         identifiedNextPrayer = Prayer.SUBUH
@@ -284,10 +290,10 @@ object PrayerCalculationEngine {
                     }
                 }
             } else {
-                val upcoming = nonNullPrayers.firstOrNull { (_, time) -> time!!.isAfter(referenceTime) }
+                val upcoming = nonNullPrayers.firstOrNull { (_, time) -> time.isAfter(referenceTime) }
                 if (upcoming != null) {
                     identifiedNextPrayer = upcoming.first
-                    val targetZoned = ZonedDateTime.of(date, upcoming.second!!, referenceZoned.zone)
+                    val targetZoned = ZonedDateTime.of(date, upcoming.second, referenceZoned.zone)
                     secondsUntilNext = ChronoUnit.SECONDS.between(referenceZoned, targetZoned).coerceAtLeast(0)
                 } else if (cached.tomorrowSubuh != null) {
                     // If all valid prayers today have passed (or after Isya), next is tomorrow's first available prayer (Subuh)

@@ -9,7 +9,7 @@ The TV-hosted web Phone Controller in `:app-salatsign` is the primary remote adm
 
 ## Confirmed Architectural Decisions
 
-1. **Boot & Always-On (D18 preserved):** When "Keep Phone Controller always on" is enabled, a `RECEIVE_BOOT_COMPLETED` receiver auto-launches `SalatSign` (`MainActivity`) on TV boot and runs the HTTP server inside the app process. Zero `FOREGROUND_SERVICE` or `POST_NOTIFICATIONS` permissions are added to `:app-salatsign`.
+1. **Boot & Always-On (D18 preserved):** When "Keep Phone Controller always on" is enabled, a `RECEIVE_BOOT_COMPLETED` receiver attempts to auto-launch `SalatSign` (`MainActivity`) on TV boot and starts the HTTP server inside the app process. Zero `FOREGROUND_SERVICE`, `POST_NOTIFICATIONS`, or `SYSTEM_ALERT_WINDOW` permissions are added to `:app-salatsign`. On Android 10+ (API 29+), OS background activity-start restrictions block boot `startActivity` unless the TV's OEM startup/default-app setting or a kiosk launcher is configured.
 2. **Group-Synced Pairing & Revocation:** Paired device token hashes (`deviceId`, `tokenHash`, `role`, `createdAt`, `revokedAt`, `lastSeenAt`) sync across the TV group with revocation tombstones. A phone paired with TV A works seamlessly against TV B/C/D, and revoking on any TV revokes access everywhere.
 3. **Browser Token Lifetime:** Paired tokens in `localStorage` remain valid until revoked, with an optional TV-side inactivity auto-expiry setting (`Never` default, optional `30` / `90` days).
 4. **Group vs. Local Config Split:**
@@ -18,7 +18,7 @@ The TV-hosted web Phone Controller in `:app-salatsign` is the primary remote adm
 5. **Display Precedence Hierarchy:**
    `Critical Emergency (Phase 5, deferred) > Silent Screen > Urgent Notice > Prayer Schedule & Slideshow`
    - **Urgent Notice (Phase 3c):** Full-screen high-contrast alert card (title, bold message, remaining minutes) that overrides Prayer Schedule & Slideshow, but yields to Silent Screen during active Jumu'ah/prayer so it never interrupts prayer.
-6. **Transport:** Plain HTTP on the local LAN (no self-signed HTTPS browser warnings). Damage of a captured token is minimized via `Authorization` header only (never URLs), hashed token storage, instant revocation, TV pairing notice, optional inactivity expiry, and mandatory Urgent Notice expiry.
+6. **Transport & LAN Security Trade-offs:** Plain HTTP on the local LAN (no self-signed HTTPS browser warnings). `:app-salatsign` declares `res/xml/network_security_config.xml` with `cleartextTrafficPermitted="true"` so TV-to-TV `HttpURLConnection` calls to private LAN IPs / mDNS hosts work on Android 9+ (Android's `domain-config` cannot express RFC 1918 CIDR ranges); all peer traffic is HMAC-SHA256 authenticated and join/rotation secrets use ephemeral ECDH (P-256) + AES-256-GCM. Damage of a captured token is minimized via `Authorization` header only (never URLs), hashed token storage, instant revocation, TV pairing notice, optional inactivity expiry, and mandatory Urgent Notice expiry. Per-IP PIN lockout isolates brute-force attempts from other LAN admins and paired devices; `Content-Type: application/json` (`415`) and `Origin` (`403`) checks mitigate cross-site simple POSTs; image uploads are serialized (`Semaphore(1)`, returning `503` when busy). Accepted LAN-only trade-offs: `Host` allows `*.local`, unauthenticated `GET /api/v1/status` exposes device metadata/paired count for discovery, and browser tokens live in `localStorage`.
 
 ---
 

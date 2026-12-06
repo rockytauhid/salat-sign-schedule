@@ -55,7 +55,7 @@ A **strictly silent**, white-label digital signage kiosk engineered for mosques,
   - **Urgent Notice:** Full-screen high-contrast visual alert card (presets or custom text) with mandatory automatic expiry (`Clears in M:SS` countdown in English, Indonesian, and Arabic) that yields to Silent Screen during active prayer.
 - **Kiosk Protection, Admin PIN & Always-On:**
   - `FLAG_KEEP_SCREEN_ON` keeps the TV awake continuously; remote `Back` is intercepted to prevent accidental exit.
-  - Optional **Always-On** toggle auto-launches SalatSign on TV boot (`RECEIVE_BOOT_COMPLETED`, zero foreground service or notification permissions). *Note: Android 10+ / Google TV firmware may block background `startActivity` on boot unless "Display over other apps" is granted or a TV kiosk launcher is used; the Phone Controller HTTP server still starts automatically in-process.*
+  - Optional **Always-On** toggle auto-launches SalatSign on boot on Android 8–9 (`RECEIVE_BOOT_COMPLETED`, zero foreground service, notification, or overlay permissions per Decision D18). *Note: Android 10+ / Google TV blocks background `startActivity` on boot; to auto-open SalatSign after power loss on Android 10+, configure your TV's OEM startup/default-app setting or a kiosk launcher.*
   - Hidden Admin Access (`KEYCODE_MENU` or 3-second `DPAD_CENTER` hold) gated behind a PBKDF2-salted Admin PIN (auto-upgraded to `120,000` iterations, persisted progressive lockout, 2-minute inactivity auto-close).
   - **PIN Recovery Policy:** There is deliberately no network backdoor or cloud recovery. If the admin PIN is forgotten, reset it by clearing app data via TV settings: `Android TV Settings → Apps → SalatSign → Clear data`, which restores the default PIN (`0000`).
 
@@ -82,14 +82,14 @@ SalatSign includes a built-in **browser-based LAN Phone Controller** hosted dire
 
 - **QR / 6-Digit Browser Pairing:** Open **Settings → PIN & Remote → Pair Phone** on the TV and scan the QR code (or enter the one-time 6-digit code) in your phone browser. Supports **Manage** (full admin) and **Notify** (Urgent Notices only) roles, editable phone names, optional inactivity auto-expiry, and instant revocation synced across linked TVs.
 - **Multi-TV Groups & Wall-Clock Slideshow Sync:** Link multiple TVs in the same mosque using a single-use 8-character join code to push settings, slides, images, and Urgent Notices (to All TVs or specific Room Groups) with per-TV sync/drift and clock-skew indicators. Multiple TVs transition slides together within ~1 second using pure offline wall-clock scheduling (`epochSeconds % totalCycleSeconds`, Decision D25) with zero LAN heartbeats (requires automatic date & time enabled on every TV; the Phone Controller warns if clock skew exceeds 2 seconds).
-- **Security Notes:** The web UI is served over plain HTTP strictly on your local mosque LAN (with strict CSP `script-src 'self'; style-src 'self'` and Host-header validation). Browser tokens are stored SHA-256 hashed on the TV with instant revocation, join handshakes use PBKDF2-HMAC code proofs + ephemeral ECDH (P-256) + AES-256-GCM (never sending the join code or group secret in cleartext), TV-to-TV requests and responses are HMAC-SHA256 authenticated, and secret rotation is ECIES-encrypted to each remaining TV's pinned EC public key. See [docs/PHONE_CONTROLLER_PLAN.md](docs/PHONE_CONTROLLER_PLAN.md) for the full design.
+- **Security Notes:** The web UI and TV-to-TV group sync run over plain HTTP strictly on your local mosque LAN (`:app-salatsign` declares a cleartext `network_security_config.xml` for private LAN IP/mDNS sync on Android 9+; `:app-salatschedule` has no `INTERNET` permission and no cleartext allowance). The server enforces strict CSP (`script-src 'self'; style-src 'self'`), Host and `Origin` header validation, `Content-Type: application/json` (`415`) checks on JSON writes, per-IP PIN lockout (isolated from other admins and paired devices), and single-flight image upload serialization (`503` when busy). Browser tokens are stored SHA-256 hashed on the TV with instant revocation, join handshakes use PBKDF2-HMAC code proofs + ephemeral ECDH (P-256) + AES-256-GCM (never sending the join code or group secret in cleartext), TV-to-TV requests and responses are HMAC-SHA256 authenticated, and secret rotation is ECIES-encrypted to each remaining TV's pinned EC public key. See [docs/PHONE_CONTROLLER_PLAN.md](docs/PHONE_CONTROLLER_PLAN.md) for the full design.
 
 ---
 
 ## 🛠️ Tech Stack & Multi-Module Architecture
 
 - **Language:** Kotlin 100% (Coroutines + Flow + `kotlinx.serialization`)
-- **Minimum SDK:** API 26 (Android 8.0 Oreo) | **Target SDK:** API 35 (Android 15)
+- **Minimum SDK:** API 26 (Android 8.0 Oreo) | **Target SDK:** API 36 (Android 16)
 - **UI Framework:** Jetpack Compose for TV (`androidx.tv:tv-foundation`, `androidx.tv:tv-material`)
 - **Prayer Engine:** `com.batoulapps.adhan:adhan` | **Hijri Engine:** `java.time.chrono.HijrahDate`
 - **Storage & Images:** `androidx.datastore:datastore-preferences`, `io.coil-kt.coil3:coil-compose`, offline `com.google.zxing:core` QR encoding
@@ -147,4 +147,4 @@ SalatSign and SalatSchedule are free software: you can redistribute them and/or 
 
 Copyright (C) 2026 Rocky Adam Tauhid and SalatSign contributors.
 
-The names "SalatSign" and "SalatSchedule" and their logos are not covered by this license; see [TRADEMARKS.md](TRADEMARKS.md). Third-party libraries, fonts, and audio credits are listed in [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md) and [docs/AUDIO_SOURCES.md](docs/AUDIO_SOURCES.md).
+The names "SalatSign" and "SalatSchedule" and their logos are not covered by this license; see [TRADEMARKS.md](TRADEMARKS.md). Bundled audio recordings, Quran texts, and font assets are not GPL-licensed and remain under their respective terms; see [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md) and [docs/AUDIO_SOURCES.md](docs/AUDIO_SOURCES.md).

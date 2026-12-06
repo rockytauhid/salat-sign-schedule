@@ -4,9 +4,11 @@
 package com.salatschedule.tv.service
 
 import android.content.Intent
+import com.salatsign.tv.data.model.AdhanAudioType
 import com.salatsign.tv.data.model.AppSettings
 import com.salatsign.tv.data.model.Prayer
 import com.salatsign.tv.engine.PrayerCalculationEngine
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -80,5 +82,75 @@ class AlarmSchedulingAndReceiverTest {
         // Future or missing timestamp is never stale
         assertFalse(PrayerCalculationEngine.isAlarmStale(scheduledAtEpochMillis = now + 10_000L, nowEpochMillis = now))
         assertFalse(PrayerCalculationEngine.isAlarmStale(scheduledAtEpochMillis = 0L, nowEpochMillis = now))
+    }
+
+    @Test
+    fun processAlarm_advancesAlarmChainAndFallsBackToNotificationWhenAdhanPlaybackThrows() = runTest {
+        var scheduledCount = 0
+        val fakeScheduler = AlarmScheduler { scheduledCount++ }
+        val notifiedPrayers = mutableListOf<Prayer>()
+        val now = 1_700_000_000_000L
+
+        PrayerAlarmReceiver.processAlarm(
+            action = PrayerAlarmScheduler.ACTION_PLAY_ADHAN,
+            prayerName = Prayer.MAGRIB.name,
+            adhanType = AdhanAudioType.DEFAULT_STANDARD.name,
+            scheduledAt = now,
+            loadSettings = { AppSettings(prayerTimeNotificationEnabled = false) },
+            scheduler = fakeScheduler,
+            onShowPrayerNotification = { _, prayer -> notifiedPrayers += prayer },
+            onStartAdhanPlayback = { throw IllegalStateException("ForegroundServiceStartNotAllowedException") },
+            onStartReminderPlayback = { error("Should not start reminder playback") },
+            nowEpochMillis = now
+        )
+
+        assertEquals(1, scheduledCount)
+        assertEquals(listOf(Prayer.MAGRIB), notifiedPrayers)
+    }
+
+    @Test
+    fun processAlarm_advancesAlarmChainWhenReminderPlaybackThrows() = runTest {
+        var scheduledCount = 0
+        val fakeScheduler = AlarmScheduler { scheduledCount++ }
+        val now = 1_700_000_000_000L
+
+        PrayerAlarmReceiver.processAlarm(
+            action = PrayerAlarmScheduler.ACTION_PRE_PRAYER_REMINDER,
+            prayerName = Prayer.SUBUH.name,
+            adhanType = null,
+            scheduledAt = now,
+            loadSettings = { AppSettings(prePrayerReminderEnabled = true) },
+            scheduler = fakeScheduler,
+            onShowPrayerNotification = { _, _ -> error("Should not show prayer notification for reminder") },
+            onStartAdhanPlayback = { error("Should not start adhan playback") },
+            onStartReminderPlayback = { throw IllegalStateException("FGS blocked") },
+            nowEpochMillis = now
+        )
+
+        assertEquals(1, scheduledCount)
+    }
+
+    @Test
+    fun processAlarm_staleAlarmStillAdvancesChainWithoutPlayback() = runTest {
+        var scheduledCount = 0
+        var playbackCalled = false
+        val fakeScheduler = AlarmScheduler { scheduledCount++ }
+        val now = 1_700_000_000_000L
+
+        PrayerAlarmReceiver.processAlarm(
+            action = PrayerAlarmScheduler.ACTION_PLAY_ADHAN,
+            prayerName = Prayer.ZUHUR.name,
+            adhanType = AdhanAudioType.DEFAULT_STANDARD.name,
+            scheduledAt = now - 10 * 60_000L,
+            loadSettings = { AppSettings(prayerTimeNotificationEnabled = true) },
+            scheduler = fakeScheduler,
+            onShowPrayerNotification = { _, _ -> playbackCalled = true },
+            onStartAdhanPlayback = { playbackCalled = true },
+            onStartReminderPlayback = { playbackCalled = true },
+            nowEpochMillis = now
+        )
+
+        assertEquals(1, scheduledCount)
+        assertFalse(playbackCalled)
     }
 }

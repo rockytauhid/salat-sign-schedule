@@ -9,7 +9,7 @@ data class PrayerConfig(
     val latitude: Double,
     val longitude: Double,
     val zoneId: ZoneId,
-    val methodName: String = "SINGAPORE",
+    val methodName: String = "MUSLIM_WORLD_LEAGUE",
     val madhab: String = "SHAFI", // "SHAFI", "HANAFI"
     val highLatitudeRule: String? = null, // null (NONE), "MIDDLE_OF_THE_NIGHT", "SEVENTH_OF_THE_NIGHT", "TWILIGHT_ANGLE"
     val offsetsMinutes: Map<Prayer, Int> = emptyMap(),

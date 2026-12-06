@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SalatSign TV-to-TV group sync communicates over local-network HTTP (private LAN IPs / mDNS).
+  Android's domain-config cannot express private CIDR ranges, so cleartext is permitted here for
+  :app-salatsign only. All peer traffic is authenticated with HMAC-SHA256, and join/rotation
+  secrets are encrypted in transit with ephemeral ECDH (P-256) + AES-256-GCM.
+  :app-salatschedule has NO INTERNET permission and NO cleartext allowance.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

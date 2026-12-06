@@ -29,15 +29,83 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
-import java.time.DayOfWeek
-import java.time.ZoneId
-import java.time.ZonedDateTime
 
 class PrayerAlarmReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TAG = "PrayerAlarmReceiver"
         const val PRAYER_TIME_CHANNEL_ID = "channel_prayer_time_notification"
+
+        /**
+         * Processes a fired prayer/reminder alarm while guaranteeing that the next alarm in the
+         * chain is scheduled even if foreground service playback fails or times out (P1-4).
+         */
+        internal suspend fun processAlarm(
+            action: String,
+            prayerName: String,
+            adhanType: String?,
+            scheduledAt: Long,
+            loadSettings: suspend () -> AppSettings,
+            scheduler: AlarmScheduler,
+            onShowPrayerNotification: (AppSettings, Prayer) -> Unit,
+            onStartAdhanPlayback: (AppSettings) -> Unit,
+            onStartReminderPlayback: (AppSettings) -> Unit,
+            nowEpochMillis: Long = System.currentTimeMillis()
+        ) {
+            val settings = loadSettings()
+
+            // Advance the alarm chain FIRST so playback exceptions or timeouts can never break it.
+            runCatching {
+                scheduler.scheduleNext(settings)
+                Log.d(TAG, "Successfully advanced alarm chain for $action ($prayerName)")
+            }.onFailure { e ->
+                Log.e(TAG, "Failed to advance alarm chain after $action for $prayerName", e)
+            }
+
+            // Check if alarm fired more than 5 minutes late (device was off/asleep)
+            if (PrayerCalculationEngine.isAlarmStale(scheduledAt, nowEpochMillis)) {
+                Log.w(TAG, "Alarm for $prayerName fired >5 min late. Skipping playback/notification.")
+                return
+            }
+
+            when (action) {
+                PrayerAlarmScheduler.ACTION_PLAY_ADHAN -> {
+                    val prayer = runCatching { Prayer.valueOf(prayerName) }.getOrNull()
+                    var notificationPosted = false
+                    if (settings.prayerTimeNotificationEnabled && prayer != null) {
+                        runCatching {
+                            onShowPrayerNotification(settings, prayer)
+                            notificationPosted = true
+                        }.onFailure { e ->
+                            Log.e(TAG, "Failed to post prayer-time notification for $prayerName", e)
+                        }
+                    }
+                    if (adhanType != AdhanAudioType.SILENT.name) {
+                        runCatching {
+                            onStartAdhanPlayback(settings)
+                        }.onFailure { e ->
+                            Log.e(TAG, "Failed to start AdhanPlaybackService for $prayerName; falling back to notification", e)
+                            if (!notificationPosted && prayer != null) {
+                                runCatching { onShowPrayerNotification(settings, prayer) }
+                                    .onFailure { ne -> Log.e(TAG, "Fallback notification failed for $prayerName", ne) }
+                            }
+                        }
+                    } else {
+                        Log.d(TAG, "Adhan for $prayerName is SILENT. Skipping audio playback.")
+                    }
+                }
+
+                PrayerAlarmScheduler.ACTION_PRE_PRAYER_REMINDER -> {
+                    if (settings.prePrayerReminderEnabled) {
+                        runCatching {
+                            onStartReminderPlayback(settings)
+                        }.onFailure { e ->
+                            Log.e(TAG, "Failed to start reminder playback for $prayerName", e)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -56,52 +124,37 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             try {
                 withTimeout(8_000) {
-                    val settings = repository.appSettingsFlow.first()
-                    val isReminderAllowed = settings.prePrayerReminderEnabled
-
-                    // Check if alarm fired more than 5 minutes late (device was off/asleep)
-                    val isStale = PrayerCalculationEngine.isAlarmStale(scheduledAt)
-                    if (isStale) {
-                        Log.w(TAG, "Alarm for $prayerName fired >5 min late. Skipping playback/notification.")
-                    } else {
-                        when (action) {
-                            PrayerAlarmScheduler.ACTION_PLAY_ADHAN -> {
-                                val prayer = runCatching { Prayer.valueOf(prayerName) }.getOrNull()
-                                if (settings.prayerTimeNotificationEnabled && prayer != null) {
-                                    val localizedContext = LocaleHelper.wrap(context, settings.appLanguage)
-                                    showPrayerTimeNotification(localizedContext, prayer)
-                                }
-                                if (adhanType != AdhanAudioType.SILENT.name) {
-                                    val serviceIntent = Intent(context, AdhanPlaybackService::class.java).apply {
-                                        putExtra(PrayerAlarmScheduler.EXTRA_PRAYER_NAME, prayerName)
-                                        putExtra(PrayerAlarmScheduler.EXTRA_ADHAN_TYPE, adhanType)
-                                        putExtra(PrayerAlarmScheduler.EXTRA_ADHAN_URI, adhanUri)
-                                        putExtra(PrayerAlarmScheduler.EXTRA_LANGUAGE, settings.appLanguage.name)
-                                        putExtra(PrayerAlarmScheduler.EXTRA_ZONE_ID, settings.zoneId)
-                                    }
-                                    ContextCompat.startForegroundService(context, serviceIntent)
-                                } else {
-                                    Log.d(TAG, "Adhan for $prayerName is SILENT. Skipping audio playback.")
-                                }
+                    processAlarm(
+                        action = action,
+                        prayerName = prayerName,
+                        adhanType = adhanType,
+                        scheduledAt = scheduledAt,
+                        loadSettings = { repository.appSettingsFlow.first() },
+                        scheduler = scheduler,
+                        onShowPrayerNotification = { settings, prayer ->
+                            val localizedContext = LocaleHelper.wrap(context, settings.appLanguage)
+                            showPrayerTimeNotification(localizedContext, prayer)
+                        },
+                        onStartAdhanPlayback = { settings ->
+                            val serviceIntent = Intent(context, AdhanPlaybackService::class.java).apply {
+                                putExtra(PrayerAlarmScheduler.EXTRA_PRAYER_NAME, prayerName)
+                                putExtra(PrayerAlarmScheduler.EXTRA_ADHAN_TYPE, adhanType)
+                                putExtra(PrayerAlarmScheduler.EXTRA_ADHAN_URI, adhanUri)
+                                putExtra(PrayerAlarmScheduler.EXTRA_LANGUAGE, settings.appLanguage.name)
+                                putExtra(PrayerAlarmScheduler.EXTRA_ZONE_ID, settings.zoneId)
                             }
-
-                            PrayerAlarmScheduler.ACTION_PRE_PRAYER_REMINDER -> {
-                                if (isReminderAllowed) {
-                                    val serviceIntent = Intent(context, AdhanPlaybackService::class.java).apply {
-                                        this.action = PrayerAlarmScheduler.ACTION_PLAY_REMINDER_KNOCK
-                                        putExtra(PrayerAlarmScheduler.EXTRA_PRAYER_NAME, prayerName)
-                                        putExtra(PrayerAlarmScheduler.EXTRA_LANGUAGE, settings.appLanguage.name)
-                                        putExtra(PrayerAlarmScheduler.EXTRA_ZONE_ID, settings.zoneId)
-                                    }
-                                    ContextCompat.startForegroundService(context, serviceIntent)
-                                }
+                            ContextCompat.startForegroundService(context, serviceIntent)
+                        },
+                        onStartReminderPlayback = { settings ->
+                            val serviceIntent = Intent(context, AdhanPlaybackService::class.java).apply {
+                                this.action = PrayerAlarmScheduler.ACTION_PLAY_REMINDER_KNOCK
+                                putExtra(PrayerAlarmScheduler.EXTRA_PRAYER_NAME, prayerName)
+                                putExtra(PrayerAlarmScheduler.EXTRA_LANGUAGE, settings.appLanguage.name)
+                                putExtra(PrayerAlarmScheduler.EXTRA_ZONE_ID, settings.zoneId)
                             }
+                            ContextCompat.startForegroundService(context, serviceIntent)
                         }
-                    }
-
-                    // ALWAYS advance the alarm chain to the next prayer
-                    scheduler.scheduleNext(settings)
-                    Log.d(TAG, "Successfully advanced alarm chain after $action for $prayerName")
+                    )
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Error in PrayerAlarmReceiver", e)

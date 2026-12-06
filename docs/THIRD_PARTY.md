@@ -9,21 +9,22 @@ This document tracks all external libraries, SDKs, fonts, and assets used in Sal
 | Dependency | Group / Artifact | Version | License | License Compatibility | Purpose |
 |------------|------------------|---------|---------|-----------------------|---------|
 | **Adhan Calculation Engine** | `com.batoulapps.adhan:adhan` | 1.2.1 | Apache-2.0 | Compatible with GPL-3.0 | High-precision offline astronomical prayer time calculation |
-| **AndroidX Core KTX** | `androidx.core:core-ktx` | 1.15.0 | Apache-2.0 | Compatible with GPL-3.0 | Core Kotlin extensions for Android framework |
-| **AndroidX AppCompat** | `androidx.appcompat:appcompat` | 1.7.0 | Apache-2.0 | Compatible with GPL-3.0 | Compatibility support across Android versions |
-| **Google Material Components** | `com.google.android.material:material` | 1.12.0 | Apache-2.0 | Compatible with GPL-3.0 | Material design components |
-| **Jetpack Compose BOM** | `androidx.compose:compose-bom` | 2024.11.00 | Apache-2.0 | Compatible with GPL-3.0 | Bill of Materials for Compose UI libraries |
+| **AndroidX Core KTX** | `androidx.core:core-ktx` | 1.19.1 | Apache-2.0 | Compatible with GPL-3.0 | Core Kotlin extensions for Android framework |
+| **AndroidX AppCompat** | `androidx.appcompat:appcompat` | 1.8.0 | Apache-2.0 | Compatible with GPL-3.0 | Compatibility support across Android versions |
+| **Google Material Components** | `com.google.android.material:material` | 1.14.0 | Apache-2.0 | Compatible with GPL-3.0 | Material design components |
+| **Jetpack Compose BOM** | `androidx.compose:compose-bom` | 2026.11.01 | Apache-2.0 | Compatible with GPL-3.0 | Bill of Materials for Compose UI libraries |
 | **Jetpack Compose UI** | `androidx.compose.ui:ui` | BOM | Apache-2.0 | Compatible with GPL-3.0 | Declarative UI toolkit |
 | **Compose Material Icons** | `androidx.compose.material:material-icons-extended` | BOM | Apache-2.0 | Compatible with GPL-3.0 | Directional, control, setting, and Silent Screen (`VoiceOverOff`, `MobileOff`) vector icons |
-| **Jetpack Compose for TV (Foundation)** | `androidx.tv:tv-foundation` | 1.0.0-alpha12 | Apache-2.0 | Compatible with GPL-3.0 | 10-foot TV directional navigation and focus modifiers |
+| **Jetpack Compose for TV (Foundation)** | `androidx.tv:tv-foundation` | 1.0.0 | Apache-2.0 | Compatible with GPL-3.0 | 10-foot TV directional navigation and focus modifiers |
 | **Jetpack Compose for TV (Material)** | `androidx.tv:tv-material` | 1.0.0 | Apache-2.0 | Compatible with GPL-3.0 | TV-optimized cards, surfaces, buttons, and typography |
-| **Activity Compose** | `androidx.activity:activity-compose` | 1.9.3 | Apache-2.0 | Compatible with GPL-3.0 | Integration between Android Activity lifecycle and Compose |
-| **Lifecycle Runtime KTX / Compose** | `androidx.lifecycle:lifecycle-*` | 2.8.7 | Apache-2.0 | Compatible with GPL-3.0 | Lifecycle-aware StateFlow collection and ViewModel support |
-| **DataStore Preferences** | `androidx.datastore:datastore-preferences` | 1.1.1 | Apache-2.0 | Compatible with GPL-3.0 | Offline key-value and preferences persistence |
-| **Coil Compose** | `io.coil-kt.coil3:coil-compose` | 3.0.4 | Apache-2.0 | Compatible with GPL-3.0 | Local asynchronous image rendering for mosque logos & slides |
-| **Kotlinx Coroutines** | `org.jetbrains.kotlinx:kotlinx-coroutines-*` | 1.9.0 | Apache-2.0 | Compatible with GPL-3.0 | Asynchronous programming and background execution |
-| **Kotlinx Serialization JSON** | `org.jetbrains.kotlinx:kotlinx-serialization-json` | 1.7.3 | Apache-2.0 | Compatible with GPL-3.0 | Type-safe JSON serialization for announcement slides & storage |
-| **WorkManager Runtime KTX** | `androidx.work:work-runtime-ktx` | 2.10.0 | Apache-2.0 | Compatible with GPL-3.0 | Daily periodic midnight alarm maintenance and resilience |
+| **Activity Compose** | `androidx.activity:activity-compose` | 1.13.0 | Apache-2.0 | Compatible with GPL-3.0 | Integration between Android Activity lifecycle and Compose |
+| **Lifecycle Runtime KTX / Compose** | `androidx.lifecycle:lifecycle-*` | 2.11.1 | Apache-2.0 | Compatible with GPL-3.0 | Lifecycle-aware StateFlow collection and ViewModel support |
+| **DataStore Preferences** | `androidx.datastore:datastore-preferences` | 1.3.0 | Apache-2.0 | Compatible with GPL-3.0 | Offline key-value and preferences persistence |
+| **Coil Compose** | `io.coil-kt.coil3:coil-compose` | 3.6.3 | Apache-2.0 | Compatible with GPL-3.0 | Local asynchronous image rendering for mosque logos & slides |
+| **Kotlinx Coroutines** | `org.jetbrains.kotlinx:kotlinx-coroutines-*` | 1.11.0 | Apache-2.0 | Compatible with GPL-3.0 | Asynchronous programming and background execution |
+| **Kotlinx Serialization JSON** | `org.jetbrains.kotlinx:kotlinx-serialization-json` | 1.13.0 | Apache-2.0 | Compatible with GPL-3.0 | Type-safe JSON serialization for announcement slides, API DTOs & storage |
+| **WorkManager Runtime KTX** | `androidx.work:work-runtime-ktx` | 2.12.0 | Apache-2.0 | Compatible with GPL-3.0 | Daily periodic midnight alarm maintenance and resilience (`:app-salatschedule` only) |
+| **ZXing Core** | `com.google.zxing:core` | 3.5.4 | Apache-2.0 | Compatible with GPL-3.0 | Offline QR code generation for Phone Controller pairing and `qrc:` slide rows (`:app-salatsign` only) |
 
 ---
 
@@ -48,12 +49,13 @@ Details on audio provenance, file checksums, and license status are maintained i
 | `adhan_standard.ogg` | Built-in Standard Adhan (OGG Vorbis, -16 LUFS) | Unspecified upstream (see `docs/AUDIO_SOURCES.md`) | Mishary Rashid Alafasy — Kuwait Adhan |
 | `adhan_fajr.ogg` | Built-in Fajr Adhan (OGG Vorbis, -16 LUFS) | Unspecified upstream (see `docs/AUDIO_SOURCES.md`) | Mishary Rashid Alafasy — Fajr Kuwait Adhan |
 | `adhan_beep.wav` | Built-in Beep-Beep alert chime | CC0 1.0 Universal | Synthesized dual-tone chime |
+| `reminder_knock.ogg` | Built-in 15-minute reminder knock-knock | CC0 1.0 Universal | Synthesized wooden knock-knock reminder |
 
 ---
 
-## 3b. Quran Text, Translations & Font Assets (`:app-salatsign` only)
+## 3b. Quran Text, Translations & Font Assets (`:core-tv-ui`, shared by both apps)
 
-All 63 verses are extracted verbatim by `tools/build_quran_data.py` with SHA-256 source checksums tracked in `tools/sources/CHECKSUMS.txt` and verbatim upstream notices preserved in `app-salatsign/src/main/assets/quran/ATTRIBUTION.md`.
+All 63 verses are extracted verbatim by `tools/build_quran_data.py` with SHA-256 source checksums tracked in `tools/sources/CHECKSUMS.txt` and verbatim upstream notices preserved in `core-tv-ui/src/main/assets/quran/ATTRIBUTION.md`.
 
 | Asset / Resource | Source | License | License Compatibility | Attribution / Notes |
 |------------------|--------|---------|-----------------------|---------------------|

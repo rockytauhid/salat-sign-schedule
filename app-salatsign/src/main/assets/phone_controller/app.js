@@ -900,7 +900,9 @@ function renderSittings() {
     const row = document.createElement('div');
     row.className = 'sitting-row';
     const lbl = document.createElement('div');
-    lbl.innerHTML = '<strong>Sitting ' + (idx + 1) + '</strong>';
+    const lblStrong = document.createElement('strong');
+    lblStrong.textContent = 'Sitting ' + (idx + 1);
+    lbl.appendChild(lblStrong);
     const ctrl = document.createElement('div');
     if (mode === 'FIXED') {
       const inp = document.createElement('input');
@@ -957,7 +959,9 @@ function renderIqamah() {
     const row = document.createElement('div');
     row.className = 'iq-row';
     const left = document.createElement('div');
-    left.innerHTML = '<strong>' + p.label + '</strong>';
+    const leftStrong = document.createElement('strong');
+    leftStrong.textContent = p.label;
+    left.appendChild(leftStrong);
     const controls = document.createElement('div');
     controls.className = 'iq-chips';
     controls.style.alignItems = 'center';
@@ -1027,7 +1031,13 @@ function renderDailySilent() {
     const row = document.createElement('div');
     row.className = 'iq-row';
     const left = document.createElement('div');
-    left.innerHTML = '<strong>' + p.label + '</strong><div class="meta">' + (cfg.enabled ? (cfg.anchor + ' • ' + cfg.durationMinutes + 'm') : 'Off') + '</div>';
+    const leftStrong = document.createElement('strong');
+    leftStrong.textContent = p.label;
+    const leftMeta = document.createElement('div');
+    leftMeta.className = 'meta';
+    leftMeta.textContent = cfg.enabled ? (cfg.anchor + ' • ' + cfg.durationMinutes + 'm') : 'Off';
+    left.appendChild(leftStrong);
+    left.appendChild(leftMeta);
     const ctrls = document.createElement('div');
     ctrls.className = 'flex-gap';
 

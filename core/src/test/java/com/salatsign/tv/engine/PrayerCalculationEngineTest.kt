@@ -594,4 +594,78 @@ class PrayerCalculationEngineTest {
             PrayerCalculationEngine.getPrayerAtExactTimeStrike(lateIsyaDay, LocalTime.of(0, 4), windowMinutes = 5)
         )
     }
+
+    @Test
+    fun unknownCalculationMethod_fallsBackToMuslimWorldLeagueMatchingDefaultConfig() {
+        val defaultConfig = PrayerConfig(
+            latitude = -35.2809,
+            longitude = 149.1300,
+            zoneId = ZoneId.of("Australia/Sydney")
+        )
+        assertEquals("MUSLIM_WORLD_LEAGUE", defaultConfig.methodName)
+
+        val mwlParams = PrayerCalculationEngine.getCalculationParameters("MUSLIM_WORLD_LEAGUE")
+        val fallbackParams = PrayerCalculationEngine.getCalculationParameters("NON_EXISTENT_METHOD")
+        assertEquals(mwlParams.fajrAngle, fallbackParams.fajrAngle, 0.0001)
+        assertEquals(mwlParams.ishaAngle, fallbackParams.ishaAngle, 0.0001)
+    }
+
+    @Test
+    fun australianDstChangeovers_adelaideHalfHourAndBrisbaneNoDst() {
+        // Adelaide (ACST/ACDT +09:30 / +10:30): clocks fall back on 2026-04-05 (25-hour night)
+        val adelaideZone = ZoneId.of("Australia/Adelaide")
+        val adelaideConfig = PrayerConfig(
+            latitude = -34.9285,
+            longitude = 138.6007,
+            zoneId = adelaideZone,
+            methodName = "MUSLIM_WORLD_LEAGUE"
+        )
+        val satApr4 = LocalDate.of(2026, 4, 4)
+        val sunApr5 = LocalDate.of(2026, 4, 5)
+        val adelaideLate = ZonedDateTime.of(satApr4, LocalTime.of(23, 0), adelaideZone)
+        val adelaideSat = PrayerCalculationEngine.calculatePrayerTimesDay(
+            date = satApr4,
+            config = adelaideConfig,
+            referenceZoned = adelaideLate
+        )
+        val adelaideSun = PrayerCalculationEngine.calculatePrayerTimesDay(
+            date = sunApr5,
+            config = adelaideConfig,
+            referenceZoned = ZonedDateTime.of(sunApr5, LocalTime.of(12, 0), adelaideZone)
+        )
+        val adelaideSunSubuh = adelaideSun.prayers.first { it.prayer == Prayer.SUBUH }.time!!
+        val adelaideNaiveSeconds = 3600L + adelaideSunSubuh.toSecondOfDay().toLong()
+        assertEquals(
+            "Adelaide fall-back night must add 3600s to naive wall-clock duration",
+            adelaideNaiveSeconds + 3600L,
+            adelaideSat.secondsUntilNext
+        )
+
+        // Brisbane (AEST +10:00 year-round, no DST): same night is a normal 24-hour night
+        val brisbaneZone = ZoneId.of("Australia/Brisbane")
+        val brisbaneConfig = PrayerConfig(
+            latitude = -27.4698,
+            longitude = 153.0251,
+            zoneId = brisbaneZone,
+            methodName = "MUSLIM_WORLD_LEAGUE"
+        )
+        val brisbaneLate = ZonedDateTime.of(satApr4, LocalTime.of(23, 0), brisbaneZone)
+        val brisbaneSat = PrayerCalculationEngine.calculatePrayerTimesDay(
+            date = satApr4,
+            config = brisbaneConfig,
+            referenceZoned = brisbaneLate
+        )
+        val brisbaneSun = PrayerCalculationEngine.calculatePrayerTimesDay(
+            date = sunApr5,
+            config = brisbaneConfig,
+            referenceZoned = ZonedDateTime.of(sunApr5, LocalTime.of(12, 0), brisbaneZone)
+        )
+        val brisbaneSunSubuh = brisbaneSun.prayers.first { it.prayer == Prayer.SUBUH }.time!!
+        val brisbaneNaiveSeconds = 3600L + brisbaneSunSubuh.toSecondOfDay().toLong()
+        assertEquals(
+            "Brisbane observes no DST so overnight countdown equals naive wall-clock duration",
+            brisbaneNaiveSeconds,
+            brisbaneSat.secondsUntilNext
+        )
+    }
 }

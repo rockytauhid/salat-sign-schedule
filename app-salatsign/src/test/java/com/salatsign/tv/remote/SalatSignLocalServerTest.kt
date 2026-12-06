@@ -1349,4 +1349,132 @@ class SalatSignLocalServerTest {
         assertEquals("gave_up", gaveUpRot!!.state)
         assertEquals(SalatSignLocalServer.MAX_ROTATION_RETRY_ATTEMPTS, gaveUpRot.attempts)
     }
+
+    @Test
+    fun pinLockoutIsIsolatedPerIpAndDoesNotBlockOtherAdmins() = runBlocking {
+        val (server, settingsRepo, _) = createServer()
+        settingsRepo.setCustomPin("2468")
+        settingsRepo.setLanPinLoginEnabled(true)
+
+        // Attacker IP exhausts 5 failed PIN attempts and gets locked out
+        repeat(5) {
+            val resp = server.handleRequest(
+                HttpRequest(
+                    method = "POST",
+                    path = "/api/v1/auth",
+                    headers = mapOf("content-type" to "application/json"),
+                    body = """{"pin":"9999"}""".toByteArray(),
+                    remoteAddress = "192.168.1.99"
+                )
+            )
+            assertEquals(401, resp.statusCode)
+        }
+        assertEquals(5, server.currentRemoteFailedAttemptsForIp("192.168.1.99"))
+
+        // Attacker IP is now locked out (429)
+        val lockedResp = server.handleRequest(
+            HttpRequest(
+                method = "POST",
+                path = "/api/v1/auth",
+                headers = mapOf("content-type" to "application/json"),
+                body = """{"pin":"2468"}""".toByteArray(),
+                remoteAddress = "192.168.1.99"
+            )
+        )
+        assertEquals(429, lockedResp.statusCode)
+
+        // Legitimate mosque admin on another phone IP can still log in immediately
+        val adminResp = server.handleRequest(
+            HttpRequest(
+                method = "POST",
+                path = "/api/v1/auth",
+                headers = mapOf("content-type" to "application/json"),
+                body = """{"pin":"2468"}""".toByteArray(),
+                remoteAddress = "192.168.1.42"
+            )
+        )
+        assertEquals(200, adminResp.statusCode)
+        assertEquals(0, server.currentRemoteFailedAttemptsForIp("192.168.1.42"))
+        // Attacker IP remains locked out
+        assertEquals(5, server.currentRemoteFailedAttemptsForIp("192.168.1.99"))
+    }
+
+    @Test
+    fun contentTypeAndOriginHeadersEnforceCsrfProtection() = runBlocking {
+        val (server, settingsRepo, _) = createServer()
+        settingsRepo.setCustomPin("2468")
+        settingsRepo.setLanPinLoginEnabled(true)
+
+        // text/plain simple cross-site POST to /api/v1/auth is rejected with 415
+        val wrongCt = server.handleRequest(
+            HttpRequest(
+                method = "POST",
+                path = "/api/v1/auth",
+                headers = mapOf("content-type" to "text/plain"),
+                body = """{"pin":"2468"}""".toByteArray()
+            )
+        )
+        assertEquals(415, wrongCt.statusCode)
+
+        // Cross-origin Origin header is rejected with 403
+        val badOrigin = server.handleRequest(
+            HttpRequest(
+                method = "POST",
+                path = "/api/v1/auth",
+                headers = mapOf(
+                    "host" to "127.0.0.1:8787",
+                    "origin" to "https://evil.example.com",
+                    "content-type" to "application/json"
+                ),
+                body = """{"pin":"2468"}""".toByteArray()
+            )
+        )
+        assertEquals(403, badOrigin.statusCode)
+
+        // Same-origin Origin + application/json succeeds
+        val goodReq = server.handleRequest(
+            HttpRequest(
+                method = "POST",
+                path = "/api/v1/auth",
+                headers = mapOf(
+                    "host" to "127.0.0.1:8787",
+                    "origin" to "http://127.0.0.1:8787",
+                    "content-type" to "application/json; charset=utf-8"
+                ),
+                body = """{"pin":"2468"}""".toByteArray()
+            )
+        )
+        assertEquals(200, goodReq.statusCode)
+    }
+
+    @Test
+    fun concurrentImageUploadReturns503WhenUploadSlotIsBusy() = runBlocking {
+        val (server, _, _) = createServer()
+        val authHeaders = authenticate(server) + ("content-type" to "image/png")
+
+        assertTrue(server.tryAcquireUploadSlotForTest())
+        try {
+            val busyLogo = server.handleRequest(
+                HttpRequest(
+                    method = "POST",
+                    path = "/api/v1/logo",
+                    headers = authHeaders,
+                    body = byteArrayOf(1, 2, 3)
+                )
+            )
+            assertEquals(503, busyLogo.statusCode)
+
+            val busySlide = server.handleRequest(
+                HttpRequest(
+                    method = "POST",
+                    path = "/api/v1/slides/image",
+                    headers = authHeaders,
+                    body = byteArrayOf(1, 2, 3)
+                )
+            )
+            assertEquals(503, busySlide.statusCode)
+        } finally {
+            server.releaseUploadSlotForTest()
+        }
+    }
 }

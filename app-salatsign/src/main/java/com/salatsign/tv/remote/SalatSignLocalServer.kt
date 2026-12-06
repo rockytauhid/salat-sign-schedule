@@ -108,6 +108,7 @@ import java.io.OutputStream
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
+import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
@@ -200,6 +201,9 @@ class SalatSignLocalServer(
         private const val SESSION_TTL_MILLIS = 30 * 60 * 1000L
         private const val RATE_LIMIT_WINDOW_MILLIS = 60_000L
         private const val RATE_LIMIT_MAX_AUTH_PER_IP = 15
+        private const val LOCKOUT_STALE_PRUNE_MILLIS = 60 * 60 * 1000L
+        private const val GLOBAL_PIN_LOCKOUT_THRESHOLD = 30
+        private const val GLOBAL_PIN_LOCKOUT_MILLIS = 5 * 60 * 1000L
         internal const val MAX_ROTATION_RETRY_ATTEMPTS = 6
 
         private val defaultJvmWebAssetProvider: () -> ByteArray = {
@@ -225,6 +229,7 @@ class SalatSignLocalServer(
     private val secureRandom = SecureRandom()
     private val authMutex = Mutex()
     private val connectionSemaphore = Semaphore(maxConcurrentConnections)
+    private val uploadSemaphore = Semaphore(1)
     private val activeConnectionsByIp = ConcurrentHashMap<String, Int>()
     private val sessions = ConcurrentHashMap<String, Long>()
     private val authAttemptsByIp = ConcurrentHashMap<String, MutableList<Long>>()
@@ -259,11 +264,25 @@ class SalatSignLocalServer(
         }
     }
 
-    // Isolated remote lockout state so a LAN client guessing PINs can never lock out the TV's own Settings PIN dialog.
-    private var remoteFailedAttempts: Int = 0
-    private var remoteLockedUntilEpochMillis: Long = 0L
+    // Per-IP isolated remote lockout state (with a high global ceiling) so a single LAN device
+    // guessing PINs cannot lock out the TV's own Settings PIN dialog or another admin's phone (P2-1).
+    private data class RemotePinLockoutState(
+        val failedAttempts: Int = 0,
+        val lockedUntilEpochMillis: Long = 0L,
+        val lastAttemptEpochMillis: Long = 0L
+    )
+    private val remoteLockoutByIp = ConcurrentHashMap<String, RemotePinLockoutState>()
+    private var globalRemoteFailedAttempts: Int = 0
+    private var globalRemoteLockedUntilEpochMillis: Long = 0L
 
-    internal val currentRemoteFailedAttempts: Int get() = remoteFailedAttempts
+    internal val currentRemoteFailedAttempts: Int
+        get() = remoteLockoutByIp.values.maxOfOrNull { it.failedAttempts } ?: 0
+
+    internal fun currentRemoteFailedAttemptsForIp(ip: String): Int =
+        remoteLockoutByIp[ip]?.failedAttempts ?: 0
+
+    internal fun tryAcquireUploadSlotForTest(): Boolean = uploadSemaphore.tryAcquire()
+    internal fun releaseUploadSlotForTest() = uploadSemaphore.release()
 
     private var serverSocket: ServerSocket? = null
     private var acceptJob: Job? = null
@@ -360,41 +379,71 @@ class SalatSignLocalServer(
         serverSocket = null
         sessions.clear()
         authAttemptsByIp.clear()
+        remoteLockoutByIp.clear()
+        globalRemoteFailedAttempts = 0
+        globalRemoteLockedUntilEpochMillis = 0L
         activeConnectionsByIp.clear()
         Log.d(TAG, "SalatSign Local Phone Controller stopped")
     }
 
     private suspend fun handleClient(client: Socket, remoteIp: String) {
-        client.use { socket ->
-            socket.soTimeout = headerDeadlineMillis.coerceIn(500L, 15_000L).toInt()
-            val response = when (val outcome = readHttpRequest(socket, socket.getInputStream(), remoteIp)) {
-                is ReadRequestOutcome.Closed -> {
-                    return
-                }
+        var acquiredUploadSlot = false
+        try {
+            client.use { socket ->
+                socket.soTimeout = headerDeadlineMillis.coerceIn(500L, 15_000L).toInt()
+                val response = when (
+                    val outcome = readHttpRequest(
+                        socket = socket,
+                        input = socket.getInputStream(),
+                        remoteIp = remoteIp,
+                        acquireUploadSlot = {
+                            if (uploadSemaphore.tryAcquire()) {
+                                acquiredUploadSlot = true
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                    )
+                ) {
+                    is ReadRequestOutcome.Closed -> {
+                        return
+                    }
 
-                is ReadRequestOutcome.Error -> {
-                    outcome.response
-                }
+                    is ReadRequestOutcome.Error -> {
+                        outcome.response
+                    }
 
-                is ReadRequestOutcome.Success -> {
-                    val req = outcome.request
-                    val hostHeader = req.headers["host"]
-                    if (hostHeader == null || !isValidHostHeader(hostHeader)) {
-                        errorResponse(403, "Forbidden", "invalid_host", "Host header not allowed")
-                    } else {
-                        try {
-                            handleRequest(req)
-                        } catch (e: IllegalArgumentException) {
-                            Log.w(TAG, "Bad request on ${req.method} ${req.path}", e)
-                            errorResponse(400, "Bad Request", "bad_request", "Malformed request payload")
-                        } catch (e: Exception) {
-                            Log.w(TAG, "Unhandled error processing ${req.method} ${req.path}", e)
-                            errorResponse(500, "Internal Server Error", "internal_error", "Internal server error")
+                    is ReadRequestOutcome.Success -> {
+                        val req = outcome.request
+                        val hostHeader = req.headers["host"]
+                        if (hostHeader == null || !isValidHostHeader(hostHeader)) {
+                            errorResponse(403, "Forbidden", "invalid_host", "Host header not allowed")
+                        } else {
+                            val headerError = validateOriginHeader(req)
+                                ?: validateContentType(req, requireOnWire = true)
+                            if (headerError != null) {
+                                headerError
+                            } else {
+                                try {
+                                    handleRequest(req, holdsUploadSlot = acquiredUploadSlot)
+                                } catch (e: IllegalArgumentException) {
+                                    Log.w(TAG, "Bad request on ${req.method} ${req.path}", e)
+                                    errorResponse(400, "Bad Request", "bad_request", "Malformed request payload")
+                                } catch (e: Exception) {
+                                    Log.w(TAG, "Unhandled error processing ${req.method} ${req.path}", e)
+                                    errorResponse(500, "Internal Server Error", "internal_error", "Internal server error")
+                                }
+                            }
                         }
                     }
                 }
+                runCatching { writeHttpResponse(socket.getOutputStream(), response) }
             }
-            runCatching { writeHttpResponse(socket.getOutputStream(), response) }
+        } finally {
+            if (acquiredUploadSlot) {
+                uploadSemaphore.release()
+            }
         }
     }
 
@@ -413,12 +462,90 @@ class SalatSignLocalServer(
         return hostOnly in allowed
     }
 
-    internal suspend fun handleRequest(req: HttpRequest): HttpResponse {
+    internal fun validateOriginHeader(req: HttpRequest): HttpResponse? {
+        val rawOrigin = req.headers["origin"]?.trim() ?: return null
+        if (rawOrigin.isEmpty() || rawOrigin.equals("null", ignoreCase = true)) {
+            return errorResponse(403, "Forbidden", "invalid_origin", "Origin header not allowed")
+        }
+        val parsed = runCatching { URI(rawOrigin) }.getOrNull()
+            ?: return errorResponse(403, "Forbidden", "invalid_origin", "Malformed Origin header")
+        val originHost = parsed.host?.lowercase(Locale.ROOT)
+            ?: return errorResponse(403, "Forbidden", "invalid_origin", "Malformed Origin header")
+        val originAuthority = if (parsed.port != -1) "$originHost:${parsed.port}" else originHost
+        val hostHeader = req.headers["host"]?.trim()?.lowercase(Locale.ROOT)
+        if (hostHeader != null) {
+            if (originAuthority != hostHeader && originHost != hostHeader.substringBefore(':')) {
+                return errorResponse(403, "Forbidden", "invalid_origin", "Cross-origin request rejected")
+            }
+        } else if (!isValidHostHeader(originAuthority)) {
+            return errorResponse(403, "Forbidden", "invalid_origin", "Cross-origin request rejected")
+        }
+        return null
+    }
+
+    internal fun validateContentType(req: HttpRequest, requireOnWire: Boolean): HttpResponse? {
+        val method = req.method.uppercase(Locale.ROOT)
+        if (method != "POST" && method != "PUT" && method != "PATCH") return null
+        val path = req.path
+        val isUploadRoute = path == "/api/v1/logo" || path == "/api/v1/slides/image"
+        val rawContentType = req.headers["content-type"]?.trim()
+        val mediaType = rawContentType?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT)
+
+        if (isUploadRoute) {
+            if (mediaType != null &&
+                !mediaType.startsWith("image/") &&
+                mediaType != "application/octet-stream"
+            ) {
+                return errorResponse(
+                    415,
+                    "Unsupported Media Type",
+                    "unsupported_media_type",
+                    "Image uploads must use an image/* or application/octet-stream Content-Type"
+                )
+            }
+            return null
+        }
+
+        val isBodylessAllowed = path == "/api/v1/logout" ||
+            path == "/api/v1/peers/push" ||
+            path == "/api/v1/peers/code" ||
+            path == "/api/v1/peers/leave" ||
+            path == "/api/v1/silent/stop"
+        if (isBodylessAllowed && req.body.isEmpty() && mediaType == null) {
+            return null
+        }
+
+        if (mediaType == null) {
+            if (requireOnWire) {
+                return errorResponse(
+                    415,
+                    "Unsupported Media Type",
+                    "unsupported_media_type",
+                    "Content-Type: application/json is required"
+                )
+            }
+            return null
+        }
+
+        if (mediaType != "application/json") {
+            return errorResponse(
+                415,
+                "Unsupported Media Type",
+                "unsupported_media_type",
+                "Content-Type must be application/json"
+            )
+        }
+        return null
+    }
+
+    internal suspend fun handleRequest(req: HttpRequest, holdsUploadSlot: Boolean = false): HttpResponse {
         req.headers["host"]?.let { host ->
             if (!isValidHostHeader(host)) {
                 return errorResponse(403, "Forbidden", "invalid_host", "Host header not allowed")
             }
         }
+        validateOriginHeader(req)?.let { return it }
+        validateContentType(req, requireOnWire = false)?.let { return it }
 
         val method = req.method.uppercase(Locale.ROOT)
         val path = req.path
@@ -651,7 +778,17 @@ class SalatSignLocalServer(
                 }
 
                 method == "POST" && path == "/api/v1/slides/image" -> {
-                    handleAddImageSlide(req)
+                    if (holdsUploadSlot) {
+                        handleAddImageSlide(req)
+                    } else if (!uploadSemaphore.tryAcquire()) {
+                        errorResponse(503, "Service Unavailable", "upload_busy", "Another image upload is already in progress. Please retry in a moment.")
+                    } else {
+                        try {
+                            handleAddImageSlide(req)
+                        } finally {
+                            uploadSemaphore.release()
+                        }
+                    }
                 }
 
                 method == "PUT" && path.startsWith("/api/v1/slides/") -> {
@@ -670,7 +807,17 @@ class SalatSignLocalServer(
                 }
 
                 method == "POST" && path == "/api/v1/logo" -> {
-                    handleUploadLogo(req)
+                    if (holdsUploadSlot) {
+                        handleUploadLogo(req)
+                    } else if (!uploadSemaphore.tryAcquire()) {
+                        errorResponse(503, "Service Unavailable", "upload_busy", "Another image upload is already in progress. Please retry in a moment.")
+                    } else {
+                        try {
+                            handleUploadLogo(req)
+                        } finally {
+                            uploadSemaphore.release()
+                        }
+                    }
                 }
 
                 else -> {
@@ -1804,20 +1951,34 @@ class SalatSignLocalServer(
         val authReq = PhoneControllerJson.decode<AuthRequest>(req.body.toString(StandardCharsets.UTF_8))
         val pin = authReq.pin
 
+        if (globalRemoteLockedUntilEpochMillis > now) {
+            val remainingSeconds = (((globalRemoteLockedUntilEpochMillis - now) + 999L) / 1000L).toInt()
+            return typedJsonResponse(
+                429, "Too Many Requests",
+                ApiErrorResponse(
+                    error = "locked_out",
+                    message = "Remote login temporarily locked. Try again in $remainingSeconds seconds.",
+                    remainingSeconds = remainingSeconds
+                )
+            )
+        }
+
+        val ipState = remoteLockoutByIp[req.remoteAddress] ?: RemotePinLockoutState()
         val result = PinHasher.verifyPin(
             enteredPin = pin,
             hasCustomPin = settings.hasCustomPin,
             saltHex = settings.pinSaltHex,
             hashHex = settings.pinHashHex,
             nowEpochMillis = now,
-            currentFailedAttempts = remoteFailedAttempts,
-            lockedUntilEpochMillis = remoteLockedUntilEpochMillis
+            currentFailedAttempts = ipState.failedAttempts,
+            lockedUntilEpochMillis = ipState.lockedUntilEpochMillis
         )
 
         return when (result) {
             is PinVerifyResult.Success -> {
-                remoteFailedAttempts = 0
-                remoteLockedUntilEpochMillis = 0L
+                remoteLockoutByIp.remove(req.remoteAddress)
+                globalRemoteFailedAttempts = 0
+                globalRemoteLockedUntilEpochMillis = 0L
                 if (PinHasher.needsRehash(settings.hasCustomPin, settings.pinHashHex)) {
                     settingsRepository.setCustomPin(pin)
                 }
@@ -1829,9 +1990,17 @@ class SalatSignLocalServer(
             }
 
             is PinVerifyResult.Incorrect -> {
-                val lockout = PinHasher.calculateLockout(remoteFailedAttempts, now)
-                remoteFailedAttempts = lockout.newFailedAttempts
-                remoteLockedUntilEpochMillis = lockout.lockedUntilEpochMillis
+                val lockout = PinHasher.calculateLockout(ipState.failedAttempts, now)
+                remoteLockoutByIp[req.remoteAddress] = RemotePinLockoutState(
+                    failedAttempts = lockout.newFailedAttempts,
+                    lockedUntilEpochMillis = lockout.lockedUntilEpochMillis,
+                    lastAttemptEpochMillis = now
+                )
+                globalRemoteFailedAttempts++
+                if (globalRemoteFailedAttempts >= GLOBAL_PIN_LOCKOUT_THRESHOLD) {
+                    globalRemoteLockedUntilEpochMillis = now + GLOBAL_PIN_LOCKOUT_MILLIS
+                    globalRemoteFailedAttempts = 0
+                }
                 typedJsonResponse(
                     401, "Unauthorized",
                     ApiErrorResponse(
@@ -1876,6 +2045,13 @@ class SalatSignLocalServer(
             entry.value.removeAll { now - it > RATE_LIMIT_WINDOW_MILLIS }
             if (entry.value.isEmpty()) {
                 ipIterator.remove()
+            }
+        }
+        val lockoutIterator = remoteLockoutByIp.entries.iterator()
+        while (lockoutIterator.hasNext()) {
+            val state = lockoutIterator.next().value
+            if (state.lockedUntilEpochMillis <= now && now - state.lastAttemptEpochMillis > LOCKOUT_STALE_PRUNE_MILLIS) {
+                lockoutIterator.remove()
             }
         }
     }
@@ -2644,7 +2820,12 @@ class SalatSignLocalServer(
         return typedJsonResponse(code, text, ApiErrorResponse(error = error, message = message))
     }
 
-    private fun readHttpRequest(socket: Socket, input: InputStream, remoteIp: String): ReadRequestOutcome {
+    private fun readHttpRequest(
+        socket: Socket,
+        input: InputStream,
+        remoteIp: String,
+        acquireUploadSlot: () -> Boolean = { true }
+    ): ReadRequestOutcome {
         val headerDeadline = System.currentTimeMillis() + headerDeadlineMillis
         val buffered = BufferedInputStream(input)
 
@@ -2736,6 +2917,17 @@ class SalatSignLocalServer(
             }
             if (contentLength > maxAllowedBytes) {
                 return ReadRequestOutcome.Error(errorResponse(413, "Payload Too Large", "payload_too_large", "Request body exceeds limit"))
+            }
+
+            if (isUploadRoute && contentLength > 0 && !acquireUploadSlot()) {
+                return ReadRequestOutcome.Error(
+                    errorResponse(
+                        503,
+                        "Service Unavailable",
+                        "upload_busy",
+                        "Another image upload is already in progress. Please retry in a moment."
+                    )
+                )
             }
 
             val body = if (contentLength > 0) {

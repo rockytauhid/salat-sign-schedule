@@ -270,3 +270,23 @@ This document tracks test cases that require real Android TV hardware or emulato
 4. **Wake & Stability:**
    - Press any remote key -> **Verify:** Screensaver exits immediately back to Android TV.
    - Start and stop **Preview Screensaver** 10+ times -> **Verify:** Smooth transitions, no crashes, no orphaned windows or memory leaks.
+
+---
+
+## MT-6.5: Android 9+ Multi-TV LAN Sync & Android 10+ Always-On Boot Behaviour
+
+**Objective:** Verify platform-version-specific behaviour hidden on the API 26 Sony test TV: (1) TV-to-TV cleartext HTTP group sync works on Android 9+ (API 28+), and (2) Always-On boot launch behaviour on Android 10+ matches the documented D18 constraints.
+
+### Test Setup
+- Two Android TV emulators (or physical Google TV devices) running **API 34 or newer** on the same virtual/LAN network, both running **SalatSign** with a custom Admin PIN set.
+
+### Test Procedure
+1. **Multi-TV Group Join & Push on API 34+ (`P1-1`):**
+   - On TV A, open Settings → PIN & Remote → Multi-TV Group and generate an 8-character join code.
+   - On TV B, join TV A using its LAN IP/port and join code.
+   - **Verify:** Join succeeds with zero `CLEARTEXT communication not permitted` errors in `logcat`.
+   - From the Phone Controller on TV A, update a slide or Mosque setting and push to TV B.
+   - **Verify:** TV B adopts the new `configVersion`, pulls any new slide/logo image, and reports `delivered`.
+2. **Always-On Boot Behaviour on API 29+ (`P1-3`):**
+   - Enable **Keep Phone Controller always on** in TV Settings and reboot the API 34+ emulator (`adb reboot`).
+   - **Verify:** `SalatSignBootReceiver` receives `BOOT_COMPLETED` without crashing. On stock Android 10+ without an OEM startup setting or kiosk launcher, confirm the OS blocks background `startActivity` as documented in `README.md` (preserving D18's zero-FGS / zero-overlay rule).
