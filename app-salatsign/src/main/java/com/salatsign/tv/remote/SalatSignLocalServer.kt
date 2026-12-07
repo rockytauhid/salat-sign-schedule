@@ -71,7 +71,12 @@ import com.salatsign.tv.data.model.SlideType
 import com.salatsign.tv.data.model.ThemeMode
 import com.salatsign.tv.data.repository.IContentRepository
 import com.salatsign.tv.data.repository.ISettingsRepository
+import com.salatsign.tv.engine.BuiltInSlideId
+import com.salatsign.tv.engine.RotationSlideItem
 import com.salatsign.tv.engine.SlideBudget
+import com.salatsign.tv.engine.SlideshowRotationBuilder
+import com.salatsign.tv.engine.WallClockSlideshowScheduler
+import com.salatsign.tv.engine.WallClockSlot
 import com.salatsign.tv.security.GroupJoinManager
 import com.salatsign.tv.security.GroupSyncConflictResolver
 import com.salatsign.tv.security.JoinCodeRedeemResult
@@ -2113,10 +2118,86 @@ class SalatSignLocalServer(
         return null
     }
 
-    private fun buildSettingsDto(s: AppSettings, deviceId: String): SettingsResponse {
+    private fun resolveNowShowing(
+        s: AppSettings,
+        slides: List<AnnouncementSlide>,
+        nowMillis: Long
+    ): Pair<String, String> {
+        val manualUntil = s.silentScreen.manualSilentUntilEpochMillis
+        if (manualUntil > nowMillis) {
+            val rem = (((manualUntil - nowMillis) + 59_999L) / 60_000L).coerceAtLeast(1L)
+            return "SILENT" to "Silent screen · $rem min left"
+        }
+        val notice = s.activeUrgentNotice
+        if (notice != null && notice.isActive(nowMillis)) {
+            val rem = notice.remainingMinutes(nowMillis).coerceAtLeast(1L)
+            val title = notice.title.ifBlank { "Urgent Notice" }
+            return "NOTICE" to "Urgent notice: $title · $rem min left"
+        }
+        val plan = SlideshowRotationBuilder.build(
+            announcements = slides,
+            builtIns = BuiltInSlideRegistry.registrationsFor(s),
+            customOrder = s.slideRotationOrder
+        )
+        if (plan.runtimeItems.isEmpty()) {
+            return "SCHEDULE" to "Main Prayer Schedule"
+        }
+        val itemBySlotId = plan.runtimeItems.associateBy { it.slotKey }
+        val slideSlots = plan.runtimeItems.map { item ->
+            when (item) {
+                is RotationSlideItem.Announcement -> WallClockSlot(
+                    slotId = item.slotKey,
+                    durationSeconds = item.slide.durationSeconds.coerceAtLeast(3)
+                )
+
+                is RotationSlideItem.BuiltIn -> when (item.id) {
+                    BuiltInSlideId.ISLAMIC_CALENDAR -> WallClockSlot(
+                        slotId = item.slotKey,
+                        durationSeconds = s.islamicCalendarSlideDurationSeconds.coerceIn(10, 60)
+                    )
+
+                    BuiltInSlideId.QURAN_VERSE -> WallClockSlot(
+                        slotId = item.slotKey,
+                        durationSeconds = WallClockSlideshowScheduler.resolveQuranSlotDurationSeconds(
+                            s.quranVerseDurationSeconds
+                        )
+                    )
+                }
+            }
+        }
+        val wallSlots = WallClockSlideshowScheduler.buildSlots(
+            scheduleDurationSeconds = s.scheduleDurationSeconds.coerceAtLeast(5),
+            slideSlots = slideSlots,
+            returnToScheduleAfterEachSlide = s.returnToScheduleAfterEachSlide
+        )
+        val resolution = WallClockSlideshowScheduler.resolve(
+            epochSeconds = nowMillis / 1000L,
+            slots = wallSlots
+        )
+        if (resolution == null || WallClockSlideshowScheduler.isScheduleSlotId(resolution.slotId)) {
+            return "SCHEDULE" to "Main Prayer Schedule"
+        }
+        return when (val item = itemBySlotId[resolution.slotId]) {
+            is RotationSlideItem.Announcement -> "SLIDE" to ("Slide: " + item.slide.title.ifBlank { "(Untitled)" })
+
+            is RotationSlideItem.BuiltIn -> when (item.id) {
+                BuiltInSlideId.ISLAMIC_CALENDAR -> "CALENDAR" to "Islamic Calendar"
+                BuiltInSlideId.QURAN_VERSE -> "QURAN" to "Quran Verse"
+            }
+
+            null -> "SCHEDULE" to "Main Prayer Schedule"
+        }
+    }
+
+    private fun buildSettingsDto(
+        s: AppSettings,
+        deviceId: String,
+        slides: List<AnnouncementSlide> = contentRepository.slidesFlow.value.slides
+    ): SettingsResponse {
         val now = nowMillisProvider()
         val manualUntil = s.silentScreen.manualSilentUntilEpochMillis
         val manualActive = manualUntil > now
+        val (nowShowingKind, nowShowingLabel) = resolveNowShowing(s, slides, now)
         val dailySilentMap = listOf(Prayer.SUBUH, Prayer.ZUHUR, Prayer.ASHR, Prayer.MAGRIB, Prayer.ISYA).associate { p ->
             val cfg = s.silentScreen.dailyPrayers[p] ?: PrayerSilentConfig()
             p.name to DailySilentPrayerDto(
@@ -2168,7 +2249,9 @@ class SalatSignLocalServer(
             silentDailyPrayers = dailySilentMap,
             manualSilentUntilEpochMillis = if (manualActive) manualUntil else 0L,
             manualSilentActive = manualActive,
-            manualSilentRemainingMinutes = if (manualActive) (((manualUntil - now) + 59_999L) / 60_000L) else 0L
+            manualSilentRemainingMinutes = if (manualActive) (((manualUntil - now) + 59_999L) / 60_000L) else 0L,
+            nowShowingKind = nowShowingKind,
+            nowShowingLabel = nowShowingLabel
         )
     }
 

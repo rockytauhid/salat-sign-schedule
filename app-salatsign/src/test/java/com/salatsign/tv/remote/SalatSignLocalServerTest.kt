@@ -1477,4 +1477,42 @@ class SalatSignLocalServerTest {
             server.releaseUploadSlotForTest()
         }
     }
+
+    @Test
+    fun getSettingsExposesLiveNowShowingStateAcrossScheduleSlideAndSilent() = runBlocking {
+        var fakeNow = 1_700_000_040_000L // epochSecond % 75 == 5 -> inside 60s schedule slot
+        val (server, settingsRepo, _) = createServer(nowProvider = { fakeNow })
+        val authHeaders = authenticate(server)
+
+        // Default with no slides -> SCHEDULE
+        val schedResp = server.handleRequest(HttpRequest("GET", "/api/v1/settings", headers = authHeaders))
+        assertEquals(200, schedResp.statusCode)
+        val schedDto = PhoneControllerJson.decode<com.salatsign.tv.data.api.SettingsResponse>(String(schedResp.body))
+        assertEquals("SCHEDULE", schedDto.nowShowingKind)
+        assertEquals("Main Prayer Schedule", schedDto.nowShowingLabel)
+
+        // Add a 15s text slide; advance clock into the slide window (offset 65s in a 75s cycle)
+        val addResp = server.handleRequest(
+            HttpRequest(
+                method = "POST",
+                path = "/api/v1/slides/text",
+                headers = authHeaders,
+                body = """{"title":"Friday Khutbah","body":"Starts at 1pm","durationSeconds":15}""".toByteArray()
+            )
+        )
+        assertEquals(201, addResp.statusCode)
+        val cycleBaseSec = (fakeNow / 1000L) - ((fakeNow / 1000L) % 75L)
+        fakeNow = (cycleBaseSec + 65L) * 1000L
+        val slideResp = server.handleRequest(HttpRequest("GET", "/api/v1/settings", headers = authHeaders))
+        val slideDto = PhoneControllerJson.decode<com.salatsign.tv.data.api.SettingsResponse>(String(slideResp.body))
+        assertEquals("SLIDE", slideDto.nowShowingKind)
+        assertEquals("Slide: Friday Khutbah", slideDto.nowShowingLabel)
+
+        // Start manual silent screen -> SILENT takes precedence
+        settingsRepo.setManualSilentUntil(fakeNow + 15 * 60_000L)
+        val silentResp = server.handleRequest(HttpRequest("GET", "/api/v1/settings", headers = authHeaders))
+        val silentDto = PhoneControllerJson.decode<com.salatsign.tv.data.api.SettingsResponse>(String(silentResp.body))
+        assertEquals("SILENT", silentDto.nowShowingKind)
+        assertTrue(silentDto.nowShowingLabel.contains("Silent screen"))
+    }
 }

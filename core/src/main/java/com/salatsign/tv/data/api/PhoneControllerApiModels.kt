@@ -211,7 +211,9 @@ data class SettingsResponse(
     val silentDailyPrayers: Map<String, DailySilentPrayerDto>,
     val manualSilentUntilEpochMillis: Long,
     val manualSilentActive: Boolean,
-    val manualSilentRemainingMinutes: Long
+    val manualSilentRemainingMinutes: Long,
+    val nowShowingKind: String = "",
+    val nowShowingLabel: String = ""
 )
 
 @Serializable

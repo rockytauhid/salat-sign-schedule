@@ -36,6 +36,7 @@ const dirtyPanes = new Set();
 let menuSlideTarget = null;
 let liveSilentState = { active: false, remaining: 0 };
 let liveNoticeState = { active: false, remaining: 0 };
+let liveNowShowing = { kind: '', label: '' };
 
 function updateNowLiveHeadline() {
   const el = document.getElementById('nowLiveHeadline');
@@ -44,12 +45,26 @@ function updateNowLiveHeadline() {
     el.textContent = 'Silent screen · ' + (liveSilentState.remaining || 1) + ' min left';
     el.classList.add('live-gold');
   } else if (liveNoticeState.active) {
-    el.textContent = 'Urgent notice · ' + (liveNoticeState.remaining || 1) + ' min left';
+    el.textContent = (liveNowShowing.kind === 'NOTICE' && liveNowShowing.label)
+      ? liveNowShowing.label
+      : ('Urgent notice · ' + (liveNoticeState.remaining || 1) + ' min left');
     el.classList.add('live-gold');
+  } else if (liveNowShowing.label) {
+    el.textContent = 'Now showing: ' + liveNowShowing.label;
+    el.classList.remove('live-gold');
   } else {
     el.textContent = 'Schedule & slides running';
     el.classList.remove('live-gold');
   }
+}
+
+async function pollNowShowing() {
+  if (!token || activeTabName !== 'silent' || document.visibilityState !== 'visible') return;
+  const s = await api('/api/v1/settings');
+  if (!s.ok || !s.data) return;
+  const d = s.data;
+  liveNowShowing = { kind: d.nowShowingKind || '', label: d.nowShowingLabel || '' };
+  updateSilentUi(!!d.manualSilentActive, d.manualSilentRemainingMinutes || 0);
 }
 
 function syncAllSwitches() {
@@ -253,6 +268,7 @@ async function loadAll() {
     document.getElementById('silentJumuahDur').value = String(d.silentJumuahDurationMinutes || 45);
     dailySilent = d.silentDailyPrayers || {};
     renderDailySilent();
+    liveNowShowing = { kind: d.nowShowingKind || '', label: d.nowShowingLabel || '' };
     updateSilentUi(!!d.manualSilentActive, d.manualSilentRemainingMinutes || 0);
   }
   const sl = await api('/api/v1/slides');
@@ -1373,6 +1389,7 @@ function dismissRenamePhoneBanner() {
 }
 
 renderTextRows();
+setInterval(pollNowShowing, 8000);
 document.getElementById('deviceNameInput').placeholder = defaultDeviceName();
 loadStatus();
 // Auto-pair from QR code hash (#pair=123456) and immediately clear hash from browser URL
