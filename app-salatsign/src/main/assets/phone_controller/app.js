@@ -1737,8 +1737,6 @@ document.addEventListener('click', (e) => {
         markPaneDirty('slides');
       } else if (sw.closest('#pane-schedule')) {
         markPaneDirty('schedule');
-      } else if (sw.closest('#pane-silent')) {
-        markPaneDirty('silent');
       } else if (sw.closest('#pane-branding')) {
         markPaneDirty('branding');
       }
@@ -1762,7 +1760,6 @@ document.addEventListener('change', (e) => {
   const target = e.target;
   if (target.closest('#builtInSlidesCard')) markPaneDirty('slides');
   else if (target.closest('#pane-schedule')) markPaneDirty('schedule');
-  else if (target.closest('#pane-silent')) markPaneDirty('silent');
   else if (target.closest('#pane-branding') && target.id !== 'logoFile') markPaneDirty('branding');
   else if (target.closest('#tvIdentityCard') && (target.id === 'tvDeviceName' || target.id === 'tvRoomGroup')) markPaneDirty('notice');
 });
