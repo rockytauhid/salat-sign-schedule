@@ -130,7 +130,7 @@
     <string name="pair_devices_title">الأجهزة المرتبطة (%1$d)</string>
     <string name="pair_devices_empty">لا توجد أجهزة مرتبطة بعد. اختر ربط هاتف أعلاه لربط متصفح.</string>
     <string name="pair_btn_revoke">إلغاء</string>
-    <string name="pair_tv_notice">تم ربط جهاز جديد: %1$s (%2$s)</string>
+    <string name="pair_tv_notice">تم ربط الهاتف: %1$s</string>
 
     <!-- Phase 2: Always-On Phone Controller -->
     <string name="always_on_title_on">إبقاء التحكم عبر الهاتف دائماً: مفعل</string>

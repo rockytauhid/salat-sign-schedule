@@ -394,13 +394,8 @@ private fun SalatSignMainContent(
                 .padding(top = 32.dp),
             contentAlignment = androidx.compose.ui.Alignment.TopCenter
         ) {
-            val roleLabel = if (device.role == com.salatsign.tv.security.RemoteRole.MANAGE) {
-                androidx.compose.ui.res.stringResource(R.string.pair_role_manage)
-            } else {
-                androidx.compose.ui.res.stringResource(R.string.pair_role_notify)
-            }
             androidx.tv.material3.Text(
-                text = androidx.compose.ui.res.stringResource(R.string.pair_tv_notice, device.deviceName, roleLabel),
+                text = androidx.compose.ui.res.stringResource(R.string.pair_tv_notice, device.deviceName),
                 style = com.salatsign.tv.ui.theme.TvTypography.CardTitle.copy(
                     color = androidx.compose.ui.graphics.Color.White
                 ),
