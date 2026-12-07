@@ -169,12 +169,6 @@ async function pairWithCode(overrideCode, fromQr) {
     document.getElementById('logoutBtn').classList.remove('hidden');
     const pairedName = res.data.deviceName || devName;
     showMsg('Paired as ' + pairedName + ' (' + (res.data.role || 'MANAGE') + ').', true);
-    if (fromQr) {
-      const quickInp = document.getElementById('quickPhoneNameInput');
-      if (quickInp) quickInp.value = pairedName;
-      const banner = document.getElementById('renamePhoneBanner');
-      if (banner) banner.classList.remove('hidden');
-    }
     await loadAll();
     await loadAuthMe();
   } else {
@@ -1376,16 +1370,9 @@ async function renameThisPhone(inputId) {
   });
   showMsg(res.ok ? 'Phone renamed to "' + name + '".' : (res.data.message || 'Rename failed.'), res.ok);
   if (res.ok) {
-    const banner = document.getElementById('renamePhoneBanner');
-    if (banner) banner.classList.add('hidden');
     const mainInp = document.getElementById('pairedPhoneNameInput');
     if (mainInp) mainInp.value = name;
   }
-}
-
-function dismissRenamePhoneBanner() {
-  const banner = document.getElementById('renamePhoneBanner');
-  if (banner) banner.classList.add('hidden');
 }
 
 renderTextRows();
@@ -1446,8 +1433,6 @@ const __clickHandlers = {
   "34": () => { leavePeerGroup(); },
   "35": () => { generateGroupJoinCode(); },
   "36": () => { joinPeerGroup(); },
-  "38": () => { renameThisPhone('quickPhoneNameInput'); },
-  "39": () => { dismissRenamePhoneBanner(); },
   "40": () => { saveTvIdentity(); },
   "41": () => { renameThisPhone('pairedPhoneNameInput'); },
   "42": () => { addTextRow('qrc:', 'CENTER'); },
