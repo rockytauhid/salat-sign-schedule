@@ -33,6 +33,17 @@ const PRAYERS = [
 let activeTabName = 'slides';
 let msgHideTimer = null;
 const dirtyPanes = new Set();
+let menuSlideTarget = null;
+
+function syncAllSwitches() {
+  document.querySelectorAll('[data-switch-for]').forEach(btn => {
+    const id = btn.getAttribute('data-switch-for');
+    const inp = document.getElementById(id);
+    if (inp) {
+      btn.setAttribute('aria-checked', inp.value === 'true' ? 'true' : 'false');
+    }
+  });
+}
 
 function showMsg(text, ok) {
   const el = document.getElementById('msg');
@@ -218,6 +229,7 @@ async function loadAll() {
     if (retEl) retEl.value = String(!!d.returnToScheduleAfterEachSlide);
 
     document.getElementById('silentJumuahEnabled').value = String(d.silentJumuahEnabled !== false);
+    syncAllSwitches();
     document.getElementById('silentJumuahLead').value = String(d.silentJumuahLeadMinutes ?? 5);
     document.getElementById('silentJumuahDur').value = String(d.silentJumuahDurationMinutes || 45);
     dailySilent = d.silentDailyPrayers || {};
@@ -496,6 +508,10 @@ function buildOrderedActiveRotation(slides, settings) {
   return candidates.slice(0, 6);
 }
 
+const UP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg>';
+const DOWN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+const MORE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+
 function renderRotationOrder(slides, settings) {
   const list = document.getElementById('rotationOrderList');
   const preview = document.getElementById('cyclePreview');
@@ -521,42 +537,162 @@ function renderRotationOrder(slides, settings) {
   }
 
   list.innerHTML = '';
-  const pinned = document.createElement('div');
-  pinned.className = 'item-box';
-  pinned.innerHTML = '<div class="flex-between"><div><strong>#1 🔒 Prayer Schedule</strong><div class="meta">Pinned #1 • ' + schedDur + 's</div></div><span class="pill idle">Always</span></div>';
-  list.appendChild(pinned);
+  const slidesById = new Map((slides || []).map(s => [s.id, s]));
+  const renderedAnnIds = new Set();
 
+  // 1. Active slides in rotation order (announcements + built-ins)
   active.forEach((item, idx) => {
-    const box = document.createElement('div');
-    box.className = 'item-box';
-    const top = document.createElement('div');
-    top.className = 'flex-between';
-    const info = document.createElement('div');
-    info.innerHTML = '<strong>#' + (idx + 2) + ' [' + escapeHtml(item.tag) + '] ' + escapeHtml(item.title) + '</strong>' +
-      '<div class="meta">' + escapeHtml(item.durationText) + '</div>';
-    const actions = document.createElement('div');
-    actions.className = 'flex-gap';
+    const isBuiltIn = item.slotKey.startsWith('builtin:');
+    const annId = isBuiltIn ? null : item.slotKey.slice('announcement:'.length);
+    const slideObj = annId ? slidesById.get(annId) : null;
+    if (annId) renderedAnnIds.add(annId);
+
+    const row = document.createElement('div');
+    row.className = 'inset-row';
+
     if (active.length >= 2) {
+      const orderPair = document.createElement('div');
+      orderPair.className = 'order-pair';
       const upBtn = document.createElement('button');
-      upBtn.className = 'sm secondary';
-      upBtn.textContent = '▲';
+      upBtn.type = 'button';
+      upBtn.className = 'order-mini';
+      upBtn.setAttribute('aria-label', 'Move up');
+      upBtn.innerHTML = UP_SVG;
       upBtn.disabled = idx === 0;
       upBtn.onclick = () => moveRotationSlide(item.slotKey, -1);
 
       const downBtn = document.createElement('button');
-      downBtn.className = 'sm secondary';
-      downBtn.textContent = '▼';
+      downBtn.type = 'button';
+      downBtn.className = 'order-mini';
+      downBtn.setAttribute('aria-label', 'Move down');
+      downBtn.innerHTML = DOWN_SVG;
       downBtn.disabled = idx === active.length - 1;
       downBtn.onclick = () => moveRotationSlide(item.slotKey, +1);
 
-      actions.appendChild(upBtn);
-      actions.appendChild(downBtn);
+      orderPair.appendChild(upBtn);
+      orderPair.appendChild(downBtn);
+      row.appendChild(orderPair);
     }
-    top.appendChild(info);
-    top.appendChild(actions);
-    box.appendChild(top);
-    list.appendChild(box);
+
+    const main = document.createElement('div');
+    main.className = 'row-main';
+    const titleEl = document.createElement('div');
+    titleEl.className = 'row-title';
+    titleEl.textContent = item.title;
+    const metaEl = document.createElement('div');
+    metaEl.className = 'row-meta';
+    const typeLabel = isBuiltIn ? 'Built-in' : (slideObj && slideObj.type === 'IMAGE' ? 'Image' : 'Text');
+    metaEl.textContent = typeLabel + ' · ' + item.durationText;
+    main.appendChild(titleEl);
+    main.appendChild(metaEl);
+
+    const actions = document.createElement('div');
+    actions.className = 'row-actions';
+
+    const hit = document.createElement('span');
+    hit.className = 'switch-hit';
+    const sw = document.createElement('button');
+    sw.type = 'button';
+    sw.className = 'switch-btn';
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-checked', 'true');
+    sw.setAttribute('aria-label', 'Toggle ' + item.title);
+    sw.onclick = () => {
+      if (isBuiltIn) toggleBuiltInSlot(item.slotKey, false);
+      else if (slideObj) toggleSlide(slideObj);
+    };
+    hit.appendChild(sw);
+    actions.appendChild(hit);
+
+    if (slideObj) {
+      const moreBtn = document.createElement('button');
+      moreBtn.type = 'button';
+      moreBtn.className = 'btn-icon more-icon';
+      moreBtn.setAttribute('aria-label', 'Slide options for ' + item.title);
+      moreBtn.innerHTML = MORE_SVG;
+      moreBtn.onclick = () => openSlideMenu(slideObj);
+      actions.appendChild(moreBtn);
+    }
+
+    row.appendChild(main);
+    row.appendChild(actions);
+    list.appendChild(row);
   });
+
+  // 2. Disabled announcement slides (always visible so admin can re-enable, edit, or delete)
+  (slides || []).filter(s => !renderedAnnIds.has(s.id)).forEach(s => {
+    const row = document.createElement('div');
+    row.className = 'inset-row';
+
+    const main = document.createElement('div');
+    main.className = 'row-main';
+    const titleEl = document.createElement('div');
+    titleEl.className = 'row-title';
+    titleEl.textContent = s.title || '(Untitled)';
+    const metaEl = document.createElement('div');
+    metaEl.className = 'row-meta';
+    metaEl.textContent = (s.type === 'IMAGE' ? 'Image' : 'Text') + ' · ' + (s.durationSeconds || 15) + 's · Disabled';
+    main.appendChild(titleEl);
+    main.appendChild(metaEl);
+
+    const actions = document.createElement('div');
+    actions.className = 'row-actions';
+
+    const hit = document.createElement('span');
+    hit.className = 'switch-hit';
+    const sw = document.createElement('button');
+    sw.type = 'button';
+    sw.className = 'switch-btn';
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-checked', s.enabled ? 'true' : 'false');
+    sw.setAttribute('aria-label', 'Enable ' + (s.title || 'slide'));
+    sw.onclick = () => {
+      if (!s.enabled && active.length >= 6) {
+        showMsg('All 6 rotation slots are active. Disable another slide first.', false);
+        return;
+      }
+      toggleSlide(s);
+    };
+    hit.appendChild(sw);
+    actions.appendChild(hit);
+
+    const moreBtn = document.createElement('button');
+    moreBtn.type = 'button';
+    moreBtn.className = 'btn-icon more-icon';
+    moreBtn.setAttribute('aria-label', 'Slide options');
+    moreBtn.innerHTML = MORE_SVG;
+    moreBtn.onclick = () => openSlideMenu(s);
+    actions.appendChild(moreBtn);
+
+    row.appendChild(main);
+    row.appendChild(actions);
+    list.appendChild(row);
+  });
+
+  if (!active.length && !(slides || []).length) {
+    const empty = document.createElement('div');
+    empty.className = 'inset-row';
+    empty.innerHTML = '<div class="row-meta">No slides active yet. Tap + Add slide below or enable a built-in slide.</div>';
+    list.appendChild(empty);
+  }
+}
+
+async function toggleBuiltInSlot(slotKey, nextEnabled) {
+  const active = buildOrderedActiveRotation(cachedSlides, window.__cachedSettings || {});
+  if (nextEnabled && active.length >= 6) {
+    showMsg('All 6 rotation slots are active. Disable another slide first.', false);
+    return;
+  }
+  const payload = slotKey === 'builtin:ISLAMIC_CALENDAR'
+    ? { islamicCalendarSlideEnabled: nextEnabled }
+    : { quranVerseEnabled: nextEnabled };
+  const res = await api('/api/v1/settings', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  showMsg(res.ok ? 'Built-in slide updated.' : (res.data.message || 'Update failed.'), res.ok);
+  if (res.ok) await loadAll();
 }
 
 async function onReturnToScheduleChange() {
@@ -589,46 +725,47 @@ async function moveRotationSlide(slotKey, delta) {
 }
 
 function renderSlides(slides) {
+  // Unified list is rendered by renderRotationOrder; keep #slidesList cleared so nothing duplicates.
   const list = document.getElementById('slidesList');
-  if (!slides.length) {
-    list.innerHTML = '<div class="meta">No announcement slides yet.</div>';
-    return;
-  }
-  list.innerHTML = '';
-  slides.forEach((s, idx) => {
-    const box = document.createElement('div');
-    box.className = 'item-box';
-    const top = document.createElement('div');
-    top.className = 'flex-between';
-    const info = document.createElement('div');
-    info.innerHTML = '<strong>#' + (idx + 1) + ' ' + escapeHtml(s.title || '(Untitled)') + '</strong>' +
-      '<div class="meta">' + escapeHtml(s.type) + ' • ' + s.durationSeconds + 's • ' + (s.enabled ? 'Active' : 'Disabled') + '</div>';
-    const actions = document.createElement('div');
-    actions.className = 'flex-gap';
+  if (list) list.innerHTML = '';
+}
 
-    const editBtn = document.createElement('button');
-    editBtn.className = 'sm secondary';
-    editBtn.textContent = 'Edit';
-    editBtn.onclick = () => startEditSlide(s);
+function setSlideSheetMode(mode) {
+  const isImg = mode === 'image';
+  document.getElementById('textSlideForm').classList.toggle('hidden', isImg);
+  document.getElementById('imageSlideForm').classList.toggle('hidden', !isImg);
+  document.getElementById('sheetModeTextBtn').classList.toggle('sel', !isImg);
+  document.getElementById('sheetModeImageBtn').classList.toggle('sel', isImg);
+}
 
-    const toggleBtn = document.createElement('button');
-    toggleBtn.className = 'sm ' + (s.enabled ? 'outline' : '');
-    toggleBtn.textContent = s.enabled ? 'Disable' : 'Enable';
-    toggleBtn.onclick = () => toggleSlide(s);
+function openAddSlideSheet(mode) {
+  cancelEditSlide();
+  document.getElementById('editingImgSlideId').value = '';
+  document.getElementById('imgSlideTitle').value = '';
+  document.getElementById('imgSlideDuration').value = '15';
+  document.getElementById('slideImageFile').value = '';
+  document.getElementById('slideImageFileWrap').classList.remove('hidden');
+  document.getElementById('saveImgSlideBtn').textContent = 'Upload image slide';
+  document.getElementById('slideSheetModeToggle').classList.remove('hidden');
+  document.getElementById('textFormHeading').textContent = 'Add slide';
+  setSlideSheetMode(mode === 'image' ? 'image' : 'text');
+  document.getElementById('slideSheetBackdrop').classList.remove('hidden');
+}
 
-    const delBtn = document.createElement('button');
-    delBtn.className = 'sm danger';
-    delBtn.textContent = 'Delete';
-    delBtn.onclick = () => deleteSlide(s.id);
+function closeSlideSheet() {
+  document.getElementById('slideSheetBackdrop').classList.add('hidden');
+}
 
-    actions.appendChild(editBtn);
-    actions.appendChild(toggleBtn);
-    actions.appendChild(delBtn);
-    top.appendChild(info);
-    top.appendChild(actions);
-    box.appendChild(top);
-    list.appendChild(box);
-  });
+function openSlideMenu(slideObj) {
+  menuSlideTarget = slideObj;
+  const titleEl = document.getElementById('slideMenuTitle');
+  if (titleEl) titleEl.textContent = slideObj.title || '(Untitled)';
+  document.getElementById('slideMenuBackdrop').classList.remove('hidden');
+}
+
+function closeSlideMenu() {
+  menuSlideTarget = null;
+  document.getElementById('slideMenuBackdrop').classList.add('hidden');
 }
 
 let textRows = [{ text: '', align: 'CENTER', fontSize: 'MEDIUM' }];
@@ -781,18 +918,21 @@ function addNumberedRow() {
 }
 
 function startEditSlide(s) {
+  document.getElementById('slideSheetModeToggle').classList.add('hidden');
   if (s.type === 'IMAGE') {
-    const newTitle = prompt('Edit Image Slide Title:', s.title || 'Poster');
-    if (newTitle === null) return;
-    const newDurStr = prompt('Display Duration in seconds (3–120):', String(s.durationSeconds || 15));
-    if (newDurStr === null) return;
-    const dur = Math.max(3, Math.min(120, parseInt(newDurStr, 10) || 15));
-    patchSlide(s.id, { title: newTitle.trim() || 'Poster', durationSeconds: dur });
+    document.getElementById('editingImgSlideId').value = s.id;
+    document.getElementById('textFormHeading').textContent = 'Edit image slide';
+    document.getElementById('imgSlideTitle').value = s.title || 'Poster';
+    document.getElementById('imgSlideDuration').value = String([10,15,20,30,45,60].includes(s.durationSeconds) ? s.durationSeconds : 15);
+    document.getElementById('slideImageFileWrap').classList.add('hidden');
+    document.getElementById('saveImgSlideBtn').textContent = 'Save changes';
+    setSlideSheetMode('image');
+    document.getElementById('slideSheetBackdrop').classList.remove('hidden');
     return;
   }
   document.getElementById('editingSlideId').value = s.id;
-  document.getElementById('textFormHeading').textContent = 'Edit Text Announcement Slide';
-  document.getElementById('saveTextSlideBtn').textContent = 'Save Changes';
+  document.getElementById('textFormHeading').textContent = 'Edit text slide';
+  document.getElementById('saveTextSlideBtn').textContent = 'Save changes';
   document.getElementById('cancelEditBtn').classList.remove('hidden');
   document.getElementById('slideTitle').value = s.title || '';
   if (Array.isArray(s.lines) && s.lines.length) {
@@ -804,18 +944,20 @@ function startEditSlide(s) {
   }
   renderTextRows();
   document.getElementById('slideDuration').value = String([10,15,20,30,45,60].includes(s.durationSeconds) ? s.durationSeconds : 15);
-  document.getElementById('slideTitle').scrollIntoView({ behavior: 'smooth' });
+  setSlideSheetMode('text');
+  document.getElementById('slideSheetBackdrop').classList.remove('hidden');
 }
 
 function cancelEditSlide() {
   document.getElementById('editingSlideId').value = '';
-  document.getElementById('textFormHeading').textContent = 'Add Text Announcement Slide';
-  document.getElementById('saveTextSlideBtn').textContent = 'Add Text Slide';
+  document.getElementById('textFormHeading').textContent = 'Add slide';
+  document.getElementById('saveTextSlideBtn').textContent = 'Add text slide';
   document.getElementById('cancelEditBtn').classList.add('hidden');
   document.getElementById('slideTitle').value = '';
   textRows = [{ text: '', align: 'CENTER', fontSize: 'MEDIUM' }];
   renderTextRows();
   document.getElementById('slideDuration').value = '15';
+  closeSlideSheet();
 }
 
 async function saveTextSlide() {
@@ -857,11 +999,18 @@ async function toggleSlide(s) {
 }
 
 async function uploadImageSlide() {
+  const editImgId = document.getElementById('editingImgSlideId').value;
+  const rawTitle = document.getElementById('imgSlideTitle').value.trim();
+  const dur = parseInt(document.getElementById('imgSlideDuration').value, 10) || 15;
+  if (editImgId) {
+    await patchSlide(editImgId, { title: rawTitle || 'Poster', durationSeconds: dur });
+    document.getElementById('editingImgSlideId').value = '';
+    closeSlideSheet();
+    return;
+  }
   const file = document.getElementById('slideImageFile').files[0];
   if (!file) { showMsg('Choose an image file first.', false); return; }
-  const rawTitle = document.getElementById('imgSlideTitle').value.trim();
   if (!rawTitle) { showMsg('Please enter a slide title before uploading.', false); return; }
-  const dur = parseInt(document.getElementById('imgSlideDuration').value, 10) || 15;
   const title = encodeURIComponent(rawTitle);
   const res = await api('/api/v1/slides/image?title=' + title + '&duration=' + dur, {
     method: 'POST',
@@ -872,6 +1021,7 @@ async function uploadImageSlide() {
   if (res.ok) {
     document.getElementById('slideImageFile').value = '';
     document.getElementById('imgSlideTitle').value = '';
+    closeSlideSheet();
     await loadAll();
   }
 }
@@ -1260,14 +1410,45 @@ const __clickHandlers = {
   "41": () => { renameThisPhone('pairedPhoneNameInput'); },
   "42": () => { addTextRow('qrc:', 'CENTER'); },
   "44": () => { saveActiveDirtyPane(); },
+  "45": () => { openAddSlideSheet('text'); },
+  "46": () => { setSlideSheetMode('text'); },
+  "47": () => { setSlideSheetMode('image'); },
+  "48": () => { closeSlideSheet(); },
+  "49": () => { const s = menuSlideTarget; closeSlideMenu(); if (s) startEditSlide(s); },
+  "50": () => { const s = menuSlideTarget; closeSlideMenu(); if (s) deleteSlide(s.id); },
+  "51": () => { closeSlideMenu(); },
 };
 const __changeHandlers = {
   "37": () => { onJumuahModeChange(); markPaneDirty('schedule'); },
   "43": () => { onReturnToScheduleChange(); },
 };
 document.addEventListener('click', (e) => {
+  const sw = e.target.closest('[data-switch-for]');
+  if (sw) {
+    const id = sw.getAttribute('data-switch-for');
+    const inp = document.getElementById(id);
+    if (inp) {
+      const next = inp.value !== 'true';
+      inp.value = String(next);
+      sw.setAttribute('aria-checked', String(next));
+      const instant = sw.getAttribute('data-switch-instant');
+      if (instant === 'returnToSchedule') {
+        onReturnToScheduleChange();
+      } else if (sw.closest('#builtInSlidesCard')) {
+        markPaneDirty('slides');
+      } else if (sw.closest('#pane-schedule')) {
+        markPaneDirty('schedule');
+      } else if (sw.closest('#pane-silent')) {
+        markPaneDirty('silent');
+      } else if (sw.closest('#pane-branding')) {
+        markPaneDirty('branding');
+      }
+    }
+    return;
+  }
   const el = e.target.closest('[data-evt-click]');
   if (!el) return;
+  if (el.classList.contains('sheet-backdrop') && e.target !== el) return;
   const key = el.getAttribute('data-evt-click');
   const fn = __clickHandlers[key];
   if (fn) fn();

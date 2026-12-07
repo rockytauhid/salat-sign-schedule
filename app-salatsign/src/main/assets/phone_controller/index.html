@@ -84,132 +84,178 @@
       <button type="button" id="stickySaveBtn" data-evt-click="44">Save changes</button>
     </div>
 
-    <!-- TAB 1: SLIDES & BUILT-IN SLIDES -->
-    <div id="pane-slides">
-      <div class="card">
-        <div class="flex-between">
-          <h2>Announcement Slides</h2>
-          <span id="slideBudgetBadge" class="pill idle">0 / 6 active</span>
-        </div>
-        <label>Prayer Schedule Display Duration</label>
-        <div class="flex-gap" id="schedDurChips">
-          <button class="chip" data-evt-click="8">30s</button>
-          <button class="chip" data-evt-click="9">60s</button>
-          <button class="chip" data-evt-click="10">90s</button>
-          <button class="chip" data-evt-click="11">120s</button>
+    <!-- Bottom Sheet: Add / Edit Text or Image Slide -->
+    <div id="slideSheetBackdrop" class="sheet-backdrop hidden" data-evt-click="48">
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="textFormHeading">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-head">
+          <h2 id="textFormHeading">Add slide</h2>
+          <button type="button" class="btn-icon" aria-label="Close" data-evt-click="48">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
         </div>
 
-        <div class="u-s7">
-          <label>Return to Prayer Schedule After Each Slide</label>
-          <select id="returnToScheduleSelect" data-evt-change="43">
-            <option value="false">Disabled (Schedule → Slide 1 → Slide 2 → …)</option>
-            <option value="true">Enabled (Schedule → Slide 1 → Schedule → Slide 2 → …)</option>
-          </select>
-          <div id="cyclePreview" class="meta u-s1"></div>
+        <div id="slideSheetModeToggle" class="seg-ctrl u-s1" role="tablist">
+          <button type="button" id="sheetModeTextBtn" class="chip sel" data-evt-click="46">Text slide</button>
+          <button type="button" id="sheetModeImageBtn" class="chip" data-evt-click="47">Image slide</button>
         </div>
 
-        <h3>Rotation Order (Main Schedule Always #1)</h3>
-        <div id="rotationOrderList"></div>
-
-        <h3>Saved Announcement Slides</h3>
-        <div id="slidesList"></div>
-      </div>
-
-      <div class="card">
-        <h2 id="textFormHeading">Add Text Announcement Slide</h2>
-        <input id="editingSlideId" type="hidden" value="" />
-        <label>Title</label>
-        <input id="slideTitle" type="text" maxlength="80" placeholder="e.g. Friday Khutbah &amp; Community Dinner" />
-        <label id="textRowsLabel">Message (1 out of 10 rows)</label>
-        <div class="flex-gap row-toolbar">
-          <button type="button" class="sm secondary" data-evt-click="12">+ Row</button>
-          <button type="button" class="sm secondary" data-evt-click="13">• Bullet</button>
-          <button type="button" class="sm secondary" data-evt-click="14">1. Number</button>
-          <button type="button" class="sm secondary" data-evt-click="42">⊞ QR Code</button>
-        </div>
-        <div id="textRowsContainer" class="u-s7"></div>
-        <label>Display Duration</label>
-        <select id="slideDuration">
-          <option value="10">10s</option>
-          <option value="15" selected>15s</option>
-          <option value="20">20s</option>
-          <option value="30">30s</option>
-          <option value="45">45s</option>
-          <option value="60">60s</option>
-        </select>
-        <div class="row">
-          <button id="saveTextSlideBtn" data-evt-click="15">Add Text Slide</button>
-          <button id="cancelEditBtn" class="secondary hidden" data-evt-click="16">Cancel Edit</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>Upload Image Slide</h2>
-        <label>Slide Title</label>
-        <input id="imgSlideTitle" type="text" maxlength="80" placeholder="e.g. Ramadan Poster" />
-        <div class="row">
-          <div>
-            <label>Display Duration</label>
-            <select id="imgSlideDuration">
-              <option value="10">10s</option>
-              <option value="15" selected>15s</option>
-              <option value="20">20s</option>
-              <option value="30">30s</option>
-              <option value="45">45s</option>
-              <option value="60">60s</option>
-            </select>
+        <div id="textSlideForm">
+          <input id="editingSlideId" type="hidden" value="" />
+          <label for="slideTitle">Title</label>
+          <input id="slideTitle" type="text" maxlength="80" placeholder="e.g. Friday Khutbah &amp; Community Dinner" />
+          <label id="textRowsLabel">Message (1 out of 10 rows)</label>
+          <div class="flex-gap row-toolbar">
+            <button type="button" class="sm secondary" data-evt-click="12">+ Row</button>
+            <button type="button" class="sm secondary" data-evt-click="13">• Bullet</button>
+            <button type="button" class="sm secondary" data-evt-click="14">1. Number</button>
+            <button type="button" class="sm secondary" data-evt-click="42">QR code</button>
           </div>
-          <div>
-            <label>Image File (JPG/PNG/WebP)</label>
+          <div id="textRowsContainer" class="u-s7"></div>
+          <label for="slideDuration">Display duration</label>
+          <select id="slideDuration">
+            <option value="10">10s</option>
+            <option value="15" selected>15s</option>
+            <option value="20">20s</option>
+            <option value="30">30s</option>
+            <option value="45">45s</option>
+            <option value="60">60s</option>
+          </select>
+          <div class="row u-s5">
+            <button type="button" id="saveTextSlideBtn" data-evt-click="15">Add text slide</button>
+            <button type="button" id="cancelEditBtn" class="secondary hidden" data-evt-click="16">Cancel</button>
+          </div>
+        </div>
+
+        <div id="imageSlideForm" class="hidden">
+          <input id="editingImgSlideId" type="hidden" value="" />
+          <label for="imgSlideTitle">Slide title</label>
+          <input id="imgSlideTitle" type="text" maxlength="80" placeholder="e.g. Ramadan Poster" />
+          <label for="imgSlideDuration">Display duration</label>
+          <select id="imgSlideDuration">
+            <option value="10">10s</option>
+            <option value="15" selected>15s</option>
+            <option value="20">20s</option>
+            <option value="30">30s</option>
+            <option value="45">45s</option>
+            <option value="60">60s</option>
+          </select>
+          <div id="slideImageFileWrap">
+            <label for="slideImageFile">Image file (JPG/PNG/WebP)</label>
             <input id="slideImageFile" type="file" accept="image/*" />
           </div>
+          <button type="button" id="saveImgSlideBtn" class="u-s5" data-evt-click="17">Upload image slide</button>
         </div>
-        <button class="secondary" data-evt-click="17">Upload Image Slide</button>
+      </div>
+    </div>
+
+    <!-- Bottom Sheet: Slide Actions & Delete Confirmation -->
+    <div id="slideMenuBackdrop" class="sheet-backdrop hidden" data-evt-click="51">
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="slideMenuTitle">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-head">
+          <h2 id="slideMenuTitle">Slide options</h2>
+          <button type="button" class="btn-icon" aria-label="Close" data-evt-click="51">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <button type="button" class="secondary" data-evt-click="49">Edit slide</button>
+        <div class="u-s2">
+          <p class="sub u-s1">Deleting removes this slide from the TV immediately.</p>
+          <button type="button" class="danger" data-evt-click="50">Delete slide</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 1: SLIDES & BUILT-IN SLIDES (Phase 3 Unified Quiet Console) -->
+    <div id="pane-slides">
+      <div class="sec-head">
+        <h2>Slides &amp; rotation</h2>
+        <span id="slideBudgetBadge" class="pill idle">0 / 6 active</span>
       </div>
 
-      <div class="card" id="builtInSlidesCard">
-        <h2>Built-in Slides (1 slot each)</h2>
-        <div class="row">
-          <div>
-            <label>Islamic Calendar Slide</label>
-            <select id="calSlideEnabled">
-              <option value="false">Disabled</option>
-              <option value="true">Enabled</option>
-            </select>
+      <div class="inset-group">
+        <div class="inset-row">
+          <div class="row-main">
+            <div class="row-title">Main Prayer Schedule</div>
+            <div class="row-meta">Display duration on TV</div>
           </div>
-          <div>
-            <label>Calendar Duration</label>
-            <select id="calSlideDuration">
-              <option value="10">10s</option><option value="15">15s</option><option value="20">20s</option>
-              <option value="30">30s</option><option value="45">45s</option><option value="60">60s</option>
-            </select>
+          <span class="pin-badge">Pinned #1</span>
+        </div>
+        <div class="inset-row inset-row-block">
+          <div class="seg-ctrl" id="schedDurChips" role="group" aria-label="Prayer schedule duration">
+            <button type="button" class="chip" data-evt-click="8">30s</button>
+            <button type="button" class="chip" data-evt-click="9">60s</button>
+            <button type="button" class="chip" data-evt-click="10">90s</button>
+            <button type="button" class="chip" data-evt-click="11">120s</button>
           </div>
         </div>
-        <div class="row3 u-s7">
-          <div>
-            <label>Quran Verse Slide</label>
-            <select id="quranEnabled">
-              <option value="false">Disabled</option>
-              <option value="true">Enabled</option>
-            </select>
+        <div class="inset-row">
+          <div class="row-main">
+            <div class="row-title">Return to schedule after each slide</div>
+            <div id="cyclePreview" class="row-meta"></div>
           </div>
-          <div>
-            <label>Translation</label>
-            <select id="quranTrans">
-              <option value="true">Shown</option>
-              <option value="false">Arabic Only</option>
-            </select>
-          </div>
-          <div>
-            <label>Quran Duration</label>
-            <select id="quranDur">
-              <option value="10">10s</option><option value="15">15s</option><option value="20">20s</option>
-              <option value="30">30s</option><option value="45">45s</option><option value="60">60s</option>
-            </select>
-          </div>
+          <input id="returnToScheduleSelect" type="hidden" value="false" />
+          <span class="switch-hit">
+            <button type="button" class="switch-btn" role="switch" aria-checked="false" aria-label="Return to schedule after each slide" data-switch-for="returnToScheduleSelect" data-switch-instant="returnToSchedule"></button>
+          </span>
         </div>
-        <button data-evt-click="18">Save Built-in Slides</button>
+        <div id="rotationOrderList"></div>
       </div>
+      <div id="slidesList" class="hidden"></div>
+
+      <button type="button" class="u-s5" data-evt-click="45">+ Add slide</button>
+
+      <div class="sec-head u-s2-head">
+        <h2>Built-in slides</h2>
+      </div>
+      <div class="inset-group" id="builtInSlidesCard">
+        <div class="inset-row">
+          <div class="row-main">
+            <div class="row-title">Islamic Calendar</div>
+            <div class="row-meta">Upcoming Hijri dates (1 slot)</div>
+          </div>
+          <input id="calSlideEnabled" type="hidden" value="false" />
+          <span class="switch-hit">
+            <button type="button" class="switch-btn" role="switch" aria-checked="false" aria-label="Islamic Calendar slide" data-switch-for="calSlideEnabled"></button>
+          </span>
+        </div>
+        <div class="inset-row">
+          <div class="row-main"><div class="row-title">Calendar duration</div></div>
+          <select id="calSlideDuration" class="compact-select">
+            <option value="10">10s</option><option value="15">15s</option><option value="20">20s</option>
+            <option value="30">30s</option><option value="45">45s</option><option value="60">60s</option>
+          </select>
+        </div>
+        <div class="inset-row">
+          <div class="row-main">
+            <div class="row-title">Quran Verse</div>
+            <div class="row-meta">63 curated offline verses (1 slot)</div>
+          </div>
+          <input id="quranEnabled" type="hidden" value="false" />
+          <span class="switch-hit">
+            <button type="button" class="switch-btn" role="switch" aria-checked="false" aria-label="Quran Verse slide" data-switch-for="quranEnabled"></button>
+          </span>
+        </div>
+        <div class="inset-row">
+          <div class="row-main">
+            <div class="row-title">Show translation</div>
+            <div class="row-meta">Off shows Arabic text only</div>
+          </div>
+          <input id="quranTrans" type="hidden" value="true" />
+          <span class="switch-hit">
+            <button type="button" class="switch-btn" role="switch" aria-checked="true" aria-label="Show Quran translation" data-switch-for="quranTrans"></button>
+          </span>
+        </div>
+        <div class="inset-row">
+          <div class="row-main"><div class="row-title">Quran duration</div></div>
+          <select id="quranDur" class="compact-select">
+            <option value="10">10s</option><option value="15">15s</option><option value="20">20s</option>
+            <option value="30">30s</option><option value="45">45s</option><option value="60">60s</option>
+          </select>
+        </div>
+      </div>
+      <button type="button" class="secondary u-s5" data-evt-click="18">Save built-in slides</button>
     </div>
 
     <!-- TAB 2: FRIDAY JUMU'AH, IQAMAH & HIJRI -->
