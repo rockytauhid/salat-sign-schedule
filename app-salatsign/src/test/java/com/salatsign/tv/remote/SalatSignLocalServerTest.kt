@@ -41,6 +41,9 @@ import com.salatsign.tv.data.repository.ISettingsRepository
 import com.salatsign.tv.security.PinHasher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -394,7 +397,7 @@ class SalatSignLocalServerTest {
         val rawBody = statusResp.body.toString(StandardCharsets.UTF_8)
         val status = PhoneControllerJson.decode<StatusResponse>(rawBody)
         assertEquals("SalatSign", status.app)
-        assertEquals(1, status.apiVersion)
+        assertEquals(com.salatsign.tv.data.api.ApiConstants.API_VERSION, status.apiVersion)
         assertEquals(true, status.pinConfigured)
         assertTrue(status.deviceId.isNotBlank())
         assertEquals(1L, status.configVersion)
@@ -1034,7 +1037,17 @@ class SalatSignLocalServerTest {
                 )
             )
         )
-        val syncBytes = PhoneControllerJson.encode(syncPayload).toByteArray(StandardCharsets.UTF_8)
+        val (syncIv, syncCt) = com.salatsign.tv.security.PeerJoinCrypto.encryptGroupPayload(
+            PhoneControllerJson.encode(syncPayload).toByteArray(StandardCharsets.UTF_8),
+            joined.groupSecretHex
+        )
+        val syncBytes = PhoneControllerJson.encode(
+            com.salatsign.tv.data.api.EncryptedPeerSyncEnvelope(
+                encrypted = true,
+                ivBase64 = syncIv,
+                ciphertextBase64 = syncCt
+            )
+        ).toByteArray(StandardCharsets.UTF_8)
         val nonce = com.salatsign.tv.security.PeerHmacAuth.generateNonce()
         val sig = com.salatsign.tv.security.PeerHmacAuth.computeSignature(
             joined.groupSecretHex, "POST", "/api/v1/peer/sync", "tv-downstairs-1", selfDeviceId, now, nonce, syncBytes
@@ -1061,7 +1074,17 @@ class SalatSignLocalServerTest {
 
         // Review 5 R5-3: Older incoming version returns adopted=false without downgrading configVersion
         val stalePayload = syncPayload.copy(configVersion = 50L)
-        val staleBytes = PhoneControllerJson.encode(stalePayload).toByteArray(StandardCharsets.UTF_8)
+        val (staleIv, staleCt) = com.salatsign.tv.security.PeerJoinCrypto.encryptGroupPayload(
+            PhoneControllerJson.encode(stalePayload).toByteArray(StandardCharsets.UTF_8),
+            joined.groupSecretHex
+        )
+        val staleBytes = PhoneControllerJson.encode(
+            com.salatsign.tv.data.api.EncryptedPeerSyncEnvelope(
+                encrypted = true,
+                ivBase64 = staleIv,
+                ciphertextBase64 = staleCt
+            )
+        ).toByteArray(StandardCharsets.UTF_8)
         val staleNonce = com.salatsign.tv.security.PeerHmacAuth.generateNonce()
         val staleSig = com.salatsign.tv.security.PeerHmacAuth.computeSignature(
             joined.groupSecretHex, "POST", "/api/v1/peer/sync", "tv-downstairs-1", selfDeviceId, now, staleNonce, staleBytes
@@ -1580,6 +1603,163 @@ class SalatSignLocalServerTest {
             HttpRequest("POST", "/api/v1/settings", headers = mapOf("host" to "192.168.1.10:8088", "origin" to "http://192.168.1.10:8088"))
         )
         assertEquals(null, exactMatch)
+    }
+
+    @Test
+    fun plaintextPeerSyncIsRejectedAndLiteralCiphertextBase64SlideRoundTrips() = runBlocking {
+        val now = 1_700_000_000_000L
+        val (server, settingsRepo, _) = createServer(nowProvider = { now })
+        val secret = com.salatsign.tv.security.PeerHmacAuth.generateGroupSecretHex()
+        settingsRepo.setGroupSecretHex(secret)
+        val selfId = settingsRepo.ensureDeviceId()
+
+        val plainPayload = PeerSyncPayload(
+            originDeviceId = "peer-tv-2",
+            configVersion = 5L,
+            serverTimeEpochMillis = now,
+            settings = SettingsPatchRequest(mosqueName = "Masjid Test"),
+            slides = listOf(
+                SlideDto(
+                    id = "slide-lit",
+                    type = "TEXT",
+                    title = "Literal ciphertextBase64 test",
+                    body = "Body mentioning ciphertextBase64 text",
+                    durationSeconds = 15,
+                    enabled = true
+                )
+            )
+        )
+        val plainBytes = PhoneControllerJson.encode(plainPayload).toByteArray(StandardCharsets.UTF_8)
+        val nonce1 = com.salatsign.tv.security.PeerHmacAuth.generateNonce()
+        val sig1 = com.salatsign.tv.security.PeerHmacAuth.computeSignature(
+            secret, "POST", "/api/v1/peer/sync", "peer-tv-2", selfId, now, nonce1, plainBytes
+        )
+        val plainResp = server.handleRequest(
+            HttpRequest(
+                method = "POST",
+                path = "/api/v1/peer/sync",
+                headers = mapOf(
+                    com.salatsign.tv.security.PeerHmacAuth.HEADER_PEER_ID to "peer-tv-2",
+                    com.salatsign.tv.security.PeerHmacAuth.HEADER_TARGET_ID to selfId,
+                    com.salatsign.tv.security.PeerHmacAuth.HEADER_TIMESTAMP to now.toString(),
+                    com.salatsign.tv.security.PeerHmacAuth.HEADER_NONCE to nonce1,
+                    com.salatsign.tv.security.PeerHmacAuth.HEADER_SIGNATURE to sig1
+                ),
+                body = plainBytes
+            )
+        )
+        assertEquals(400, plainResp.statusCode)
+        assertTrue(String(plainResp.body).contains("encryption_required"))
+
+        // Encrypted payload containing literal "ciphertextBase64" inside a slide round-trips cleanly
+        val (iv, ct) = com.salatsign.tv.security.PeerJoinCrypto.encryptGroupPayload(plainBytes, secret)
+        val encBytes = PhoneControllerJson.encode(
+            com.salatsign.tv.data.api.EncryptedPeerSyncEnvelope(encrypted = true, ivBase64 = iv, ciphertextBase64 = ct)
+        ).toByteArray(StandardCharsets.UTF_8)
+        val nonce2 = com.salatsign.tv.security.PeerHmacAuth.generateNonce()
+        val sig2 = com.salatsign.tv.security.PeerHmacAuth.computeSignature(
+            secret, "POST", "/api/v1/peer/sync", "peer-tv-2", selfId, now, nonce2, encBytes
+        )
+        val encResp = server.handleRequest(
+            HttpRequest(
+                method = "POST",
+                path = "/api/v1/peer/sync",
+                headers = mapOf(
+                    com.salatsign.tv.security.PeerHmacAuth.HEADER_PEER_ID to "peer-tv-2",
+                    com.salatsign.tv.security.PeerHmacAuth.HEADER_TARGET_ID to selfId,
+                    com.salatsign.tv.security.PeerHmacAuth.HEADER_TIMESTAMP to now.toString(),
+                    com.salatsign.tv.security.PeerHmacAuth.HEADER_NONCE to nonce2,
+                    com.salatsign.tv.security.PeerHmacAuth.HEADER_SIGNATURE to sig2
+                ),
+                body = encBytes
+            )
+        )
+        assertEquals(200, encResp.statusCode)
+
+        // Wrong key fails HKDF-SHA256 + AES-GCM decryption
+        val wrongSecret = com.salatsign.tv.security.PeerHmacAuth.generateGroupSecretHex()
+        var failed = false
+        try {
+            com.salatsign.tv.security.PeerJoinCrypto.decryptGroupPayload(iv, ct, wrongSecret)
+        } catch (_: Exception) {
+            failed = true
+        }
+        assertTrue(failed)
+    }
+
+    @Test
+    fun concurrentWrongPasswordsCountAllFailuresAndDeviceIdChecksSinglePhone() = runBlocking {
+        val (server, _, _) = createServer()
+
+        val codeA = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.MANAGE)
+        val pairA = PhoneControllerJson.decode<com.salatsign.tv.data.api.PairExchangeResponse>(
+            String(server.handleRequest(HttpRequest("POST", "/api/v1/pair", body = """{"code":"${codeA.code}","deviceName":"Phone A"}""".toByteArray())).body)
+        )
+        assertEquals(
+            200,
+            server.handleRequest(
+                HttpRequest("POST", "/api/v1/auth/password", headers = mapOf("authorization" to "Bearer ${pairA.token}"), body = """{"newPassword":"PhoneASecret2026!"}""".toByteArray())
+            ).statusCode
+        )
+
+        val codeB = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.MANAGE)
+        val pairB = PhoneControllerJson.decode<com.salatsign.tv.data.api.PairExchangeResponse>(
+            String(server.handleRequest(HttpRequest("POST", "/api/v1/pair", body = """{"code":"${codeB.code}","deviceName":"Phone B"}""".toByteArray())).body)
+        )
+        assertEquals(
+            200,
+            server.handleRequest(
+                HttpRequest("POST", "/api/v1/auth/password", headers = mapOf("authorization" to "Bearer ${pairB.token}"), body = """{"newPassword":"PhoneBSecret2026!"}""".toByteArray())
+            ).statusCode
+        )
+
+        // Passing Phone A's deviceId with Phone B's password MUST fail (verifies only Phone A)
+        val crossDeviceResp = server.handleRequest(
+            HttpRequest(
+                method = "POST",
+                path = "/api/v1/auth",
+                remoteAddress = "192.168.1.77",
+                body = """{"password":"PhoneBSecret2026!","deviceId":"${pairA.deviceId}"}""".toByteArray()
+            )
+        )
+        assertEquals(401, crossDeviceResp.statusCode)
+
+        // 4 concurrent wrong-password attempts from a fresh IP all reserve their failures upfront -> 5th is 429
+        val results = coroutineScope {
+            (1..4).map {
+                async(Dispatchers.Default) {
+                    server.handleRequest(
+                        HttpRequest(
+                            method = "POST",
+                            path = "/api/v1/auth",
+                            remoteAddress = "192.168.1.88",
+                            body = """{"password":"WrongPass9999!","deviceId":"${pairA.deviceId}"}""".toByteArray()
+                        )
+                    ).statusCode
+                }
+            }.map { it.await() }
+        }
+        assertEquals(listOf(401, 401, 401, 401), results)
+
+        // 5th attempt triggers lockout (returns 401 with 0 attempts remaining), 6th is 429 locked_out
+        val fifth = server.handleRequest(
+            HttpRequest(
+                method = "POST",
+                path = "/api/v1/auth",
+                remoteAddress = "192.168.1.88",
+                body = """{"password":"WrongPass9999!","deviceId":"${pairA.deviceId}"}""".toByteArray()
+            )
+        )
+        assertEquals(401, fifth.statusCode)
+        val sixth = server.handleRequest(
+            HttpRequest(
+                method = "POST",
+                path = "/api/v1/auth",
+                remoteAddress = "192.168.1.88",
+                body = """{"password":"WrongPass9999!","deviceId":"${pairA.deviceId}"}""".toByteArray()
+            )
+        )
+        assertEquals(429, sixth.statusCode)
     }
 
     @Test

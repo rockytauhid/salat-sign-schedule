@@ -293,7 +293,9 @@ async function loadAll() {
     document.getElementById('mosqueSubtitle').value = d.mosqueSubtitle || '';
     document.getElementById('mosqueIconPreset').value = d.mosqueIconPreset || 'DOME_CRESCENT';
     document.getElementById('mosqueFontPreset').value = d.mosqueFontPreset || 'MODERN_SANS';
-    document.getElementById('appLanguage').value = (d.appLanguage === 'ID') ? 'ID' : 'EN';
+    const appLang = (d.appLanguage === 'ID') ? 'ID' : 'EN';
+    document.getElementById('appLanguage').value = appLang;
+    document.documentElement.lang = (appLang === 'ID') ? 'id' : 'en';
     document.getElementById('themeMode').value = d.themeMode || 'ALWAYS_DARK';
     document.getElementById('is24Hour').value = String(!!d.is24HourFormat);
     document.getElementById('showArabic').value = String(d.showArabicPrayerNames !== false);
@@ -898,6 +900,31 @@ function setSlideSheetMode(mode) {
   imgBtn.setAttribute('aria-selected', String(isImg));
 }
 
+let lastSheetOpener = null;
+function getFocusableIn(container) {
+  return Array.from(
+    container.querySelectorAll('button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+  ).filter(el => el.offsetParent !== null);
+}
+function showSheetBackdrop(backdropId) {
+  lastSheetOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const backdrop = document.getElementById(backdropId);
+  if (!backdrop) return;
+  backdrop.classList.remove('hidden');
+  const sheet = backdrop.querySelector('.sheet') || backdrop;
+  const focusables = getFocusableIn(sheet);
+  if (focusables.length) focusables[0].focus();
+}
+function hideSheetBackdrop(backdropId) {
+  const backdrop = document.getElementById(backdropId);
+  if (!backdrop || backdrop.classList.contains('hidden')) return;
+  backdrop.classList.add('hidden');
+  if (lastSheetOpener && document.contains(lastSheetOpener)) {
+    lastSheetOpener.focus();
+  }
+  lastSheetOpener = null;
+}
+
 function openAddSlideSheet(mode) {
   cancelEditSlide();
   document.getElementById('editingImgSlideId').value = '';
@@ -911,11 +938,11 @@ function openAddSlideSheet(mode) {
   document.getElementById('slideSheetModeToggle').classList.remove('hidden');
   document.getElementById('textFormHeading').textContent = 'Add slide';
   setSlideSheetMode(mode === 'image' ? 'image' : 'text');
-  document.getElementById('slideSheetBackdrop').classList.remove('hidden');
+  showSheetBackdrop('slideSheetBackdrop');
 }
 
 function closeSlideSheet() {
-  document.getElementById('slideSheetBackdrop').classList.add('hidden');
+  hideSheetBackdrop('slideSheetBackdrop');
 }
 
 function openSlideMenu(slideObj) {
@@ -924,7 +951,7 @@ function openSlideMenu(slideObj) {
   if (titleEl) titleEl.textContent = slideObj.title || '(Untitled)';
   document.getElementById('announcementMenuBody').classList.remove('hidden');
   document.getElementById('builtInMenuBody').classList.add('hidden');
-  document.getElementById('slideMenuBackdrop').classList.remove('hidden');
+  showSheetBackdrop('slideMenuBackdrop');
 }
 
 function renderIslamicEvents() {
@@ -978,12 +1005,12 @@ function openBuiltInMenu(slotKey) {
   document.getElementById('quranOptionsGroup').classList.toggle('hidden', isCal);
   if (isCal) renderIslamicEvents();
   syncAllSwitches();
-  document.getElementById('slideMenuBackdrop').classList.remove('hidden');
+  showSheetBackdrop('slideMenuBackdrop');
 }
 
 function closeSlideMenu() {
   menuSlideTarget = null;
-  document.getElementById('slideMenuBackdrop').classList.add('hidden');
+  hideSheetBackdrop('slideMenuBackdrop');
 }
 
 let textRows = [{ text: '', align: 'CENTER', fontSize: 'MEDIUM' }];
@@ -1149,7 +1176,7 @@ function startEditSlide(s) {
     if (imgLbl) imgLbl.textContent = 'Replace image (optional, JPG/PNG/WebP)';
     document.getElementById('saveImgSlideBtn').textContent = 'Save changes';
     setSlideSheetMode('image');
-    document.getElementById('slideSheetBackdrop').classList.remove('hidden');
+    showSheetBackdrop('slideSheetBackdrop');
     return;
   }
   document.getElementById('editingImgSlideId').value = '';
@@ -1168,7 +1195,7 @@ function startEditSlide(s) {
   renderTextRows();
   document.getElementById('slideDuration').value = String([10,15,20,30,45,60].includes(s.durationSeconds) ? s.durationSeconds : 15);
   setSlideSheetMode('text');
-  document.getElementById('slideSheetBackdrop').classList.remove('hidden');
+  showSheetBackdrop('slideSheetBackdrop');
 }
 
 function cancelEditSlide() {
@@ -1791,9 +1818,26 @@ document.addEventListener('change', (e) => {
   else if (target.closest('#tvIdentityCard') && (target.id === 'tvDeviceName' || target.id === 'tvRoomGroup')) markPaneDirty('notice');
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    closeSlideSheet();
-    closeSlideMenu();
+  const openBackdrops = Array.from(document.querySelectorAll('.sheet-backdrop:not(.hidden)'));
+  if (e.key === 'Escape' && openBackdrops.length) {
+    openBackdrops.forEach(b => hideSheetBackdrop(b.id));
+    menuSlideTarget = null;
+    return;
+  }
+  if (e.key === 'Tab' && openBackdrops.length) {
+    const activeBackdrop = openBackdrops[openBackdrops.length - 1];
+    const sheet = activeBackdrop.querySelector('.sheet') || activeBackdrop;
+    const focusables = getFocusableIn(sheet);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
   }
 });
 window.addEventListener('beforeunload', (e) => {

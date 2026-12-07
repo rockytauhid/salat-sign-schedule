@@ -16,7 +16,7 @@ Every audio asset bundled with the application **must** be listed here with veri
 - **Performer / Artist:** Sheikh Mishary Rashid Alafasy (Kuwait)
 - **Status:** **SHIPPED BUILT-IN STANDARD ADHAN** (`AdhanAudioType.DEFAULT_STANDARD`, opted-in per prayer; fresh installs default to `SILENT`)
 - **Source / Origin:** `Mishary_Rashid_Alafasy_2_-_Kuwait_(مشاري_راشد_العفاسي_-_الكويت).mp3` from https://github.com/Kiwifu/adhan-mp3
-- **License:** Unspecified upstream (bundled directly by repository owner decision; verify redistribution rights before public store submission)
+- **License:** Unspecified upstream. Permission requested from the reciter's side at `ai@alafasy.co` (date to be confirmed by owner); reply pending; bundled at the owner's decision. Not licensed under GPL-3.0.
 - **Date Added:** 2026-12-06
 - **Modifications:** Stripped metadata (`-map_metadata -1`), two-pass EBU R128 loudness normalized (`-16 LUFS`, `-1.5 dBTP`), transcoded to 44.1 kHz OGG Vorbis (`libvorbis -q:a 4`)
 - **Attribution Line:** Mishary Rashid Alafasy — Kuwait Adhan
@@ -31,7 +31,7 @@ Every audio asset bundled with the application **must** be listed here with veri
 - **Performer / Artist:** Sheikh Mishary Rashid Alafasy (Fajr Kuwait — includes *As-salatu khayrum minan-nawm*)
 - **Status:** **SHIPPED BUILT-IN FAJR ADHAN** (`AdhanAudioType.DEFAULT_SUBUH`, opted-in for Fajr; fresh installs default to `SILENT`)
 - **Source / Origin:** `Mishary_Rashid_Alafasy_4_-_Fajr_Kuwait_(مشاري_راشد_العفاسي_-_فجر_الكويت).mp3` from https://github.com/Kiwifu/adhan-mp3
-- **License:** Unspecified upstream (bundled directly by repository owner decision; verify redistribution rights before public store submission)
+- **License:** Unspecified upstream. Permission requested from the reciter's side at `ai@alafasy.co` (date to be confirmed by owner); reply pending; bundled at the owner's decision. Not licensed under GPL-3.0.
 - **Date Added:** 2026-12-06
 - **Modifications:** Stripped metadata (`-map_metadata -1`), two-pass EBU R128 loudness normalized (`-16 LUFS`, `-1.5 dBTP`), transcoded to 44.1 kHz OGG Vorbis (`libvorbis -q:a 4`)
 - **Attribution Line:** Mishary Rashid Alafasy — Fajr Kuwait Adhan
@@ -84,6 +84,9 @@ All bundled adhan audio files must satisfy the following licensing policy — ac
 - **"Free for personal use"** licenses — does not grant application redistribution rights.
 - **Stock audio libraries with restrictive site-specific terms** (Pixabay, Mixkit, Zapsplat, Artlist, Freesound non-commercial) — their terms forbid redistributing raw sound files in public code repositories.
 - **YouTube or web rips without explicit written copyright license** (e.g. `Kiwifu/adhan-mp3` repository on GitHub) — prohibited from inclusion in this repository.
+
+### Release Checklist (Play Store Gate):
+- **Re-check the audio reply before Play Store submission; if still unanswered, owner decides whether to ship, replace or remove.**
 
 ### Fallback Strategy (Release Guarantee):
 If properly licensed recordings are not delivered by human task H1 prior to Google Play submission, SalatSign will ship **quiet by default**:

@@ -28,6 +28,9 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
 
+      - name: Lint Phone Controller JS (ESLint)
+        run: npx --yes eslint@9 app-salatsign/src/main/assets/phone_controller/app.js
+
       - name: Run Spotless, Unit Tests, Roborazzi & Lint across all modules
         run: |
           chmod +x gradlew

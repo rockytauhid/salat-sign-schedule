@@ -9,8 +9,14 @@ package com.salatsign.tv.data.api
 object ApiConstants {
     /**
      * API Protocol Version for remote TV administration and phone controller communication.
+     * Bumped to 2 when AES-256-GCM HKDF-SHA256 peer sync encryption became mandatory.
      */
-    const val API_VERSION: Int = 1
+    const val API_VERSION: Int = 2
+
+    /**
+     * Peer-to-peer sync envelope version (all TVs in a Multi-TV group must be updated together).
+     */
+    const val PEER_SYNC_VERSION: Int = 2
 
     /**
      * Default network port for the local TV management service (planned).

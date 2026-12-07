@@ -43,11 +43,12 @@ Displays your custom Mosque Name, Subtitle/Tagline, and custom Mosque Logo (impo
 
 6. Browser-Based Local Phone Controller & Multi-TV Groups
 • Manage slides, Jumu'ah, Iqamah, Silent Screen, and Urgent Notices from any phone or laptop browser on the mosque Wi-Fi—no companion app to install.
-• QR/code device pairing with Manage & Notify roles, instant revocation, and signed TV-to-TV group sync.
+• QR/code device pairing with per-phone passwords, instant revocation, and encrypted, HMAC-signed TV-to-TV group sync.
 
-7. Kiosk Protection & Admin PIN
+7. Kiosk Protection, Admin PIN & Languages
 • Keeps the TV screen awake (FLAG_KEEP_SCREEN_ON) with optional Always-On boot launch.
 • Hidden Admin Access (Menu key or 3-second OK hold) protected by a PBKDF2-hashed Admin PIN with progressive lockout and 2-minute inactivity auto-close.
+• Available in English and Bahasa Indonesia (plus Arabic Quran & optional Arabic prayer labels).
 
 Built for 10-foot viewing with overscan-safe margins and full D-pad remote control navigation.
 ```

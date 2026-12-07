@@ -336,13 +336,12 @@ class PeerSyncClient(
                     error("Unauthenticated or tampered peer response from ${peer.deviceId}")
                 }
                 val rawResp = respBytes.toString(StandardCharsets.UTF_8)
-                if (rawResp.contains("\"ciphertextBase64\"")) {
-                    val env = PhoneControllerJson.decode<EncryptedPeerSyncEnvelope>(rawResp)
-                    val plain = PeerJoinCrypto.decryptGroupPayload(env.ivBase64, env.ciphertextBase64, groupSecretHex)
-                    PhoneControllerJson.decode<PeerSyncPayload>(plain.toString(StandardCharsets.UTF_8))
-                } else {
-                    PhoneControllerJson.decode<PeerSyncPayload>(rawResp)
+                val env = PhoneControllerJson.decode<EncryptedPeerSyncEnvelope>(rawResp)
+                if (!env.encrypted || env.ivBase64.isBlank() || env.ciphertextBase64.isBlank()) {
+                    error("Peer returned unencrypted sync payload (encryption_required); update all TVs in the group.")
                 }
+                val plain = PeerJoinCrypto.decryptGroupPayload(env.ivBase64, env.ciphertextBase64, groupSecretHex)
+                PhoneControllerJson.decode<PeerSyncPayload>(plain.toString(StandardCharsets.UTF_8))
             } finally {
                 conn.disconnect()
             }

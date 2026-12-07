@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rocky Adam Tauhid and SalatSign contributors
 
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.salatsign.android.application)
     alias(libs.plugins.salatsign.android.compose)
     alias(libs.plugins.roborazzi)
+}
+
+val versionProps = Properties().apply {
+    rootProject.file("version.properties").inputStream().use { load(it) }
 }
 
 roborazzi {
@@ -16,8 +22,8 @@ android {
 
     defaultConfig {
         applicationId = "com.salatschedule.tv"
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = versionProps.getProperty("salatschedule.versionCode").toInt()
+        versionName = versionProps.getProperty("salatschedule.versionName")
     }
 
     configureSalatReleaseSigning(

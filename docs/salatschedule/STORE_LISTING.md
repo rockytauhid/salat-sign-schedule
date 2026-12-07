@@ -43,7 +43,7 @@ Accurately calculates daily prayer times (Fajr, Dhuhr, Asr, Maghrib, Isha) and S
 • Adhan Playback & Preview: Ships silent by default. Choose the built-in Fajr Adhan (Special) or Standard Adhan, the Beep-Beep alert, or import your preferred Adhan audio files (.mp3, .wav, .m4a, .ogg) from a USB drive or local TV storage per prayer, and preview them in Settings with Test Adhan Audio. Adhan playback pauses other media apps and follows your TV remote's volume (a muted TV remains silent).
 
 6. Designed for Android TV
-10-foot high-contrast UI, overscan-safe margins, 12/24-hour clock format (12-hour default), Dark, Light, or Auto Day/Night themes, and English, Indonesian, and Arabic support.
+10-foot high-contrast UI, overscan-safe margins, 12/24-hour clock format (12-hour default), Dark, Light, or Auto Day/Night themes, and English and Bahasa Indonesia UI (plus Arabic Quran & optional Arabic prayer labels).
 ```
 
 ---

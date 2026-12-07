@@ -227,31 +227,53 @@ object PeerJoinCrypto {
         return cipher.doFinal(ciphertext)
     }
 
+    private val PEER_SYNC_HKDF_SALT = "salatsign-peer-sync-salt-v2".toByteArray(StandardCharsets.UTF_8)
+    private val PEER_SYNC_HKDF_INFO = "salatsign-peer-sync-aes-256-gcm-v2".toByteArray(StandardCharsets.UTF_8)
+    private val PEER_SYNC_GCM_AAD = "salatsign-peer-sync-v2".toByteArray(StandardCharsets.UTF_8)
+
     /**
-     * Encrypts a Multi-TV peer sync payload using AES-256-GCM with a key derived from [groupSecretHex],
-     * so per-phone PBKDF2 password hashes and mosque settings never cross Wi-Fi in cleartext.
+     * RFC 5869 HKDF-SHA256 (extract + single-block expand, up to 32 bytes).
+     */
+    fun hkdfSha256(ikm: ByteArray, salt: ByteArray, info: ByteArray, lengthBytes: Int = 32): ByteArray {
+        require(lengthBytes in 1..32) { "HKDF length must be 1..32 bytes" }
+        val extractMac = Mac.getInstance("HmacSHA256")
+        extractMac.init(SecretKeySpec(salt, "HmacSHA256"))
+        val prk = extractMac.doFinal(ikm)
+
+        val expandMac = Mac.getInstance("HmacSHA256")
+        expandMac.init(SecretKeySpec(prk, "HmacSHA256"))
+        expandMac.update(info)
+        expandMac.update(1.toByte())
+        return expandMac.doFinal().copyOf(lengthBytes)
+    }
+
+    /**
+     * Encrypts a Multi-TV peer sync payload using AES-256-GCM with an HKDF-SHA256 key derived from
+     * [groupSecretHex], so per-phone PBKDF2 password hashes and mosque settings never cross Wi-Fi in cleartext.
      */
     fun encryptGroupPayload(plaintext: ByteArray, groupSecretHex: String): Pair<String, String> {
-        val aesKey = MessageDigest.getInstance("SHA-256")
-            .digest("salatsign-peer-sync-aes-v1:$groupSecretHex".toByteArray(StandardCharsets.UTF_8))
+        val secretBytes = PinHasher.hexToBytes(groupSecretHex)
+        require(secretBytes.isNotEmpty()) { "Group secret is empty" }
+        val aesKey = hkdfSha256(secretBytes, PEER_SYNC_HKDF_SALT, PEER_SYNC_HKDF_INFO, 32)
         val iv = ByteArray(GCM_IV_BYTES)
         secureRandom.nextBytes(iv)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(aesKey, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
-        cipher.updateAAD("salatsign-peer-sync-v1".toByteArray(StandardCharsets.UTF_8))
+        cipher.updateAAD(PEER_SYNC_GCM_AAD)
         val ct = cipher.doFinal(plaintext)
         return Base64.getEncoder().encodeToString(iv) to Base64.getEncoder().encodeToString(ct)
     }
 
     fun decryptGroupPayload(ivBase64: String, ciphertextBase64: String, groupSecretHex: String): ByteArray {
-        val aesKey = MessageDigest.getInstance("SHA-256")
-            .digest("salatsign-peer-sync-aes-v1:$groupSecretHex".toByteArray(StandardCharsets.UTF_8))
+        val secretBytes = PinHasher.hexToBytes(groupSecretHex)
+        require(secretBytes.isNotEmpty()) { "Group secret is empty" }
+        val aesKey = hkdfSha256(secretBytes, PEER_SYNC_HKDF_SALT, PEER_SYNC_HKDF_INFO, 32)
         val iv = Base64.getDecoder().decode(ivBase64)
         require(iv.size == GCM_IV_BYTES) { "Invalid GCM IV length" }
         val ct = Base64.getDecoder().decode(ciphertextBase64)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(aesKey, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
-        cipher.updateAAD("salatsign-peer-sync-v1".toByteArray(StandardCharsets.UTF_8))
+        cipher.updateAAD(PEER_SYNC_GCM_AAD)
         return cipher.doFinal(ct)
     }
 

@@ -517,9 +517,10 @@ data class PeerSyncPayload(
 
 @Serializable
 data class EncryptedPeerSyncEnvelope(
-    val encrypted: Boolean = true,
-    val ivBase64: String,
-    val ciphertextBase64: String
+    val encrypted: Boolean = false,
+    val syncVersion: Int = ApiConstants.PEER_SYNC_VERSION,
+    val ivBase64: String = "",
+    val ciphertextBase64: String = ""
 )
 
 @Serializable

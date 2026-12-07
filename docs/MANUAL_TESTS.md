@@ -281,7 +281,8 @@ This document tracks test cases that require real Android TV hardware or emulato
 - Two Android TV emulators (or physical Google TV devices) running **API 34 or newer** on the same virtual/LAN network, both running **SalatSign** with a custom Admin PIN set.
 
 ### Test Procedure
-1. **Multi-TV Group Join & Push on API 34+ (`P1-1`):**
+1. **Multi-TV Group Join & Push on API 34+ (`P1-1`, `Task 1`):**
+   - Note: All TVs in a Multi-TV group must be updated together to `API_VERSION = 2` (encrypted HKDF-SHA256 + AES-256-GCM sync is mandatory; plaintext sync is rejected with `400 encryption_required`).
    - On TV A, open Settings → PIN & Remote → Multi-TV Group and generate an 8-character join code.
    - On TV B, join TV A using its LAN IP/port and join code.
    - **Verify:** Join succeeds with zero `CLEARTEXT communication not permitted` errors in `logcat`.
@@ -304,9 +305,10 @@ This document tracks test cases that require real Android TV hardware or emulato
 2. **Sign Out vs. Password Re-Sign-In:**
    - Tap **Sign Out** on Phone A -> **Verify:** Phone A remains listed in TV Settings → Paired Devices.
    - Sign back in using Phone A's password (either on the same TV or a linked peer TV's IP) -> **Verify:** Phone A logs in as `(This phone)` with its name intact.
-3. **Revoke Removes Phone & Password:**
+3. **Revoke Removes Phone & Password (and Forgotten Password Recovery):**
    - Revoke Phone A from TV Settings (or from Phone B under **TVs → Paired phones**).
    - **Verify:** Phone A's active session is rejected (`401`) on next action, attempting to sign back in with Phone A's password fails, and Phone B continues working with its own password.
+   - **Forgotten password recovery:** If a phone's password is forgotten, open **Settings → PIN & Remote** on the TV, revoke that phone, and pair it again via QR code to set a fresh password.
 4. **Offline / Timeout Feedback:**
    - With the Phone Controller open, switch the phone off mosque Wi-Fi (or stop Phone Controller on the TV) and tap any action.
    - **Verify:** Within 8 seconds, the status dot turns offline and a clear `"Can't reach the TV"` / timeout toast appears (does not silently hang or falsely claim session revoked).

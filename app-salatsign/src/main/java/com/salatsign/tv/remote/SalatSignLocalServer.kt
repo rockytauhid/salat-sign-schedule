@@ -209,6 +209,7 @@ class SalatSignLocalServer(
         private const val LOCKOUT_STALE_PRUNE_MILLIS = 60 * 60 * 1000L
         private const val GLOBAL_PIN_LOCKOUT_THRESHOLD = 30
         private const val GLOBAL_PIN_LOCKOUT_MILLIS = 5 * 60 * 1000L
+        private const val MAX_PASSWORD_FALLBACK_CANDIDATES = 3
         internal const val MAX_ROTATION_RETRY_ATTEMPTS = 6
 
         private val defaultJvmWebAssetProvider: () -> ByteArray = {
@@ -1462,17 +1463,29 @@ class SalatSignLocalServer(
 
                 method == "POST" && path == "/api/v1/peer/sync" -> {
                     val rawBody = req.body.toString(StandardCharsets.UTF_8)
-                    val incoming = if (rawBody.contains("\"ciphertextBase64\"")) {
-                        val env = PhoneControllerJson.decode<EncryptedPeerSyncEnvelope>(rawBody)
-                        val plain = PeerJoinCrypto.decryptGroupPayload(env.ivBase64, env.ciphertextBase64, settings.groupSecretHex)
-                        PhoneControllerJson.decode<PeerSyncPayload>(plain.toString(StandardCharsets.UTF_8))
+                    val env = runCatching { PhoneControllerJson.decode<EncryptedPeerSyncEnvelope>(rawBody) }.getOrNull()
+                    if (env == null || !env.encrypted || env.ivBase64.isBlank() || env.ciphertextBase64.isBlank()) {
+                        errorResponse(
+                            400, "Bad Request",
+                            "encryption_required",
+                            "Encrypted peer sync payload required. Update all TVs in the group to the same version."
+                        )
                     } else {
-                        PhoneControllerJson.decode<PeerSyncPayload>(rawBody)
+                        val incoming = try {
+                            val plain = PeerJoinCrypto.decryptGroupPayload(env.ivBase64, env.ciphertextBase64, settings.groupSecretHex)
+                            PhoneControllerJson.decode<PeerSyncPayload>(plain.toString(StandardCharsets.UTF_8))
+                        } catch (_: Exception) {
+                            return errorResponse(
+                                400, "Bad Request",
+                                "decryption_failed",
+                                "Could not decrypt peer sync payload. Verify group secret and app version on all TVs."
+                            )
+                        }
+                        val knownPeer = settings.peerTvs.firstOrNull { it.deviceId == senderPeerId }
+                            ?: settings.peerTvs.firstOrNull { it.deviceId == incoming.originDeviceId }
+                        val ack = applyIncomingPeerSync(incoming, settings, authenticatedPeer = knownPeer)
+                        typedJsonResponse(200, "OK", ack)
                     }
-                    val knownPeer = settings.peerTvs.firstOrNull { it.deviceId == senderPeerId }
-                        ?: settings.peerTvs.firstOrNull { it.deviceId == incoming.originDeviceId }
-                    val ack = applyIncomingPeerSync(incoming, settings, authenticatedPeer = knownPeer)
-                    typedJsonResponse(200, "OK", ack)
                 }
 
                 method == "POST" && path == "/api/v1/peer/notice" -> {
@@ -2128,7 +2141,17 @@ class SalatSignLocalServer(
             )
         }
 
-        val lockoutResponse = authMutex.withLock {
+        if (!PinHasher.validateWebPasswordFormat(enteredPassword)) {
+            return errorResponse(
+                400, "Bad Request",
+                "invalid_password",
+                "Password must be at least ${PinHasher.MIN_WEB_PASSWORD_LENGTH} characters."
+            )
+        }
+
+        // Check lockout and reserve this attempt up front inside authMutex so concurrent requests
+        // from the same IP cannot race past the lockout threshold before PBKDF2 finishes.
+        val reserved = authMutex.withLock {
             if (globalRemoteLockedUntilEpochMillis > now) {
                 val remainingSeconds = (((globalRemoteLockedUntilEpochMillis - now) + 999L) / 1000L).toInt()
                 return@withLock typedJsonResponse(
@@ -2138,7 +2161,7 @@ class SalatSignLocalServer(
                         message = "Remote login temporarily locked. Try again in $remainingSeconds seconds.",
                         remainingSeconds = remainingSeconds
                     )
-                )
+                ) to 0
             }
             val ipState = remoteLockoutByIp[req.remoteAddress] ?: RemotePinLockoutState()
             if (now < ipState.lockedUntilEpochMillis) {
@@ -2150,30 +2173,37 @@ class SalatSignLocalServer(
                         message = "Remote login locked. Try again in $remainingSeconds seconds.",
                         remainingSeconds = remainingSeconds
                     )
-                )
+                ) to 0
             }
-            null
-        }
-        if (lockoutResponse != null) return lockoutResponse
-
-        if (!PinHasher.validateWebPasswordFormat(enteredPassword)) {
-            return errorResponse(
-                400, "Bad Request",
-                "invalid_password",
-                "Password must be at least ${PinHasher.MIN_WEB_PASSWORD_LENGTH} characters."
+            val lockout = PinHasher.calculateLockout(ipState.failedAttempts, now)
+            remoteLockoutByIp[req.remoteAddress] = RemotePinLockoutState(
+                failedAttempts = lockout.newFailedAttempts,
+                lockedUntilEpochMillis = lockout.lockedUntilEpochMillis,
+                lastAttemptEpochMillis = now
             )
+            globalRemoteFailedAttempts++
+            if (globalRemoteFailedAttempts >= GLOBAL_PIN_LOCKOUT_THRESHOLD) {
+                globalRemoteLockedUntilEpochMillis = now + GLOBAL_PIN_LOCKOUT_MILLIS
+                globalRemoteFailedAttempts = 0
+            }
+            val left = (PinHasher.MAX_FAILED_ATTEMPTS_BEFORE_LOCK - lockout.newFailedAttempts).coerceAtLeast(0)
+            null to left
         }
+        reserved.first?.let { return it }
+        val attemptsLeft = reserved.second
 
-        val orderedCandidates = if (preferredDeviceId.isNotBlank()) {
-            val preferred = activeWithPassword.filter { it.deviceId == preferredDeviceId }
-            val others = activeWithPassword.filterNot { it.deviceId == preferredDeviceId }
-            preferred + others
+        // When the browser supplies its remembered deviceId, verify only that device (1 PBKDF2 hash).
+        // Only fall back to a capped multi-device scan when no deviceId was sent.
+        val candidates = if (preferredDeviceId.isNotBlank()) {
+            activeWithPassword.filter { it.deviceId == preferredDeviceId }
         } else {
             activeWithPassword
+                .sortedByDescending { it.lastSeenAtEpochMillis }
+                .take(MAX_PASSWORD_FALLBACK_CANDIDATES)
         }
 
         // Run PBKDF2 verification outside authMutex so slow TV CPUs don't block other LAN requests
-        val matched = orderedCandidates.firstOrNull { dev ->
+        val matched = candidates.firstOrNull { dev ->
             PinHasher.verifyWebPassword(
                 enteredPassword = enteredPassword,
                 saltHex = dev.passwordSaltHex,
@@ -2203,21 +2233,6 @@ class SalatSignLocalServer(
             )
         }
 
-        val attemptsLeft = authMutex.withLock {
-            val ipState = remoteLockoutByIp[req.remoteAddress] ?: RemotePinLockoutState()
-            val lockout = PinHasher.calculateLockout(ipState.failedAttempts, now)
-            remoteLockoutByIp[req.remoteAddress] = RemotePinLockoutState(
-                failedAttempts = lockout.newFailedAttempts,
-                lockedUntilEpochMillis = lockout.lockedUntilEpochMillis,
-                lastAttemptEpochMillis = now
-            )
-            globalRemoteFailedAttempts++
-            if (globalRemoteFailedAttempts >= GLOBAL_PIN_LOCKOUT_THRESHOLD) {
-                globalRemoteLockedUntilEpochMillis = now + GLOBAL_PIN_LOCKOUT_MILLIS
-                globalRemoteFailedAttempts = 0
-            }
-            (PinHasher.MAX_FAILED_ATTEMPTS_BEFORE_LOCK - lockout.newFailedAttempts).coerceAtLeast(0)
-        }
         return typedJsonResponse(
             401, "Unauthorized",
             ApiErrorResponse(
