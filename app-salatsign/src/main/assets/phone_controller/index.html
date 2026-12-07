@@ -23,10 +23,10 @@
   <div id="loginCard" class="card">
     <div id="webPasswordLoginSection" class="hidden">
       <h2>Sign In</h2>
-      <p class="sub u-s1">Enter your mosque Web Password to access this TV.</p>
+      <p class="sub u-s1">Enter your paired phone’s password to access this TV.</p>
       <form id="webPasswordLoginForm">
-        <input type="text" name="username" value="salatsign-admin" autocomplete="username" class="hidden" aria-hidden="true" tabindex="-1" />
-        <label for="webPasswordInput">Web Password</label>
+        <input type="text" name="username" value="salatsign-phone" autocomplete="username" class="hidden" aria-hidden="true" tabindex="-1" />
+        <label for="webPasswordInput">Password</label>
         <input id="webPasswordInput" type="password" autocomplete="current-password" minlength="8" maxlength="128" placeholder="8+ characters" />
         <button type="submit">Sign In</button>
       </form>
@@ -43,15 +43,15 @@
   </div>
 
   <div id="setupPasswordCard" class="card hidden">
-    <h2>Set Web Password</h2>
-    <p class="sub u-s1">Required before continuing. Create an 8+ character password so you can sign back in from any browser or TV without scanning the QR code again.</p>
+    <h2>Set Password</h2>
+    <p class="sub u-s1">Required before continuing. Create an 8+ character password for this phone so you can sign back in without scanning the QR code again.</p>
     <form id="setupPasswordForm">
-      <input type="text" name="username" value="salatsign-admin" autocomplete="username" class="hidden" aria-hidden="true" tabindex="-1" />
-      <label for="setupNewPassword">New Web Password (8+ characters)</label>
+      <input type="text" name="username" value="salatsign-phone" autocomplete="username" class="hidden" aria-hidden="true" tabindex="-1" />
+      <label for="setupNewPassword">Password (8+ characters)</label>
       <input id="setupNewPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="At least 8 characters" />
-      <label for="setupConfirmPassword">Confirm Web Password</label>
+      <label for="setupConfirmPassword">Confirm Password</label>
       <input id="setupConfirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Re-enter password" />
-      <button type="submit">Save Web Password</button>
+      <button type="submit">Set Password</button>
     </form>
   </div>
 
@@ -526,24 +526,24 @@
         </div>
         <div class="inset-group inset-pad">
           <div id="pairedDevicesList"></div>
-          <p class="sub u-s5">Sign Out only clears this browser. Use Revoke to permanently remove a phone’s access across all linked TVs.</p>
+          <p class="sub u-s5">Sign Out only clears this browser. Revoke removes the phone and its password across all linked TVs.</p>
         </div>
       </div>
 
       <div id="webPasswordSection" class="hidden">
         <div class="section-divider"></div>
         <div class="sec-head">
-          <h2>Web Password</h2>
+          <h2>This phone’s password</h2>
         </div>
         <form id="changePasswordForm" class="inset-group inset-pad">
-          <input type="text" name="username" value="salatsign-admin" autocomplete="username" class="hidden" aria-hidden="true" tabindex="-1" />
-          <label for="curWebPassword" class="u-s3">Current Web Password</label>
+          <input type="text" name="username" value="salatsign-phone" autocomplete="username" class="hidden" aria-hidden="true" tabindex="-1" />
+          <label for="curWebPassword" class="u-s3">Current Password</label>
           <input id="curWebPassword" type="password" autocomplete="current-password" maxlength="128" placeholder="Current password" />
-          <label for="newWebPassword">New Web Password (8+ characters)</label>
+          <label for="newWebPassword">New Password (8+ characters)</label>
           <input id="newWebPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="At least 8 characters" />
-          <label for="confirmWebPassword">Confirm New Web Password</label>
+          <label for="confirmWebPassword">Confirm New Password</label>
           <input id="confirmWebPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Re-enter new password" />
-          <button type="submit" class="secondary">Update Web Password</button>
+          <button type="submit" class="secondary">Set Password</button>
         </form>
       </div>
 

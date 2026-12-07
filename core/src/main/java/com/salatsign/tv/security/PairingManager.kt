@@ -39,9 +39,13 @@ data class PairedDeviceRecord(
     val role: RemoteRole = RemoteRole.MANAGE,
     val createdAtEpochMillis: Long,
     val lastSeenAtEpochMillis: Long,
-    val revokedAtEpochMillis: Long? = null
+    val revokedAtEpochMillis: Long? = null,
+    val passwordSaltHex: String = "",
+    val passwordHashHex: String = "",
+    val passwordUpdatedAtEpochMillis: Long = 0L
 ) {
     val isRevoked: Boolean get() = revokedAtEpochMillis != null
+    val hasPassword: Boolean get() = !isRevoked && passwordSaltHex.isNotBlank() && passwordHashHex.isNotBlank()
 
     fun isExpired(nowEpochMillis: Long, expiryDays: Int): Boolean {
         if (expiryDays <= 0) return false

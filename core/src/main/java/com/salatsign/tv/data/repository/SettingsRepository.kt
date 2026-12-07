@@ -987,7 +987,12 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
             } ?: emptyList()
             val updated = current.map { dev ->
                 if (dev.deviceId == deviceId && !dev.isRevoked) {
-                    dev.copy(revokedAtEpochMillis = revokedAtEpochMillis)
+                    dev.copy(
+                        revokedAtEpochMillis = revokedAtEpochMillis,
+                        passwordSaltHex = "",
+                        passwordHashHex = "",
+                        passwordUpdatedAtEpochMillis = 0L
+                    )
                 } else {
                     dev
                 }
@@ -1013,6 +1018,29 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
             prefs[PreferencesKeys.PAIRED_DEVICES_JSON] = com.salatsign.tv.data.api.PhoneControllerJson.encode(updated)
             val currentVer = (prefs[PreferencesKeys.CONFIG_VERSION] ?: 1L).coerceAtLeast(1L)
             prefs[PreferencesKeys.CONFIG_VERSION] = currentVer + 1L
+        }
+    }
+
+    override suspend fun setPairedDevicePassword(deviceId: String, password: String, updatedAtEpochMillis: Long) {
+        val hashed = PinHasher.createHashedWebPassword(password)
+        context.dataStore.edit { prefs ->
+            val current = prefs[PreferencesKeys.PAIRED_DEVICES_JSON]?.let { raw ->
+                runCatching {
+                    com.salatsign.tv.data.api.PhoneControllerJson.decode<List<com.salatsign.tv.security.PairedDeviceRecord>>(raw)
+                }.getOrDefault(emptyList())
+            } ?: emptyList()
+            val updated = current.map { dev ->
+                if (dev.deviceId == deviceId && !dev.isRevoked) {
+                    dev.copy(
+                        passwordSaltHex = hashed.saltHex,
+                        passwordHashHex = hashed.hashHex,
+                        passwordUpdatedAtEpochMillis = updatedAtEpochMillis
+                    )
+                } else {
+                    dev
+                }
+            }
+            prefs[PreferencesKeys.PAIRED_DEVICES_JSON] = com.salatsign.tv.data.api.PhoneControllerJson.encode(updated)
         }
     }
 

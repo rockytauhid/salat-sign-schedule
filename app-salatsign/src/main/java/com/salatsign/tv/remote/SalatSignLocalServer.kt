@@ -241,7 +241,7 @@ class SalatSignLocalServer(
     private val uploadSemaphore = Semaphore(1)
     private val activeConnectionsByIp = ConcurrentHashMap<String, Int>()
     private val sessions = ConcurrentHashMap<String, Long>()
-    private val passwordSessions = ConcurrentHashMap<String, Long>()
+    private val passwordSessions = ConcurrentHashMap<String, Pair<String, Long>>()
     private val authAttemptsByIp = ConcurrentHashMap<String, MutableList<Long>>()
     private val cachedActivePairedHashes = ConcurrentHashMap.newKeySet<String>()
     private val lastTouchByDeviceId = ConcurrentHashMap<String, Long>()
@@ -272,8 +272,8 @@ class SalatSignLocalServer(
         data class PinSession(val token: String) : AuthContext {
             override val role: RemoteRole get() = RemoteRole.MANAGE
         }
-        data class PasswordSession(val token: String) : AuthContext {
-            override val role: RemoteRole get() = RemoteRole.MANAGE
+        data class PasswordSession(val token: String, val device: PairedDeviceRecord) : AuthContext {
+            override val role: RemoteRole get() = device.role
         }
     }
 
@@ -591,7 +591,11 @@ class SalatSignLocalServer(
             val deviceId = settingsRepository.ensureDeviceId()
             val settings = settingsRepository.appSettingsFlow.first()
             syncPairedHashCache(settings)
+            val now = nowMillisProvider()
             val activePairedCount = settings.pairedDevices.count { !it.isRevoked }
+            val hasAnyPhonePassword = settings.pairedDevices.any {
+                !it.isRevoked && !it.isExpired(now, settings.pairedTokenExpiryDays) && it.hasPassword
+            }
             return typedJsonResponse(
                 200, "OK",
                 StatusResponse(
@@ -606,7 +610,7 @@ class SalatSignLocalServer(
                     configVersion = settings.configVersion,
                     pairedDeviceCount = activePairedCount,
                     lanPinLoginEnabled = settings.lanPinLoginEnabled,
-                    webPasswordConfigured = settings.hasWebPassword
+                    webPasswordConfigured = hasAnyPhonePassword
                 ),
                 etag = "\"${settings.configVersion}\""
             )
@@ -666,7 +670,7 @@ class SalatSignLocalServer(
                                 deviceId = authCtx.device.deviceId,
                                 deviceName = authCtx.device.deviceName,
                                 role = authCtx.role.name,
-                                webPasswordConfigured = currentSettings.hasWebPassword
+                                webPasswordConfigured = authCtx.device.hasPassword
                             )
                         )
 
@@ -674,8 +678,10 @@ class SalatSignLocalServer(
                             200, "OK",
                             AuthMeResponse(
                                 authType = "PASSWORD_SESSION",
+                                deviceId = authCtx.device.deviceId,
+                                deviceName = authCtx.device.deviceName,
                                 role = authCtx.role.name,
-                                webPasswordConfigured = currentSettings.hasWebPassword
+                                webPasswordConfigured = authCtx.device.hasPassword
                             )
                         )
 
@@ -684,14 +690,19 @@ class SalatSignLocalServer(
                             AuthMeResponse(
                                 authType = "PIN_SESSION",
                                 role = authCtx.role.name,
-                                webPasswordConfigured = currentSettings.hasWebPassword
+                                webPasswordConfigured = true
                             )
                         )
                     }
                 }
 
                 method == "PATCH" && path == "/api/v1/auth/me" -> {
-                    if (authCtx !is AuthContext.Paired) {
+                    val device = when (authCtx) {
+                        is AuthContext.Paired -> authCtx.device
+                        is AuthContext.PasswordSession -> authCtx.device
+                        is AuthContext.PinSession -> null
+                    }
+                    if (device == null) {
                         errorResponse(400, "Bad Request", "not_paired_device", "Only paired devices can set a device name")
                     } else {
                         val body = PhoneControllerJson.decode<RenamePairedDeviceRequest>(req.body.toString(StandardCharsets.UTF_8))
@@ -699,15 +710,15 @@ class SalatSignLocalServer(
                         if (cleanName.isEmpty()) {
                             errorResponse(400, "Bad Request", "empty_name", "Device name cannot be empty")
                         } else {
-                            settingsRepository.renamePairedDevice(authCtx.device.deviceId, cleanName)
+                            settingsRepository.renamePairedDevice(device.deviceId, cleanName)
                             typedJsonResponse(
                                 200, "OK",
                                 AuthMeResponse(
-                                    authType = "PAIRED",
-                                    deviceId = authCtx.device.deviceId,
+                                    authType = if (authCtx is AuthContext.PasswordSession) "PASSWORD_SESSION" else "PAIRED",
+                                    deviceId = device.deviceId,
                                     deviceName = cleanName,
                                     role = authCtx.role.name,
-                                    webPasswordConfigured = currentSettings.hasWebPassword
+                                    webPasswordConfigured = device.hasPassword
                                 )
                             )
                         }
@@ -953,6 +964,7 @@ class SalatSignLocalServer(
         }
         val now = nowMillisProvider()
         settingsRepository.revokePairedDevice(deviceId, now)
+        passwordSessions.entries.removeIf { it.value.first == deviceId }
         val refreshed = settingsRepository.appSettingsFlow.first()
         syncPairedHashCache(refreshed)
         // Review 4 H4: Immediately propagate revocation tombstones to all linked peers
@@ -1985,7 +1997,7 @@ class SalatSignLocalServer(
         val authReq = PhoneControllerJson.decode<AuthRequest>(req.body.toString(StandardCharsets.UTF_8))
 
         if (authReq.password.isNotEmpty()) {
-            return handleWebPasswordAuth(req, authReq.password, settings, now)
+            return handleWebPasswordAuth(req, authReq.password, authReq.deviceId, settings, now)
         }
 
         if (!settings.lanPinLoginEnabled) {
@@ -2086,17 +2098,21 @@ class SalatSignLocalServer(
         }
     }
 
-    private fun handleWebPasswordAuth(
+    private suspend fun handleWebPasswordAuth(
         req: HttpRequest,
         enteredPassword: String,
+        preferredDeviceId: String,
         settings: AppSettings,
         now: Long
     ): HttpResponse {
-        if (!settings.hasWebPassword) {
+        val activeWithPassword = settings.pairedDevices.filter {
+            !it.isRevoked && !it.isExpired(now, settings.pairedTokenExpiryDays) && it.hasPassword
+        }
+        if (activeWithPassword.isEmpty()) {
             return errorResponse(
                 403, "Forbidden",
                 "web_password_not_set",
-                "No Web Password is set yet. Pair from TV Settings → PIN & Remote → Pair Phone first."
+                "No paired phone has a password set yet. Pair from TV Settings → PIN & Remote → Pair Phone first."
             )
         }
 
@@ -2113,79 +2129,81 @@ class SalatSignLocalServer(
         }
 
         val ipState = remoteLockoutByIp[req.remoteAddress] ?: RemotePinLockoutState()
-        val result = PinHasher.verifyWebPassword(
-            enteredPassword = enteredPassword,
-            saltHex = settings.webPasswordSaltHex,
-            hashHex = settings.webPasswordHashHex,
-            nowEpochMillis = now,
-            currentFailedAttempts = ipState.failedAttempts,
-            lockedUntilEpochMillis = ipState.lockedUntilEpochMillis
-        )
-
-        return when (result) {
-            is PinVerifyResult.Success -> {
-                remoteLockoutByIp.remove(req.remoteAddress)
-                globalRemoteFailedAttempts = 0
-                globalRemoteLockedUntilEpochMillis = 0L
-                val tokenBytes = ByteArray(24)
-                secureRandom.nextBytes(tokenBytes)
-                val token = PinHasher.bytesToHex(tokenBytes)
-                passwordSessions[token] = now + PASSWORD_SESSION_TTL_MILLIS
-                typedJsonResponse(
-                    200, "OK",
-                    AuthResponse(token = token, expiresInSeconds = PASSWORD_SESSION_TTL_MILLIS / 1000L)
+        if (now < ipState.lockedUntilEpochMillis) {
+            val remainingSeconds = (((ipState.lockedUntilEpochMillis - now) + 999L) / 1000L).toInt()
+            return typedJsonResponse(
+                429, "Too Many Requests",
+                ApiErrorResponse(
+                    error = "locked_out",
+                    message = "Remote login locked. Try again in $remainingSeconds seconds.",
+                    remainingSeconds = remainingSeconds
                 )
-            }
-
-            is PinVerifyResult.Incorrect -> {
-                val lockout = PinHasher.calculateLockout(ipState.failedAttempts, now)
-                remoteLockoutByIp[req.remoteAddress] = RemotePinLockoutState(
-                    failedAttempts = lockout.newFailedAttempts,
-                    lockedUntilEpochMillis = lockout.lockedUntilEpochMillis,
-                    lastAttemptEpochMillis = now
-                )
-                globalRemoteFailedAttempts++
-                if (globalRemoteFailedAttempts >= GLOBAL_PIN_LOCKOUT_THRESHOLD) {
-                    globalRemoteLockedUntilEpochMillis = now + GLOBAL_PIN_LOCKOUT_MILLIS
-                    globalRemoteFailedAttempts = 0
-                }
-                typedJsonResponse(
-                    401, "Unauthorized",
-                    ApiErrorResponse(
-                        error = "invalid_password",
-                        message = "Incorrect Web Password (${result.attemptsLeftBeforeLockout} attempts remaining)",
-                        attemptsLeft = result.attemptsLeftBeforeLockout
-                    )
-                )
-            }
-
-            is PinVerifyResult.LockedOut -> {
-                typedJsonResponse(
-                    429, "Too Many Requests",
-                    ApiErrorResponse(
-                        error = "locked_out",
-                        message = "Remote login locked. Try again in ${result.remainingSeconds} seconds.",
-                        remainingSeconds = result.remainingSeconds
-                    )
-                )
-            }
-
-            is PinVerifyResult.InvalidFormat -> {
-                errorResponse(
-                    400, "Bad Request",
-                    "invalid_password",
-                    "Web Password must be at least ${PinHasher.MIN_WEB_PASSWORD_LENGTH} characters."
-                )
-            }
-
-            is PinVerifyResult.ResetRequired -> {
-                errorResponse(
-                    423, "Locked",
-                    "reset_required",
-                    "Web Password needs to be reset from TV Settings → PIN & Remote."
-                )
-            }
+            )
         }
+
+        if (!PinHasher.validateWebPasswordFormat(enteredPassword)) {
+            return errorResponse(
+                400, "Bad Request",
+                "invalid_password",
+                "Password must be at least ${PinHasher.MIN_WEB_PASSWORD_LENGTH} characters."
+            )
+        }
+
+        val orderedCandidates = if (preferredDeviceId.isNotBlank()) {
+            val preferred = activeWithPassword.filter { it.deviceId == preferredDeviceId }
+            val others = activeWithPassword.filterNot { it.deviceId == preferredDeviceId }
+            preferred + others
+        } else {
+            activeWithPassword
+        }
+
+        val matched = orderedCandidates.firstOrNull { dev ->
+            PinHasher.verifyWebPassword(
+                enteredPassword = enteredPassword,
+                saltHex = dev.passwordSaltHex,
+                hashHex = dev.passwordHashHex,
+                nowEpochMillis = now,
+                currentFailedAttempts = 0,
+                lockedUntilEpochMillis = 0L
+            ) is PinVerifyResult.Success
+        }
+
+        if (matched != null) {
+            remoteLockoutByIp.remove(req.remoteAddress)
+            globalRemoteFailedAttempts = 0
+            globalRemoteLockedUntilEpochMillis = 0L
+            val tokenBytes = ByteArray(24)
+            secureRandom.nextBytes(tokenBytes)
+            val token = PinHasher.bytesToHex(tokenBytes)
+            passwordSessions[token] = matched.deviceId to (now + PASSWORD_SESSION_TTL_MILLIS)
+            lastTouchByDeviceId[matched.deviceId] = now
+            settingsRepository.touchPairedDeviceLastSeen(matched.deviceId, now)
+            return typedJsonResponse(
+                200, "OK",
+                AuthResponse(token = token, expiresInSeconds = PASSWORD_SESSION_TTL_MILLIS / 1000L)
+            )
+        }
+
+        val lockout = PinHasher.calculateLockout(ipState.failedAttempts, now)
+        remoteLockoutByIp[req.remoteAddress] = RemotePinLockoutState(
+            failedAttempts = lockout.newFailedAttempts,
+            lockedUntilEpochMillis = lockout.lockedUntilEpochMillis,
+            lastAttemptEpochMillis = now
+        )
+        globalRemoteFailedAttempts++
+        if (globalRemoteFailedAttempts >= GLOBAL_PIN_LOCKOUT_THRESHOLD) {
+            globalRemoteLockedUntilEpochMillis = now + GLOBAL_PIN_LOCKOUT_MILLIS
+            globalRemoteFailedAttempts = 0
+        }
+        val attemptsLeft = (PinHasher.MAX_FAILED_ATTEMPTS_BEFORE_LOCK - lockout.newFailedAttempts).coerceAtLeast(0)
+        return typedJsonResponse(
+            401, "Unauthorized",
+            ApiErrorResponse(
+                error = "invalid_password",
+                message = "Incorrect password ($attemptsLeft attempts remaining)",
+                attemptsLeft = attemptsLeft
+            )
+        )
     }
 
     private suspend fun handleSetWebPassword(
@@ -2193,17 +2211,27 @@ class SalatSignLocalServer(
         authCtx: AuthContext,
         settings: AppSettings
     ): HttpResponse = authMutex.withLock {
+        val device = when (authCtx) {
+            is AuthContext.Paired -> authCtx.device
+            is AuthContext.PasswordSession -> authCtx.device
+            is AuthContext.PinSession -> null
+        } ?: return errorResponse(
+            400, "Bad Request",
+            "not_paired_device",
+            "Pair this phone from TV Settings before setting a password."
+        )
+
         val now = nowMillisProvider()
         val body = PhoneControllerJson.decode<SetWebPasswordRequest>(req.body.toString(StandardCharsets.UTF_8))
         if (!PinHasher.validateWebPasswordFormat(body.newPassword)) {
             return errorResponse(
                 400, "Bad Request",
                 "invalid_password",
-                "Web Password must be ${PinHasher.MIN_WEB_PASSWORD_LENGTH}–${PinHasher.MAX_WEB_PASSWORD_LENGTH} characters."
+                "Password must be ${PinHasher.MIN_WEB_PASSWORD_LENGTH}–${PinHasher.MAX_WEB_PASSWORD_LENGTH} characters."
             )
         }
 
-        if (settings.hasWebPassword) {
+        if (device.hasPassword) {
             if (globalRemoteLockedUntilEpochMillis > now) {
                 val remainingSeconds = (((globalRemoteLockedUntilEpochMillis - now) + 999L) / 1000L).toInt()
                 return typedJsonResponse(
@@ -2218,8 +2246,8 @@ class SalatSignLocalServer(
             val ipState = remoteLockoutByIp[req.remoteAddress] ?: RemotePinLockoutState()
             val verify = PinHasher.verifyWebPassword(
                 enteredPassword = body.currentPassword,
-                saltHex = settings.webPasswordSaltHex,
-                hashHex = settings.webPasswordHashHex,
+                saltHex = device.passwordSaltHex,
+                hashHex = device.passwordHashHex,
                 nowEpochMillis = now,
                 currentFailedAttempts = ipState.failedAttempts,
                 lockedUntilEpochMillis = ipState.lockedUntilEpochMillis
@@ -2242,7 +2270,7 @@ class SalatSignLocalServer(
                         401, "Unauthorized",
                         ApiErrorResponse(
                             error = "invalid_password",
-                            message = "Current Web Password is incorrect (${verify.attemptsLeftBeforeLockout} attempts remaining).",
+                            message = "Current password is incorrect (${verify.attemptsLeftBeforeLockout} attempts remaining).",
                             attemptsLeft = verify.attemptsLeftBeforeLockout
                         )
                     )
@@ -2260,21 +2288,19 @@ class SalatSignLocalServer(
                 }
 
                 is PinVerifyResult.InvalidFormat -> {
-                    return errorResponse(400, "Bad Request", "invalid_password", "Enter your current Web Password.")
+                    return errorResponse(400, "Bad Request", "invalid_password", "Enter your current password.")
                 }
 
                 is PinVerifyResult.ResetRequired -> {
-                    // Corrupted stored hash — allow authenticated MANAGE device to overwrite it
+                    // Corrupted stored hash — allow authenticated paired phone to overwrite it
                 }
             }
         }
 
-        settingsRepository.setWebPassword(body.newPassword, now)
+        settingsRepository.setPairedDevicePassword(device.deviceId, body.newPassword, now)
         val keepToken = (authCtx as? AuthContext.PasswordSession)?.token
-        val keepExpiry = keepToken?.let { passwordSessions[it] }
-        passwordSessions.clear()
-        if (keepToken != null && keepExpiry != null) {
-            passwordSessions[keepToken] = keepExpiry
+        passwordSessions.entries.removeIf { (tok, entry) ->
+            entry.first == device.deviceId && tok != keepToken
         }
         pushRevocationToPeersAsync()
         typedJsonResponse(200, "OK", SetWebPasswordResponse(webPasswordConfigured = true))
@@ -2294,7 +2320,7 @@ class SalatSignLocalServer(
         }
         val pwIterator = passwordSessions.entries.iterator()
         while (pwIterator.hasNext()) {
-            if (now > pwIterator.next().value) {
+            if (now > pwIterator.next().value.second) {
                 pwIterator.remove()
             }
         }
@@ -2336,8 +2362,8 @@ class SalatSignLocalServer(
         val token = extractRawBearerToken(headers) ?: return false
         val sessionExpiry = sessions[token]
         if (sessionExpiry != null && nowMillisProvider() <= sessionExpiry) return true
-        val pwExpiry = passwordSessions[token]
-        if (pwExpiry != null && nowMillisProvider() <= pwExpiry) return true
+        val pwSession = passwordSessions[token]
+        if (pwSession != null && nowMillisProvider() <= pwSession.second) return true
         val hash = PairingManager.sha256Hex(token)
         return hash in cachedActivePairedHashes
     }
@@ -2361,15 +2387,26 @@ class SalatSignLocalServer(
             return AuthContext.Paired(paired)
         }
 
-        if (settings.hasWebPassword) {
-            val pwExpiry = passwordSessions[token]
-            if (pwExpiry != null) {
-                if (now > pwExpiry) {
-                    passwordSessions.remove(token)
-                    return null
-                }
-                return AuthContext.PasswordSession(token)
+        val pwSession = passwordSessions[token]
+        if (pwSession != null) {
+            val (deviceId, expiry) = pwSession
+            if (now > expiry) {
+                passwordSessions.remove(token)
+                return null
             }
+            val matchedDevice = settings.pairedDevices.firstOrNull {
+                it.deviceId == deviceId && !it.isRevoked && !it.isExpired(now, settings.pairedTokenExpiryDays) && it.hasPassword
+            }
+            if (matchedDevice == null) {
+                passwordSessions.remove(token)
+                return null
+            }
+            val lastTouch = lastTouchByDeviceId[matchedDevice.deviceId] ?: 0L
+            if (now - lastTouch >= 60_000L) {
+                lastTouchByDeviceId[matchedDevice.deviceId] = now
+                settingsRepository.touchPairedDeviceLastSeen(matchedDevice.deviceId, now)
+            }
+            return AuthContext.PasswordSession(token, matchedDevice)
         }
 
         if (settings.lanPinLoginEnabled) {

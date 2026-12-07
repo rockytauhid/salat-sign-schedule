@@ -189,7 +189,7 @@ async function pairWithCode(overrideCode, fromQr) {
     localStorage.setItem('salatsign_token', token);
     document.getElementById('pairCodeInput').value = '';
     const pairedName = res.data.deviceName || devName;
-    showMsg('Paired as ' + pairedName + ' (' + (res.data.role || 'MANAGE') + ').', true);
+    showMsg('Paired as ' + pairedName + '.', true);
     const ready = await loadAuthMe();
     if (ready) await loadAll();
   } else {
@@ -199,11 +199,12 @@ async function pairWithCode(overrideCode, fromQr) {
 async function loginWithPassword() {
   const pwInp = document.getElementById('webPasswordInput');
   const password = pwInp ? pwInp.value : '';
-  if (password.length < 8) { showMsg('Enter your 8+ character Web Password.', false); return; }
+  if (password.length < 8) { showMsg('Enter your 8+ character password.', false); return; }
+  const preferredDeviceId = localStorage.getItem('salatsign_last_device_id') || '';
   const res = await api('/api/v1/auth', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password })
+    body: JSON.stringify({ password, deviceId: preferredDeviceId })
   });
   if (res.ok && res.data.token) {
     token = res.data.token;
@@ -219,7 +220,7 @@ async function loginWithPassword() {
 async function submitInitialWebPassword() {
   const pw = (document.getElementById('setupNewPassword').value || '');
   const confirmPw = (document.getElementById('setupConfirmPassword').value || '');
-  if (pw.length < 8) { showMsg('Web Password must be at least 8 characters.', false); return; }
+  if (pw.length < 8) { showMsg('Password must be at least 8 characters.', false); return; }
   if (pw !== confirmPw) { showMsg('Passwords do not match.', false); return; }
   const res = await api('/api/v1/auth/password', {
     method: 'POST',
@@ -229,20 +230,20 @@ async function submitInitialWebPassword() {
   if (res.ok) {
     document.getElementById('setupNewPassword').value = '';
     document.getElementById('setupConfirmPassword').value = '';
-    showMsg('Web Password saved.', true);
+    showMsg('Password saved.', true);
     loadStatus();
     const ready = await loadAuthMe();
     if (ready) await loadAll();
   } else {
-    showMsg(res.data.message || 'Could not save Web Password.', false);
+    showMsg(res.data.message || 'Could not save password.', false);
   }
 }
 async function submitChangeWebPassword() {
   const cur = (document.getElementById('curWebPassword').value || '');
   const pw = (document.getElementById('newWebPassword').value || '');
   const confirmPw = (document.getElementById('confirmWebPassword').value || '');
-  if (!cur) { showMsg('Enter your current Web Password.', false); return; }
-  if (pw.length < 8) { showMsg('New Web Password must be at least 8 characters.', false); return; }
+  if (!cur) { showMsg('Enter your current password.', false); return; }
+  if (pw.length < 8) { showMsg('New password must be at least 8 characters.', false); return; }
   if (pw !== confirmPw) { showMsg('New passwords do not match.', false); return; }
   const res = await api('/api/v1/auth/password', {
     method: 'POST',
@@ -253,9 +254,9 @@ async function submitChangeWebPassword() {
     document.getElementById('curWebPassword').value = '';
     document.getElementById('newWebPassword').value = '';
     document.getElementById('confirmWebPassword').value = '';
-    showMsg('Web Password updated and synced to linked TVs.', true);
+    showMsg('Password updated and synced to linked TVs.', true);
   } else {
-    showMsg(res.data.message || 'Could not update Web Password.', false);
+    showMsg(res.data.message || 'Could not update password.', false);
   }
 }
 async function logout() {
@@ -1514,8 +1515,11 @@ async function loadAuthMe() {
   const me = await api('/api/v1/auth/me');
   if (!me.ok) return false;
   currentAuth = me.data;
-  const isManage = me.data.role === 'MANAGE';
-  const needsSetup = isManage && !me.data.webPasswordConfigured;
+  if (me.data.deviceId) {
+    localStorage.setItem('salatsign_last_device_id', me.data.deviceId);
+  }
+  const hasPairedDevice = !!me.data.deviceId;
+  const needsSetup = hasPairedDevice && !me.data.webPasswordConfigured;
   document.getElementById('loginCard').classList.add('hidden');
   document.getElementById('logoutBtn').classList.remove('hidden');
   document.getElementById('setupPasswordCard').classList.toggle('hidden', !needsSetup);
@@ -1523,7 +1527,7 @@ async function loadAuthMe() {
 
   const sec = document.getElementById('pairedPhoneNameSection');
   const inp = document.getElementById('pairedPhoneNameInput');
-  if (me.data.authType === 'PAIRED') {
+  if (hasPairedDevice) {
     if (sec) sec.classList.remove('hidden');
     if (inp && me.data.deviceName) inp.value = me.data.deviceName;
   } else if (sec) {
@@ -1532,11 +1536,11 @@ async function loadAuthMe() {
 
   const devSec = document.getElementById('pairedDevicesSection');
   const pwSec = document.getElementById('webPasswordSection');
-  if (devSec) devSec.classList.toggle('hidden', !isManage);
-  if (pwSec) pwSec.classList.toggle('hidden', !isManage);
+  if (devSec) devSec.classList.remove('hidden');
+  if (pwSec) pwSec.classList.toggle('hidden', !hasPairedDevice);
 
   if (needsSetup) return false;
-  if (isManage) loadPairedDevices();
+  loadPairedDevices();
   return true;
 }
 
@@ -1556,7 +1560,7 @@ async function loadPairedDevices() {
     listEl.appendChild(empty);
     return;
   }
-  const myId = currentAuth && currentAuth.authType === 'PAIRED' ? currentAuth.deviceId : null;
+  const myId = currentAuth && currentAuth.deviceId ? currentAuth.deviceId : null;
   devices.forEach(dev => {
     const isSelf = myId && dev.deviceId === myId;
     const row = document.createElement('div');
@@ -1564,11 +1568,7 @@ async function loadPairedDevices() {
     const info = document.createElement('div');
     const title = document.createElement('strong');
     title.textContent = (dev.deviceName || 'Paired Phone') + (isSelf ? ' (This phone)' : '');
-    const meta = document.createElement('div');
-    meta.className = 'slide-meta';
-    meta.textContent = dev.role === 'MANAGE' ? 'Manage (Full)' : 'Notify Only';
     info.appendChild(title);
-    info.appendChild(meta);
 
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -1583,8 +1583,8 @@ async function loadPairedDevices() {
 
 async function revokePairedDevice(deviceId, deviceName, isSelf) {
   const promptText = isSelf
-    ? 'Revoke this phone? It will lose paired access immediately until paired again from TV Settings.'
-    : 'Revoke "' + deviceName + '"? It will lose paired access immediately across all linked TVs.';
+    ? 'Revoke this phone? It will remove this phone and its password immediately until paired again from TV Settings.'
+    : 'Revoke "' + deviceName + '"? This removes the phone and its password across all linked TVs.';
   if (!confirm(promptText)) return;
   const res = await api('/api/v1/devices/' + encodeURIComponent(deviceId), { method: 'DELETE' });
   if (!res.ok) {
@@ -1595,13 +1595,14 @@ async function revokePairedDevice(deviceId, deviceName, isSelf) {
     token = '';
     currentAuth = null;
     localStorage.removeItem('salatsign_token');
+    localStorage.removeItem('salatsign_last_device_id');
     sessionStorage.removeItem('salatsign_token');
     document.getElementById('app').classList.add('hidden');
     document.getElementById('setupPasswordCard').classList.add('hidden');
     document.getElementById('logoutBtn').classList.add('hidden');
     document.getElementById('loginCard').classList.remove('hidden');
     loadStatus();
-    showMsg('This phone has been revoked.', true);
+    showMsg('This phone and its password have been revoked.', true);
   } else {
     showMsg('Revoked "' + deviceName + '".', true);
     loadPairedDevices();

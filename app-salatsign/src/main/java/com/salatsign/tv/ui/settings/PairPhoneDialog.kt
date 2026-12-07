@@ -147,42 +147,6 @@ fun PairPhoneDialog(
                     style = TvTypography.HeaderTitle.copy(fontSize = 24.sp, color = colorScheme.onBackground)
                 )
 
-                // Role selector (Manage vs Notify)
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(AppR.string.pair_role_label),
-                        style = TvTypography.BodyLabel.copy(fontSize = 15.sp, color = colorScheme.onSurface.copy(alpha = 0.8f))
-                    )
-                    listOf(
-                        RemoteRole.MANAGE to stringResource(AppR.string.pair_role_manage),
-                        RemoteRole.NOTIFY to stringResource(AppR.string.pair_role_notify)
-                    ).forEach { (role, label) ->
-                        val isSelected = selectedRole == role
-                        val chipShape = RoundedCornerShape(10.dp)
-                        Surface(
-                            onClick = {
-                                if (selectedRole != role) {
-                                    selectedRole = role
-                                    activeCode = onGenerateCode(role)
-                                }
-                            },
-                            shape = ClickableSurfaceDefaults.shape(chipShape),
-                            scale = tvSurfaceScale(1.02f),
-                            colors = tvSelectableSurfaceColors(selected = isSelected),
-                            border = tvSelectableSurfaceBorder(selected = isSelected, shape = chipShape)
-                        ) {
-                            Text(
-                                text = label,
-                                style = TvTypography.ButtonText.copy(fontSize = 14.sp),
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                            )
-                        }
-                    }
-                }
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(24.dp),

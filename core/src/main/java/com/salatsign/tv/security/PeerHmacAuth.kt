@@ -497,10 +497,17 @@ object GroupSyncConflictResolver {
             } else {
                 val revokedAt = listOfNotNull(existing.revokedAtEpochMillis, incoming.revokedAtEpochMillis).minOrNull()
                 val latestSeen = maxOf(existing.lastSeenAtEpochMillis, incoming.lastSeenAtEpochMillis)
+                val useIncomingPw = incoming.passwordUpdatedAtEpochMillis > existing.passwordUpdatedAtEpochMillis
+                val pwSalt = if (revokedAt != null) "" else if (useIncomingPw) incoming.passwordSaltHex else existing.passwordSaltHex
+                val pwHash = if (revokedAt != null) "" else if (useIncomingPw) incoming.passwordHashHex else existing.passwordHashHex
+                val pwUpdated = if (revokedAt != null) 0L else maxOf(existing.passwordUpdatedAtEpochMillis, incoming.passwordUpdatedAtEpochMillis)
                 merged[incoming.deviceId] = existing.copy(
                     deviceName = incoming.deviceName.ifBlank { existing.deviceName },
                     lastSeenAtEpochMillis = latestSeen,
-                    revokedAtEpochMillis = revokedAt
+                    revokedAtEpochMillis = revokedAt,
+                    passwordSaltHex = pwSalt,
+                    passwordHashHex = pwHash,
+                    passwordUpdatedAtEpochMillis = pwUpdated
                 )
             }
         }

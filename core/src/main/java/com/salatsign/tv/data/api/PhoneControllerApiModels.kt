@@ -149,7 +149,8 @@ data class RenamePairedDeviceRequest(
 @Serializable
 data class AuthRequest(
     val pin: String = "",
-    val password: String = ""
+    val password: String = "",
+    val deviceId: String = ""
 )
 
 @Serializable

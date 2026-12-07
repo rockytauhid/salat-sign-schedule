@@ -355,7 +355,16 @@ class FakeSettingsRepository(
 
     override suspend fun revokePairedDevice(deviceId: String, revokedAtEpochMillis: Long) {
         val updated = state.value.pairedDevices.map {
-            if (it.deviceId == deviceId && !it.isRevoked) it.copy(revokedAtEpochMillis = revokedAtEpochMillis) else it
+            if (it.deviceId == deviceId && !it.isRevoked) {
+                it.copy(
+                    revokedAtEpochMillis = revokedAtEpochMillis,
+                    passwordSaltHex = "",
+                    passwordHashHex = "",
+                    passwordUpdatedAtEpochMillis = 0L
+                )
+            } else {
+                it
+            }
         }
         state.value = state.value.copy(
             pairedDevices = updated,
@@ -373,6 +382,22 @@ class FakeSettingsRepository(
             pairedDevices = updated,
             configVersion = state.value.configVersion + 1L
         )
+    }
+
+    override suspend fun setPairedDevicePassword(deviceId: String, password: String, updatedAtEpochMillis: Long) {
+        val hashed = PinHasher.createHashedWebPassword(password)
+        val updated = state.value.pairedDevices.map {
+            if (it.deviceId == deviceId && !it.isRevoked) {
+                it.copy(
+                    passwordSaltHex = hashed.saltHex,
+                    passwordHashHex = hashed.hashHex,
+                    passwordUpdatedAtEpochMillis = updatedAtEpochMillis
+                )
+            } else {
+                it
+            }
+        }
+        state.value = state.value.copy(pairedDevices = updated)
     }
 
     override suspend fun touchPairedDeviceLastSeen(deviceId: String, lastSeenAtEpochMillis: Long) {

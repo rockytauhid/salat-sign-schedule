@@ -108,6 +108,7 @@ interface ISettingsRepository {
     suspend fun addPairedDevice(record: com.salatsign.tv.security.PairedDeviceRecord)
     suspend fun revokePairedDevice(deviceId: String, revokedAtEpochMillis: Long)
     suspend fun renamePairedDevice(deviceId: String, newName: String)
+    suspend fun setPairedDevicePassword(deviceId: String, password: String, updatedAtEpochMillis: Long)
     suspend fun touchPairedDeviceLastSeen(deviceId: String, lastSeenAtEpochMillis: Long)
     suspend fun setLanPinLoginEnabled(enabled: Boolean)
     suspend fun setPairedTokenExpiryDays(days: Int)
