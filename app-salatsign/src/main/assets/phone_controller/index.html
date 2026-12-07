@@ -9,13 +9,16 @@
 <body>
 <div class="wrap">
   <div class="topbar">
-    <div>
-      <h1>Salat<span>Sign</span> Remote</h1>
+    <div class="brand-col">
+      <div class="brand-row">
+        <span id="onlineDot" class="online-dot" aria-hidden="true"></span>
+        <h1>Salat<span>Sign</span> Remote</h1>
+      </div>
       <div class="sub" id="statusLine">Local LAN Controller</div>
     </div>
     <button id="logoutBtn" class="sm outline hidden" data-evt-click="0">Sign Out</button>
   </div>
-  <div id="msg" class="msg"></div>
+  <div id="msg" class="msg" role="status" aria-live="polite"></div>
 
   <div id="loginCard" class="card">
     <h2>Pair This Device</h2>
@@ -53,12 +56,32 @@
       </div>
     </div>
 
-    <div class="tabs">
-      <button class="tab active" id="tab-slides" data-evt-click="3">Slides</button>
-      <button class="tab" id="tab-schedule" data-evt-click="4">Jumu'ah</button>
-      <button class="tab" id="tab-silent" data-evt-click="5">Silent</button>
-      <button class="tab" id="tab-notice" data-evt-click="6">Notice &amp; TVs</button>
-      <button class="tab" id="tab-branding" data-evt-click="7">Display</button>
+    <nav class="tabs bottom-nav" aria-label="Main navigation">
+      <button type="button" class="tab active" id="tab-slides" data-evt-click="3">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+        <span>Slides</span>
+      </button>
+      <button type="button" class="tab" id="tab-schedule" data-evt-click="4">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+        <span>Jumu'ah</span>
+      </button>
+      <button type="button" class="tab" id="tab-silent" data-evt-click="5">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>Silent</span>
+      </button>
+      <button type="button" class="tab" id="tab-notice" data-evt-click="6">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8"/></svg>
+        <span>Notice &amp; TVs</span>
+      </button>
+      <button type="button" class="tab" id="tab-branding" data-evt-click="7">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+        <span>Display</span>
+      </button>
+    </nav>
+
+    <div id="stickySaveBar" class="sticky-save hidden" role="region" aria-live="polite">
+      <span id="stickySaveLabel">Unsaved changes</span>
+      <button type="button" id="stickySaveBtn" data-evt-click="44">Save changes</button>
     </div>
 
     <!-- TAB 1: SLIDES & BUILT-IN SLIDES -->
@@ -144,7 +167,7 @@
         <button class="secondary" data-evt-click="17">Upload Image Slide</button>
       </div>
 
-      <div class="card">
+      <div class="card" id="builtInSlidesCard">
         <h2>Built-in Slides (1 slot each)</h2>
         <div class="row">
           <div>
@@ -390,7 +413,7 @@
         <div id="noticeDeliveries" class="sub u-s7"></div>
       </div>
 
-      <div class="card">
+      <div class="card" id="tvIdentityCard">
         <h2>This TV &amp; This Phone</h2>
         <div class="row">
           <div>

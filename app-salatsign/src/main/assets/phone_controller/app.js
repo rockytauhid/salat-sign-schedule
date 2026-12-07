@@ -30,19 +30,53 @@ const PRAYERS = [
   { key: 'ISYA', label: 'Isha' }
 ];
 
+let activeTabName = 'slides';
+let msgHideTimer = null;
+const dirtyPanes = new Set();
+
 function showMsg(text, ok) {
   const el = document.getElementById('msg');
   el.textContent = text;
   el.className = 'msg ' + (ok ? 'ok' : 'err');
+  if (msgHideTimer) clearTimeout(msgHideTimer);
+  msgHideTimer = setTimeout(() => {
+    el.className = 'msg';
+  }, ok ? 3200 : 6000);
+}
+function setOnlineStatus(isOnline) {
+  const dot = document.getElementById('onlineDot');
+  if (dot) dot.classList.toggle('online', !!isOnline);
+}
+function updateStickySaveBar() {
+  const bar = document.getElementById('stickySaveBar');
+  if (!bar) return;
+  bar.classList.toggle('hidden', !dirtyPanes.has(activeTabName));
+}
+function markPaneDirty(paneName) {
+  dirtyPanes.add(paneName);
+  updateStickySaveBar();
+}
+function clearPaneDirty(paneName) {
+  dirtyPanes.delete(paneName);
+  updateStickySaveBar();
+}
+async function saveActiveDirtyPane() {
+  if (activeTabName === 'slides') await saveBuiltInSlides();
+  else if (activeTabName === 'schedule') await saveSchedule();
+  else if (activeTabName === 'silent') await saveSilentSettings();
+  else if (activeTabName === 'branding') await saveBranding();
+  else if (activeTabName === 'notice') await saveTvIdentity();
 }
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function openTab(name) {
+  activeTabName = name;
   ['slides','schedule','silent','notice','branding'].forEach(t => {
     document.getElementById('pane-' + t).classList.toggle('hidden', t !== name);
     document.getElementById('tab-' + t).classList.toggle('active', t === name);
   });
+  updateStickySaveBar();
 }
 async function api(path, opts = {}) {
   const headers = opts.headers || {};
@@ -63,8 +97,9 @@ async function api(path, opts = {}) {
 async function loadStatus() {
   const res = await api('/api/v1/status');
   if (res.ok) {
+    setOnlineStatus(true);
     const label = res.data.deviceName ? res.data.deviceName : 'SalatSign TV';
-    document.getElementById('statusLine').textContent = label + ' • v' + (res.data.version || '1.0');
+    document.getElementById('statusLine').textContent = label + ' • Online · v' + (res.data.version || '1.0');
     document.getElementById('defaultPinNotice').classList.toggle('hidden', !!res.data.pinConfigured);
     const pinAllowed = res.data.lanPinLoginEnabled !== false;
     document.getElementById('pinLoginSection').classList.toggle('hidden', !pinAllowed);
@@ -135,9 +170,12 @@ async function logout() {
 async function loadAll() {
   const s = await api('/api/v1/settings');
   if (s.ok) {
+    setOnlineStatus(true);
+    dirtyPanes.clear();
+    updateStickySaveBar();
     const d = s.data;
     document.getElementById('statusLine').textContent =
-      (d.deviceName || d.mosqueName || 'SalatSign TV') + (d.cityName ? ' • ' + d.cityName : '');
+      (d.deviceName || d.mosqueName || 'SalatSign TV') + ' • Online' + (d.cityName ? ' · ' + d.cityName : '');
     const tvNameEl = document.getElementById('tvDeviceName');
     const tvRoomEl = document.getElementById('tvRoomGroup');
     if (tvNameEl) tvNameEl.value = d.deviceName || '';
@@ -416,32 +454,6 @@ async function setSchedDur(sec) {
     body: JSON.stringify({ scheduleDurationSeconds: sec })
   });
   showMsg(res.ok ? 'Schedule duration set to ' + sec + 's.' : (res.data.message || 'Save failed.'), res.ok);
-}
-
-function insertBullet() {
-  const ta = document.getElementById('slideBody');
-  const prefix = (!ta.value || ta.value.endsWith('\n')) ? '• ' : '\n• ';
-  ta.value += prefix;
-  enforceBodyLines();
-  ta.focus();
-}
-function insertNumbered() {
-  const ta = document.getElementById('slideBody');
-  const nums = ta.value.split('\n').map(l => { const m = l.match(/^\s*(\d+)\./); return m ? parseInt(m[1], 10) : 0; });
-  const nextNum = Math.max(0, ...nums) + 1;
-  const prefix = (!ta.value || ta.value.endsWith('\n')) ? (nextNum + '. ') : ('\n' + nextNum + '. ');
-  ta.value += prefix;
-  enforceBodyLines();
-  ta.focus();
-}
-function enforceBodyLines() {
-  const ta = document.getElementById('slideBody');
-  const lines = ta.value.replace(/\r\n/g, '\n').split('\n');
-  if (lines.length > 6) {
-    ta.value = lines.slice(0, 6).join('\n');
-  }
-  const lineCount = ta.value ? ta.value.split('\n').length : 1;
-  document.getElementById('bodyCounter').textContent = lineCount + '/6 rows • ' + ta.value.length + '/400 chars';
 }
 
 function buildOrderedActiveRotation(slides, settings) {
@@ -883,7 +895,7 @@ async function saveBuiltInSlides() {
     })
   });
   showMsg(res.ok ? 'Built-in slides saved.' : (res.data.message || 'Save failed.'), res.ok);
-  if (res.ok) await loadAll();
+  if (res.ok) { clearPaneDirty('slides'); await loadAll(); }
 }
 
 // --- INTUITIVE JUMU'AH SITTINGS ---
@@ -922,8 +934,8 @@ function renderSittings() {
       const plus = document.createElement('button');
       plus.className = 'sm secondary';
       plus.textContent = '+5m';
-      minus.onclick = () => { jumuahSittings[idx] = String(Math.max(0, (parseInt(jumuahSittings[idx], 10) || 0) - 5)); renderSittings(); };
-      plus.onclick = () => { jumuahSittings[idx] = String(Math.min(180, (parseInt(jumuahSittings[idx], 10) || 0) + 5)); renderSittings(); };
+      minus.onclick = () => { jumuahSittings[idx] = String(Math.max(0, (parseInt(jumuahSittings[idx], 10) || 0) - 5)); markPaneDirty('schedule'); renderSittings(); };
+      plus.onclick = () => { jumuahSittings[idx] = String(Math.min(180, (parseInt(jumuahSittings[idx], 10) || 0) + 5)); markPaneDirty('schedule'); renderSittings(); };
       ctrl.appendChild(minus);
       ctrl.appendChild(num);
       ctrl.appendChild(plus);
@@ -934,7 +946,7 @@ function renderSittings() {
       const rm = document.createElement('button');
       rm.className = 'sm danger';
       rm.textContent = 'Remove';
-      rm.onclick = () => { jumuahSittings.splice(idx, 1); renderSittings(); };
+      rm.onclick = () => { jumuahSittings.splice(idx, 1); markPaneDirty('schedule'); renderSittings(); };
       row.appendChild(rm);
     } else {
       row.appendChild(document.createElement('div'));
@@ -967,14 +979,14 @@ function renderIqamah() {
     const minus = document.createElement('button');
     minus.className = 'chip';
     minus.textContent = '-5';
-    minus.onclick = () => { iqamahValues[p.key] = Math.max(0, (iqamahValues[p.key] || 0) - 5); renderIqamah(); };
+    minus.onclick = () => { iqamahValues[p.key] = Math.max(0, (iqamahValues[p.key] || 0) - 5); markPaneDirty('schedule'); renderIqamah(); };
     const valLabel = document.createElement('span');
     valLabel.className = 'iq-val' + (val > 0 ? ' active' : '');
     valLabel.textContent = val === 0 ? 'Disabled (0m)' : '+' + val + ' min';
     const plus = document.createElement('button');
     plus.className = 'chip';
     plus.textContent = '+5';
-    plus.onclick = () => { iqamahValues[p.key] = Math.min(30, (iqamahValues[p.key] || 0) + 5); renderIqamah(); };
+    plus.onclick = () => { iqamahValues[p.key] = Math.min(30, (iqamahValues[p.key] || 0) + 5); markPaneDirty('schedule'); renderIqamah(); };
     controls.appendChild(minus);
     controls.appendChild(valLabel);
     controls.appendChild(plus);
@@ -1001,6 +1013,7 @@ async function saveSchedule() {
     })
   });
   showMsg(res.ok ? 'Jumu\'ah, Iqamah & Hijri saved.' : (res.data.message || 'Save failed.'), res.ok);
+  if (res.ok) clearPaneDirty('schedule');
 }
 
 // --- SILENT SCREEN ---
@@ -1039,14 +1052,14 @@ function renderDailySilent() {
     const toggle = document.createElement('button');
     toggle.className = 'chip' + (cfg.enabled ? ' sel' : '');
     toggle.textContent = cfg.enabled ? 'On' : 'Off';
-    toggle.onclick = () => { cfg.enabled = !cfg.enabled; renderDailySilent(); };
+    toggle.onclick = () => { cfg.enabled = !cfg.enabled; markPaneDirty('silent'); renderDailySilent(); };
     ctrls.appendChild(toggle);
 
     if (cfg.enabled) {
       const anc = document.createElement('button');
       anc.className = 'chip';
       anc.textContent = cfg.anchor === 'IQAMAH' ? 'Iqamah' : 'Adhan';
-      anc.onclick = () => { cfg.anchor = cfg.anchor === 'IQAMAH' ? 'ADHAN' : 'IQAMAH'; renderDailySilent(); };
+      anc.onclick = () => { cfg.anchor = cfg.anchor === 'IQAMAH' ? 'ADHAN' : 'IQAMAH'; markPaneDirty('silent'); renderDailySilent(); };
       const dur = document.createElement('button');
       dur.className = 'chip';
       dur.textContent = cfg.durationMinutes + 'm';
@@ -1054,6 +1067,7 @@ function renderDailySilent() {
         const opts = [10, 15, 20, 30];
         const i = opts.indexOf(cfg.durationMinutes);
         cfg.durationMinutes = opts[(i + 1) % opts.length];
+        markPaneDirty('silent');
         renderDailySilent();
       };
       ctrls.appendChild(anc);
@@ -1098,6 +1112,7 @@ async function saveSilentSettings() {
     })
   });
   showMsg(res.ok ? 'Silent screen schedule saved.' : (res.data.message || 'Save failed.'), res.ok);
+  if (res.ok) clearPaneDirty('silent');
 }
 
 // --- BRANDING & DISPLAY ---
@@ -1120,7 +1135,7 @@ async function saveBranding() {
     })
   });
   showMsg(res.ok ? 'Branding & display saved.' : (res.data.message || 'Save failed.'), res.ok);
-  if (res.ok) await loadAll();
+  if (res.ok) { clearPaneDirty('branding'); await loadAll(); }
 }
 async function uploadLogo() {
   const file = document.getElementById('logoFile').files[0];
@@ -1156,7 +1171,7 @@ async function saveTvIdentity() {
     body: JSON.stringify({ deviceName, roomGroup })
   });
   showMsg(res.ok ? 'TV name saved as "' + deviceName + '".' : (res.data.message || 'Save failed.'), res.ok);
-  if (res.ok) await loadAll();
+  if (res.ok) { clearPaneDirty('notice'); await loadAll(); }
 }
 
 async function renameThisPhone(inputId) {
@@ -1244,20 +1259,35 @@ const __clickHandlers = {
   "40": () => { saveTvIdentity(); },
   "41": () => { renameThisPhone('pairedPhoneNameInput'); },
   "42": () => { addTextRow('qrc:', 'CENTER'); },
+  "44": () => { saveActiveDirtyPane(); },
 };
 const __changeHandlers = {
-  "37": () => { onJumuahModeChange(); },
+  "37": () => { onJumuahModeChange(); markPaneDirty('schedule'); },
   "43": () => { onReturnToScheduleChange(); },
 };
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-evt-click]');
   if (!el) return;
-  const fn = __clickHandlers[el.getAttribute('data-evt-click')];
+  const key = el.getAttribute('data-evt-click');
+  const fn = __clickHandlers[key];
   if (fn) fn();
+  if (key === '19') markPaneDirty('schedule');
 });
 document.addEventListener('change', (e) => {
   const el = e.target.closest('[data-evt-change]');
-  if (!el) return;
-  const fn = __changeHandlers[el.getAttribute('data-evt-change')];
-  if (fn) fn();
+  if (el) {
+    const fn = __changeHandlers[el.getAttribute('data-evt-change')];
+    if (fn) fn();
+  }
+  const target = e.target;
+  if (target.closest('#builtInSlidesCard')) markPaneDirty('slides');
+  else if (target.closest('#pane-schedule')) markPaneDirty('schedule');
+  else if (target.closest('#pane-silent')) markPaneDirty('silent');
+  else if (target.closest('#pane-branding') && target.id !== 'logoFile') markPaneDirty('branding');
+  else if (target.closest('#tvIdentityCard') && (target.id === 'tvDeviceName' || target.id === 'tvRoomGroup')) markPaneDirty('notice');
+});
+document.addEventListener('input', (e) => {
+  const target = e.target;
+  if (target.closest('#pane-branding') && target.id !== 'logoFile') markPaneDirty('branding');
+  else if (target.closest('#tvIdentityCard') && (target.id === 'tvDeviceName' || target.id === 'tvRoomGroup')) markPaneDirty('notice');
 });
