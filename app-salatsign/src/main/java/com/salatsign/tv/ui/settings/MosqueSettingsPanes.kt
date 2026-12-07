@@ -1717,7 +1717,6 @@ fun MosqueRemoteSecurityPane(
     onSetPhoneControllerAlwaysOn: (Boolean) -> Unit = {},
     onOpenPairPhone: () -> Unit = {},
     onRevokePairedDevice: (String) -> Unit = {},
-    onResetWebPassword: () -> Unit = {},
     onSetPairedTokenExpiryDays: (Int) -> Unit = {},
     onOpenChangePin: () -> Unit,
     onResetPin: () -> Unit

@@ -270,9 +270,6 @@ data class AppSettings(
     val lanPinLoginEnabled: Boolean = false,
     val pairedTokenExpiryDays: Int = 0,
     val phoneControllerAlwaysOn: Boolean = false,
-    val webPasswordSaltHex: String = "",
-    val webPasswordHashHex: String = "",
-    val webPasswordUpdatedAtEpochMillis: Long = 0L,
     // Multi-TV Group Sync & Urgent Notice (SalatSign Phase 3)
     val groupSecretHex: String = "",
     val peerTvs: List<com.salatsign.tv.security.PeerTvRecord> = emptyList(),
@@ -280,9 +277,6 @@ data class AppSettings(
     val deviceEcPublicKeyBase64: String = "",
     val deviceEcPrivateKeyBase64: String = ""
 ) {
-    val hasWebPassword: Boolean
-        get() = webPasswordSaltHex.isNotBlank() && webPasswordHashHex.isNotBlank()
-
     fun adhanFor(prayer: Prayer): AdhanAudioOption {
         return when (prayer) {
             Prayer.SUBUH -> adhanSubuh

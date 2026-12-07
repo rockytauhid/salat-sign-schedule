@@ -123,14 +123,33 @@ function openTab(name) {
   activeTabName = name;
   ['slides','schedule','silent','notice','branding'].forEach(t => {
     document.getElementById('pane-' + t).classList.toggle('hidden', t !== name);
-    document.getElementById('tab-' + t).classList.toggle('active', t === name);
+    const tabBtn = document.getElementById('tab-' + t);
+    tabBtn.classList.toggle('active', t === name);
+    if (t === name) tabBtn.setAttribute('aria-current', 'page');
+    else tabBtn.removeAttribute('aria-current');
   });
   updateStickySaveBar();
 }
 async function api(path, opts = {}) {
   const headers = opts.headers || {};
   if (token) headers['Authorization'] = 'Bearer ' + token;
-  const res = await fetch(path, { ...opts, headers });
+  const controller = new AbortController();
+  const timeoutMs = (path === '/api/v1/logo' || path.startsWith('/api/v1/slides/image')) ? 30000 : 8000;
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let res;
+  try {
+    res = await fetch(path, { ...opts, headers, signal: controller.signal });
+  } catch (err) {
+    clearTimeout(timer);
+    setOnlineStatus(false);
+    const offlineMsg = (err && err.name === 'AbortError')
+      ? 'Request timed out. Check that the TV is awake on the same Wi-Fi.'
+      : "Can't reach the TV. Check Wi-Fi and try again.";
+    showMsg(offlineMsg, false);
+    return { ok: false, status: 0, data: { error: 'network_error', message: offlineMsg } };
+  }
+  clearTimeout(timer);
+  setOnlineStatus(true);
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && path !== '/api/v1/auth' && path !== '/api/v1/pair' && path !== '/api/v1/auth/password') {
     token = '';
@@ -871,8 +890,12 @@ function setSlideSheetMode(mode) {
   const isImg = mode === 'image';
   document.getElementById('textSlideForm').classList.toggle('hidden', isImg);
   document.getElementById('imageSlideForm').classList.toggle('hidden', !isImg);
-  document.getElementById('sheetModeTextBtn').classList.toggle('sel', !isImg);
-  document.getElementById('sheetModeImageBtn').classList.toggle('sel', isImg);
+  const textBtn = document.getElementById('sheetModeTextBtn');
+  const imgBtn = document.getElementById('sheetModeImageBtn');
+  textBtn.classList.toggle('sel', !isImg);
+  imgBtn.classList.toggle('sel', isImg);
+  textBtn.setAttribute('aria-selected', String(!isImg));
+  imgBtn.setAttribute('aria-selected', String(isImg));
 }
 
 function openAddSlideSheet(mode) {
@@ -994,10 +1017,10 @@ function updateTextRowToolbar() {
   const lastBlank = textRows.length > 0 && !(textRows[textRows.length - 1].text || '').trim();
   const lbl = document.getElementById('textRowsLabel');
   if (lbl) lbl.textContent = 'Message (' + used + ' out of 10 rows)';
-  const rowBtn = document.querySelector('[data-evt-click="12"]');
-  const bulBtn = document.querySelector('[data-evt-click="13"]');
-  const numBtn = document.querySelector('[data-evt-click="14"]');
-  const qrBtn = document.querySelector('[data-evt-click="42"]');
+  const rowBtn = document.querySelector('[data-action="addTextRow"]');
+  const bulBtn = document.querySelector('[data-action="addBulletRow"]');
+  const numBtn = document.querySelector('[data-action="addNumberedRow"]');
+  const qrBtn = document.querySelector('[data-action="addQrRow"]');
   if (rowBtn) rowBtn.disabled = rem < 1;
   if (bulBtn) bulBtn.disabled = rem < 1 && !lastBlank;
   if (numBtn) numBtn.disabled = rem < 1 && !lastBlank;
@@ -1673,59 +1696,58 @@ document.addEventListener('submit', (e) => {
   }
 });
 
-// Review 4 L1: Strict CSP event delegation (zero inline handlers)
-const __clickHandlers = {
-  "0": () => { logout(); },
-  "1": () => { pairWithCode(); },
-  "3": () => { openTab('slides'); },
-  "4": () => { openTab('schedule'); },
-  "5": () => { openTab('silent'); },
-  "6": () => { openTab('notice'); },
-  "7": () => { openTab('branding'); },
-  "8": () => { setSchedDur(30); },
-  "9": () => { setSchedDur(60); },
-  "10": () => { setSchedDur(90); },
-  "11": () => { setSchedDur(120); },
-  "12": () => { addTextRow('', ''); },
-  "13": () => { addTextRow('• ', 'LEFT'); },
-  "14": () => { addNumberedRow(); },
-  "15": () => { saveTextSlide(); },
-  "16": () => { cancelEditSlide(); },
-  "17": () => { uploadImageSlide(); },
-  "18": () => { saveBuiltInSlides(); },
-  "19": () => { addSitting(); },
-  "20": () => { saveSchedule(); },
-  "21": () => { startSilent(15); },
-  "22": () => { startSilent(30); },
-  "23": () => { startSilent(45); },
-  "24": () => { stopSilent(); },
-  "25": () => { saveSilentSettings(); },
-  "26": () => { saveBranding(); },
-  "27": () => { uploadLogo(); },
-  "28": () => { useNoticePreset('Parking Notice','Please move the vehicle blocking the driveway.'); },
-  "29": () => { useNoticePreset('Facility Notice','Wudu area is temporarily closed for cleaning.'); },
-  "30": () => { useNoticePreset('Safety Notice','Please keep all exits and walkways clear.'); },
-  "31": () => { sendUrgentNotice(); },
-  "32": () => { clearUrgentNotice(); },
-  "33": () => { pushConfigToPeers(); },
-  "34": () => { leavePeerGroup(); },
-  "35": () => { generateGroupJoinCode(); },
-  "36": () => { joinPeerGroup(); },
-  "40": () => { saveTvIdentity(); },
-  "41": () => { renameThisPhone('pairedPhoneNameInput'); },
-  "42": () => { addTextRow('qrc:', 'CENTER'); },
-  "44": () => { saveActiveDirtyPane(); },
-  "45": () => { openAddSlideSheet('text'); },
-  "46": () => { setSlideSheetMode('text'); },
-  "47": () => { setSlideSheetMode('image'); },
-  "48": () => { closeSlideSheet(); },
-  "49": () => { const s = menuSlideTarget; closeSlideMenu(); if (s) startEditSlide(s); },
-  "50": () => { const s = menuSlideTarget; closeSlideMenu(); if (s) deleteSlide(s.id); },
-  "51": () => { closeSlideMenu(); },
+// Strict CSP event delegation (zero inline handlers, semantic action names)
+const CLICK_ACTIONS = {
+  logout: () => { logout(); },
+  pairWithCode: () => { pairWithCode(); },
+  tabSlides: () => { openTab('slides'); },
+  tabSchedule: () => { openTab('schedule'); },
+  tabSilent: () => { openTab('silent'); },
+  tabTvs: () => { openTab('notice'); },
+  tabBranding: () => { openTab('branding'); },
+  schedDur30: () => { setSchedDur(30); },
+  schedDur60: () => { setSchedDur(60); },
+  schedDur90: () => { setSchedDur(90); },
+  schedDur120: () => { setSchedDur(120); },
+  addTextRow: () => { addTextRow('', ''); },
+  addBulletRow: () => { addTextRow('• ', 'LEFT'); },
+  addNumberedRow: () => { addNumberedRow(); },
+  addQrRow: () => { addTextRow('qrc:', 'CENTER'); },
+  saveTextSlide: () => { saveTextSlide(); },
+  cancelEditSlide: () => { cancelEditSlide(); },
+  uploadImageSlide: () => { uploadImageSlide(); },
+  saveBuiltInSlides: () => { saveBuiltInSlides(); },
+  addSitting: () => { addSitting(); markPaneDirty('schedule'); },
+  saveSchedule: () => { saveSchedule(); },
+  startSilent15: () => { startSilent(15); },
+  startSilent30: () => { startSilent(30); },
+  startSilent45: () => { startSilent(45); },
+  stopSilent: () => { stopSilent(); },
+  saveSilentSettings: () => { saveSilentSettings(); },
+  saveBranding: () => { saveBranding(); },
+  uploadLogo: () => { uploadLogo(); },
+  presetDriveway: () => { useNoticePreset('Parking Notice','Please move the vehicle blocking the driveway.'); },
+  presetWudu: () => { useNoticePreset('Facility Notice','Wudu area is temporarily closed for cleaning.'); },
+  presetSafety: () => { useNoticePreset('Safety Notice','Please keep all exits and walkways clear.'); },
+  sendUrgentNotice: () => { sendUrgentNotice(); },
+  clearUrgentNotice: () => { clearUrgentNotice(); },
+  pushConfigToPeers: () => { pushConfigToPeers(); },
+  leavePeerGroup: () => { leavePeerGroup(); },
+  generateGroupJoinCode: () => { generateGroupJoinCode(); },
+  joinPeerGroup: () => { joinPeerGroup(); },
+  saveTvIdentity: () => { saveTvIdentity(); },
+  renamePhone: () => { renameThisPhone('pairedPhoneNameInput'); },
+  saveDirtyPane: () => { saveActiveDirtyPane(); },
+  openAddSlide: () => { openAddSlideSheet('text'); },
+  sheetModeText: () => { setSlideSheetMode('text'); },
+  sheetModeImage: () => { setSlideSheetMode('image'); },
+  closeSlideSheet: () => { closeSlideSheet(); },
+  editMenuSlide: () => { const s = menuSlideTarget; closeSlideMenu(); if (s) startEditSlide(s); },
+  deleteMenuSlide: () => { const s = menuSlideTarget; closeSlideMenu(); if (s) deleteSlide(s.id); },
+  closeSlideMenu: () => { closeSlideMenu(); },
 };
-const __changeHandlers = {
-  "37": () => { onJumuahModeChange(); markPaneDirty('schedule'); },
-  "43": () => { onReturnToScheduleChange(); },
+const CHANGE_ACTIONS = {
+  jumuahMode: () => { onJumuahModeChange(); markPaneDirty('schedule'); },
 };
 document.addEventListener('click', (e) => {
   const sw = e.target.closest('[data-switch-for]');
@@ -1749,18 +1771,17 @@ document.addEventListener('click', (e) => {
     }
     return;
   }
-  const el = e.target.closest('[data-evt-click]');
+  const el = e.target.closest('[data-action]');
   if (!el) return;
   if (el.classList.contains('sheet-backdrop') && e.target !== el) return;
-  const key = el.getAttribute('data-evt-click');
-  const fn = __clickHandlers[key];
+  const action = el.getAttribute('data-action');
+  const fn = CLICK_ACTIONS[action];
   if (fn) fn();
-  if (key === '19') markPaneDirty('schedule');
 });
 document.addEventListener('change', (e) => {
-  const el = e.target.closest('[data-evt-change]');
+  const el = e.target.closest('[data-change]');
   if (el) {
-    const fn = __changeHandlers[el.getAttribute('data-evt-change')];
+    const fn = CHANGE_ACTIONS[el.getAttribute('data-change')];
     if (fn) fn();
   }
   const target = e.target;
@@ -1768,6 +1789,18 @@ document.addEventListener('change', (e) => {
   else if (target.closest('#pane-schedule')) markPaneDirty('schedule');
   else if (target.closest('#pane-branding') && target.id !== 'logoFile') markPaneDirty('branding');
   else if (target.closest('#tvIdentityCard') && (target.id === 'tvDeviceName' || target.id === 'tvRoomGroup')) markPaneDirty('notice');
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeSlideSheet();
+    closeSlideMenu();
+  }
+});
+window.addEventListener('beforeunload', (e) => {
+  if (dirtyPanes.size > 0) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
 });
 document.addEventListener('input', (e) => {
   const target = e.target;

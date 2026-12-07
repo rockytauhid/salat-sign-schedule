@@ -227,9 +227,7 @@ data class SettingsResponse(
     val silentDailyPrayers: Map<String, DailySilentPrayerDto>,
     val manualSilentUntilEpochMillis: Long,
     val manualSilentActive: Boolean,
-    val manualSilentRemainingMinutes: Long,
-    val nowShowingKind: String = "",
-    val nowShowingLabel: String = ""
+    val manualSilentRemainingMinutes: Long
 )
 
 @Serializable
@@ -514,10 +512,14 @@ data class PeerSyncPayload(
     val settings: SettingsPatchRequest,
     val slides: List<SlideDto>,
     val pairedDevices: List<com.salatsign.tv.security.PairedDeviceRecord> = emptyList(),
-    val peers: List<com.salatsign.tv.security.PeerTvRecord> = emptyList(),
-    val webPasswordSaltHex: String = "",
-    val webPasswordHashHex: String = "",
-    val webPasswordUpdatedAtEpochMillis: Long = 0L
+    val peers: List<com.salatsign.tv.security.PeerTvRecord> = emptyList()
+)
+
+@Serializable
+data class EncryptedPeerSyncEnvelope(
+    val encrypted: Boolean = true,
+    val ivBase64: String,
+    val ciphertextBase64: String
 )
 
 @Serializable

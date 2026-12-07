@@ -419,31 +419,6 @@ class FakeSettingsRepository(
         state.value = state.value.copy(phoneControllerAlwaysOn = enabled)
     }
 
-    override suspend fun setWebPassword(password: String, updatedAtEpochMillis: Long) {
-        val hashed = PinHasher.createHashedWebPassword(password)
-        state.value = state.value.copy(
-            webPasswordSaltHex = hashed.saltHex,
-            webPasswordHashHex = hashed.hashHex,
-            webPasswordUpdatedAtEpochMillis = updatedAtEpochMillis
-        )
-    }
-
-    override suspend fun setWebPasswordHash(saltHex: String, hashHex: String, updatedAtEpochMillis: Long) {
-        state.value = state.value.copy(
-            webPasswordSaltHex = saltHex,
-            webPasswordHashHex = hashHex,
-            webPasswordUpdatedAtEpochMillis = updatedAtEpochMillis
-        )
-    }
-
-    override suspend fun clearWebPassword(updatedAtEpochMillis: Long) {
-        state.value = state.value.copy(
-            webPasswordSaltHex = "",
-            webPasswordHashHex = "",
-            webPasswordUpdatedAtEpochMillis = updatedAtEpochMillis
-        )
-    }
-
     override suspend fun setGroupSecretHex(secretHex: String) {
         state.value = state.value.copy(groupSecretHex = secretHex)
     }

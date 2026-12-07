@@ -18,5 +18,4 @@ interface PhoneControllerBridge {
     fun generatePairingCode(role: RemoteRole): ActivePairingCode
     fun cancelPairingCode()
     fun notifyDeviceRevoked()
-    fun notifyWebPasswordReset() {}
 }

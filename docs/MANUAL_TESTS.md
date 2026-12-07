@@ -290,3 +290,23 @@ This document tracks test cases that require real Android TV hardware or emulato
 2. **Always-On Boot Behaviour on API 29+ (`P1-3`):**
    - Enable **Keep Phone Controller always on** in TV Settings and reboot the API 34+ emulator (`adb reboot`).
    - **Verify:** `SalatSignBootReceiver` receives `BOOT_COMPLETED` without crashing. On stock Android 10+ without an OEM startup setting or kiosk launcher, confirm the OS blocks background `startActivity` as documented in `README.md` (preserving D18's zero-FGS / zero-overlay rule).
+
+---
+
+## MT-6.6: Phone Controller Per-Phone Password, Revocation & Offline Handling
+
+**Objective:** Verify mandatory per-phone password setup after QR pairing, Sign Out vs. Revoke isolation, Multi-TV propagation, and offline/timeout UX in the redesigned Phone Controller.
+
+### Test Procedure
+1. **QR Pair & Mandatory Set Password:**
+   - Open TV **Settings → PIN & Remote → Pair Phone** and scan the QR code on Phone A.
+   - **Verify:** Phone A is immediately prompted on the **Set Password** screen; passwords shorter than 8 characters are rejected; setting an 8+ character password unlocks the dashboard.
+2. **Sign Out vs. Password Re-Sign-In:**
+   - Tap **Sign Out** on Phone A -> **Verify:** Phone A remains listed in TV Settings → Paired Devices.
+   - Sign back in using Phone A's password (either on the same TV or a linked peer TV's IP) -> **Verify:** Phone A logs in as `(This phone)` with its name intact.
+3. **Revoke Removes Phone & Password:**
+   - Revoke Phone A from TV Settings (or from Phone B under **TVs → Paired phones**).
+   - **Verify:** Phone A's active session is rejected (`401`) on next action, attempting to sign back in with Phone A's password fails, and Phone B continues working with its own password.
+4. **Offline / Timeout Feedback:**
+   - With the Phone Controller open, switch the phone off mosque Wi-Fi (or stop Phone Controller on the TV) and tap any action.
+   - **Verify:** Within 8 seconds, the status dot turns offline and a clear `"Can't reach the TV"` / timeout toast appears (does not silently hang or falsely claim session revoked).

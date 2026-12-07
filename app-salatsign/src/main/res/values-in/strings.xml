@@ -129,8 +129,6 @@
     <string name="pair_devices_title">Perangkat Terpasang (%1$d)</string>
     <string name="pair_devices_empty">Belum ada perangkat terpasang. Pilih Pasangkan HP di atas untuk menghubungkan browser.</string>
     <string name="pair_btn_revoke">Cabut</string>
-    <string name="web_password_reset_title">Reset Kata Sandi Web</string>
-    <string name="web_password_reset_desc">Kata Sandi Web aktif untuk masuk ke Kontroler HP. Pilih untuk menghapusnya agar HP Kelola yang terpasang dapat membuat kata sandi baru.</string>
     <string name="pair_tv_notice">Perangkat baru terpasang: %1$s (%2$s)</string>
     <!-- Phase 2: Always-On Phone Controller -->
     <string name="always_on_title_on">Biarkan Kontroler HP Selalu Aktif: AKTIF</string>

@@ -227,6 +227,34 @@ object PeerJoinCrypto {
         return cipher.doFinal(ciphertext)
     }
 
+    /**
+     * Encrypts a Multi-TV peer sync payload using AES-256-GCM with a key derived from [groupSecretHex],
+     * so per-phone PBKDF2 password hashes and mosque settings never cross Wi-Fi in cleartext.
+     */
+    fun encryptGroupPayload(plaintext: ByteArray, groupSecretHex: String): Pair<String, String> {
+        val aesKey = MessageDigest.getInstance("SHA-256")
+            .digest("salatsign-peer-sync-aes-v1:$groupSecretHex".toByteArray(StandardCharsets.UTF_8))
+        val iv = ByteArray(GCM_IV_BYTES)
+        secureRandom.nextBytes(iv)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(aesKey, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
+        cipher.updateAAD("salatsign-peer-sync-v1".toByteArray(StandardCharsets.UTF_8))
+        val ct = cipher.doFinal(plaintext)
+        return Base64.getEncoder().encodeToString(iv) to Base64.getEncoder().encodeToString(ct)
+    }
+
+    fun decryptGroupPayload(ivBase64: String, ciphertextBase64: String, groupSecretHex: String): ByteArray {
+        val aesKey = MessageDigest.getInstance("SHA-256")
+            .digest("salatsign-peer-sync-aes-v1:$groupSecretHex".toByteArray(StandardCharsets.UTF_8))
+        val iv = Base64.getDecoder().decode(ivBase64)
+        require(iv.size == GCM_IV_BYTES) { "Invalid GCM IV length" }
+        val ct = Base64.getDecoder().decode(ciphertextBase64)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(aesKey, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
+        cipher.updateAAD("salatsign-peer-sync-v1".toByteArray(StandardCharsets.UTF_8))
+        return cipher.doFinal(ct)
+    }
+
     private fun computeEcdhSharedSecret(
         ownPrivateKey: java.security.PrivateKey,
         remotePublicKeyBase64: String

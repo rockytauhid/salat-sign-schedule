@@ -15,6 +15,7 @@ import com.salatsign.tv.data.api.BrowserRemovePeerRequest
 import com.salatsign.tv.data.api.CreateSlideResponse
 import com.salatsign.tv.data.api.CreateTextSlideRequest
 import com.salatsign.tv.data.api.DailySilentPrayerDto
+import com.salatsign.tv.data.api.EncryptedPeerSyncEnvelope
 import com.salatsign.tv.data.api.DeleteSlideResponse
 import com.salatsign.tv.data.api.FullConfigResponse
 import com.salatsign.tv.data.api.FullConfigWriteRequest
@@ -74,12 +75,7 @@ import com.salatsign.tv.data.model.SlideType
 import com.salatsign.tv.data.model.ThemeMode
 import com.salatsign.tv.data.repository.IContentRepository
 import com.salatsign.tv.data.repository.ISettingsRepository
-import com.salatsign.tv.engine.BuiltInSlideId
-import com.salatsign.tv.engine.RotationSlideItem
 import com.salatsign.tv.engine.SlideBudget
-import com.salatsign.tv.engine.SlideshowRotationBuilder
-import com.salatsign.tv.engine.WallClockSlideshowScheduler
-import com.salatsign.tv.engine.WallClockSlot
 import com.salatsign.tv.security.GroupJoinManager
 import com.salatsign.tv.security.GroupSyncConflictResolver
 import com.salatsign.tv.security.JoinCodeRedeemResult
@@ -482,12 +478,15 @@ class SalatSignLocalServer(
         }
         val parsed = runCatching { URI(rawOrigin) }.getOrNull()
             ?: return errorResponse(403, "Forbidden", "invalid_origin", "Malformed Origin header")
+        if (!parsed.scheme.equals("http", ignoreCase = true)) {
+            return errorResponse(403, "Forbidden", "invalid_origin", "Origin scheme not allowed")
+        }
         val originHost = parsed.host?.lowercase(Locale.ROOT)
             ?: return errorResponse(403, "Forbidden", "invalid_origin", "Malformed Origin header")
         val originAuthority = if (parsed.port != -1) "$originHost:${parsed.port}" else originHost
         val hostHeader = req.headers["host"]?.trim()?.lowercase(Locale.ROOT)
         if (hostHeader != null) {
-            if (originAuthority != hostHeader && originHost != hostHeader.substringBefore(':')) {
+            if (originAuthority != hostHeader) {
                 return errorResponse(403, "Forbidden", "invalid_origin", "Cross-origin request rejected")
             }
         } else if (!isValidHostHeader(originAuthority)) {
@@ -690,7 +689,7 @@ class SalatSignLocalServer(
                             AuthMeResponse(
                                 authType = "PIN_SESSION",
                                 role = authCtx.role.name,
-                                webPasswordConfigured = true
+                                webPasswordConfigured = false
                             )
                         )
                     }
@@ -1058,10 +1057,7 @@ class SalatSignLocalServer(
             settings = groupPatch,
             slides = contentRepository.slidesFlow.value.slides.map(::slideToDto),
             pairedDevices = settings.pairedDevices,
-            peers = allPeers,
-            webPasswordSaltHex = settings.webPasswordSaltHex,
-            webPasswordHashHex = settings.webPasswordHashHex,
-            webPasswordUpdatedAtEpochMillis = settings.webPasswordUpdatedAtEpochMillis
+            peers = allPeers
         )
     }
 
@@ -1456,11 +1452,23 @@ class SalatSignLocalServer(
                 }
 
                 method == "GET" && path == "/api/v1/peer/sync" -> {
-                    typedJsonResponse(200, "OK", buildPeerSyncPayload(settings))
+                    val plainBytes = PhoneControllerJson.encode(buildPeerSyncPayload(settings)).toByteArray(StandardCharsets.UTF_8)
+                    val (ivBase64, ctBase64) = PeerJoinCrypto.encryptGroupPayload(plainBytes, settings.groupSecretHex)
+                    typedJsonResponse(
+                        200, "OK",
+                        EncryptedPeerSyncEnvelope(encrypted = true, ivBase64 = ivBase64, ciphertextBase64 = ctBase64)
+                    )
                 }
 
                 method == "POST" && path == "/api/v1/peer/sync" -> {
-                    val incoming = PhoneControllerJson.decode<PeerSyncPayload>(req.body.toString(StandardCharsets.UTF_8))
+                    val rawBody = req.body.toString(StandardCharsets.UTF_8)
+                    val incoming = if (rawBody.contains("\"ciphertextBase64\"")) {
+                        val env = PhoneControllerJson.decode<EncryptedPeerSyncEnvelope>(rawBody)
+                        val plain = PeerJoinCrypto.decryptGroupPayload(env.ivBase64, env.ciphertextBase64, settings.groupSecretHex)
+                        PhoneControllerJson.decode<PeerSyncPayload>(plain.toString(StandardCharsets.UTF_8))
+                    } else {
+                        PhoneControllerJson.decode<PeerSyncPayload>(rawBody)
+                    }
                     val knownPeer = settings.peerTvs.firstOrNull { it.deviceId == senderPeerId }
                         ?: settings.peerTvs.firstOrNull { it.deviceId == incoming.originDeviceId }
                     val ack = applyIncomingPeerSync(incoming, settings, authenticatedPeer = knownPeer)
@@ -1562,16 +1570,6 @@ class SalatSignLocalServer(
         if (mergedDevices != current.pairedDevices) {
             settingsRepository.setPairedDevices(mergedDevices)
             syncPairedHashCache(settingsRepository.appSettingsFlow.first())
-        }
-
-        // 1b. Always sync Web Password using newest-write-wins timestamp
-        if (incoming.webPasswordUpdatedAtEpochMillis > current.webPasswordUpdatedAtEpochMillis) {
-            settingsRepository.setWebPasswordHash(
-                saltHex = incoming.webPasswordSaltHex,
-                hashHex = incoming.webPasswordHashHex,
-                updatedAtEpochMillis = incoming.webPasswordUpdatedAtEpochMillis
-            )
-            passwordSessions.clear()
         }
 
         // 2. Merge peer list (excluding self) — Review 6 R6-2 + Review 7 R7-1:
@@ -1977,21 +1975,26 @@ class SalatSignLocalServer(
         )
     }
 
-    private suspend fun handleAuth(req: HttpRequest): HttpResponse = authMutex.withLock {
+    private suspend fun handleAuth(req: HttpRequest): HttpResponse {
         val now = nowMillisProvider()
-        pruneExpiredSessions(now)
-
-        // Per-IP throttling
-        val attempts = authAttemptsByIp.computeIfAbsent(req.remoteAddress) { mutableListOf() }
-        attempts.removeAll { now - it > RATE_LIMIT_WINDOW_MILLIS }
-        if (attempts.size >= RATE_LIMIT_MAX_AUTH_PER_IP) {
+        val rateLimited = authMutex.withLock {
+            pruneExpiredSessions(now)
+            val attempts = authAttemptsByIp.computeIfAbsent(req.remoteAddress) { mutableListOf() }
+            attempts.removeAll { now - it > RATE_LIMIT_WINDOW_MILLIS }
+            if (attempts.size >= RATE_LIMIT_MAX_AUTH_PER_IP) {
+                true
+            } else {
+                attempts.add(now)
+                false
+            }
+        }
+        if (rateLimited) {
             return errorResponse(
                 429, "Too Many Requests",
                 "rate_limited",
                 "Too many login attempts from this device. Try again in a minute."
             )
         }
-        attempts.add(now)
 
         val settings = settingsRepository.appSettingsFlow.first()
         val authReq = PhoneControllerJson.decode<AuthRequest>(req.body.toString(StandardCharsets.UTF_8))
@@ -2000,6 +2003,17 @@ class SalatSignLocalServer(
             return handleWebPasswordAuth(req, authReq.password, authReq.deviceId, settings, now)
         }
 
+        return authMutex.withLock {
+            handleLegacyPinAuth(req, authReq.pin, settings, now)
+        }
+    }
+
+    private suspend fun handleLegacyPinAuth(
+        req: HttpRequest,
+        pin: String,
+        settings: AppSettings,
+        now: Long
+    ): HttpResponse {
         if (!settings.lanPinLoginEnabled) {
             return errorResponse(
                 403, "Forbidden",
@@ -2014,8 +2028,6 @@ class SalatSignLocalServer(
                 "Remote login is disabled while using the default PIN. Set a custom Admin PIN on the TV first (Settings → PIN & Remote)."
             )
         }
-
-        val pin = authReq.pin
 
         if (globalRemoteLockedUntilEpochMillis > now) {
             val remainingSeconds = (((globalRemoteLockedUntilEpochMillis - now) + 999L) / 1000L).toInt()
@@ -2116,30 +2128,33 @@ class SalatSignLocalServer(
             )
         }
 
-        if (globalRemoteLockedUntilEpochMillis > now) {
-            val remainingSeconds = (((globalRemoteLockedUntilEpochMillis - now) + 999L) / 1000L).toInt()
-            return typedJsonResponse(
-                429, "Too Many Requests",
-                ApiErrorResponse(
-                    error = "locked_out",
-                    message = "Remote login temporarily locked. Try again in $remainingSeconds seconds.",
-                    remainingSeconds = remainingSeconds
+        val lockoutResponse = authMutex.withLock {
+            if (globalRemoteLockedUntilEpochMillis > now) {
+                val remainingSeconds = (((globalRemoteLockedUntilEpochMillis - now) + 999L) / 1000L).toInt()
+                return@withLock typedJsonResponse(
+                    429, "Too Many Requests",
+                    ApiErrorResponse(
+                        error = "locked_out",
+                        message = "Remote login temporarily locked. Try again in $remainingSeconds seconds.",
+                        remainingSeconds = remainingSeconds
+                    )
                 )
-            )
-        }
-
-        val ipState = remoteLockoutByIp[req.remoteAddress] ?: RemotePinLockoutState()
-        if (now < ipState.lockedUntilEpochMillis) {
-            val remainingSeconds = (((ipState.lockedUntilEpochMillis - now) + 999L) / 1000L).toInt()
-            return typedJsonResponse(
-                429, "Too Many Requests",
-                ApiErrorResponse(
-                    error = "locked_out",
-                    message = "Remote login locked. Try again in $remainingSeconds seconds.",
-                    remainingSeconds = remainingSeconds
+            }
+            val ipState = remoteLockoutByIp[req.remoteAddress] ?: RemotePinLockoutState()
+            if (now < ipState.lockedUntilEpochMillis) {
+                val remainingSeconds = (((ipState.lockedUntilEpochMillis - now) + 999L) / 1000L).toInt()
+                return@withLock typedJsonResponse(
+                    429, "Too Many Requests",
+                    ApiErrorResponse(
+                        error = "locked_out",
+                        message = "Remote login locked. Try again in $remainingSeconds seconds.",
+                        remainingSeconds = remainingSeconds
+                    )
                 )
-            )
+            }
+            null
         }
+        if (lockoutResponse != null) return lockoutResponse
 
         if (!PinHasher.validateWebPasswordFormat(enteredPassword)) {
             return errorResponse(
@@ -2157,6 +2172,7 @@ class SalatSignLocalServer(
             activeWithPassword
         }
 
+        // Run PBKDF2 verification outside authMutex so slow TV CPUs don't block other LAN requests
         val matched = orderedCandidates.firstOrNull { dev ->
             PinHasher.verifyWebPassword(
                 enteredPassword = enteredPassword,
@@ -2169,14 +2185,17 @@ class SalatSignLocalServer(
         }
 
         if (matched != null) {
-            remoteLockoutByIp.remove(req.remoteAddress)
-            globalRemoteFailedAttempts = 0
-            globalRemoteLockedUntilEpochMillis = 0L
-            val tokenBytes = ByteArray(24)
-            secureRandom.nextBytes(tokenBytes)
-            val token = PinHasher.bytesToHex(tokenBytes)
-            passwordSessions[token] = matched.deviceId to (now + PASSWORD_SESSION_TTL_MILLIS)
-            lastTouchByDeviceId[matched.deviceId] = now
+            val token = authMutex.withLock {
+                remoteLockoutByIp.remove(req.remoteAddress)
+                globalRemoteFailedAttempts = 0
+                globalRemoteLockedUntilEpochMillis = 0L
+                val tokenBytes = ByteArray(24)
+                secureRandom.nextBytes(tokenBytes)
+                val tok = PinHasher.bytesToHex(tokenBytes)
+                passwordSessions[tok] = matched.deviceId to (now + PASSWORD_SESSION_TTL_MILLIS)
+                lastTouchByDeviceId[matched.deviceId] = now
+                tok
+            }
             settingsRepository.touchPairedDeviceLastSeen(matched.deviceId, now)
             return typedJsonResponse(
                 200, "OK",
@@ -2184,18 +2203,21 @@ class SalatSignLocalServer(
             )
         }
 
-        val lockout = PinHasher.calculateLockout(ipState.failedAttempts, now)
-        remoteLockoutByIp[req.remoteAddress] = RemotePinLockoutState(
-            failedAttempts = lockout.newFailedAttempts,
-            lockedUntilEpochMillis = lockout.lockedUntilEpochMillis,
-            lastAttemptEpochMillis = now
-        )
-        globalRemoteFailedAttempts++
-        if (globalRemoteFailedAttempts >= GLOBAL_PIN_LOCKOUT_THRESHOLD) {
-            globalRemoteLockedUntilEpochMillis = now + GLOBAL_PIN_LOCKOUT_MILLIS
-            globalRemoteFailedAttempts = 0
+        val attemptsLeft = authMutex.withLock {
+            val ipState = remoteLockoutByIp[req.remoteAddress] ?: RemotePinLockoutState()
+            val lockout = PinHasher.calculateLockout(ipState.failedAttempts, now)
+            remoteLockoutByIp[req.remoteAddress] = RemotePinLockoutState(
+                failedAttempts = lockout.newFailedAttempts,
+                lockedUntilEpochMillis = lockout.lockedUntilEpochMillis,
+                lastAttemptEpochMillis = now
+            )
+            globalRemoteFailedAttempts++
+            if (globalRemoteFailedAttempts >= GLOBAL_PIN_LOCKOUT_THRESHOLD) {
+                globalRemoteLockedUntilEpochMillis = now + GLOBAL_PIN_LOCKOUT_MILLIS
+                globalRemoteFailedAttempts = 0
+            }
+            (PinHasher.MAX_FAILED_ATTEMPTS_BEFORE_LOCK - lockout.newFailedAttempts).coerceAtLeast(0)
         }
-        val attemptsLeft = (PinHasher.MAX_FAILED_ATTEMPTS_BEFORE_LOCK - lockout.newFailedAttempts).coerceAtLeast(0)
         return typedJsonResponse(
             401, "Unauthorized",
             ApiErrorResponse(
@@ -2304,11 +2326,6 @@ class SalatSignLocalServer(
         }
         pushRevocationToPeersAsync()
         typedJsonResponse(200, "OK", SetWebPasswordResponse(webPasswordConfigured = true))
-    }
-
-    fun clearPasswordSessionsAndSyncPeers() {
-        passwordSessions.clear()
-        pushRevocationToPeersAsync()
     }
 
     private fun pruneExpiredSessions(now: Long) {
@@ -2422,86 +2439,13 @@ class SalatSignLocalServer(
         return null
     }
 
-    private fun resolveNowShowing(
-        s: AppSettings,
-        slides: List<AnnouncementSlide>,
-        nowMillis: Long
-    ): Pair<String, String> {
-        val manualUntil = s.silentScreen.manualSilentUntilEpochMillis
-        if (manualUntil > nowMillis) {
-            val rem = (((manualUntil - nowMillis) + 59_999L) / 60_000L).coerceAtLeast(1L)
-            return "SILENT" to "Silent screen · $rem min left"
-        }
-        val notice = s.activeUrgentNotice
-        if (notice != null && notice.isActive(nowMillis)) {
-            val rem = notice.remainingMinutes(nowMillis).coerceAtLeast(1L)
-            val title = notice.title.ifBlank { "Urgent Notice" }
-            return "NOTICE" to "Urgent notice: $title · $rem min left"
-        }
-        val plan = SlideshowRotationBuilder.build(
-            announcements = slides,
-            builtIns = BuiltInSlideRegistry.registrationsFor(s),
-            customOrder = s.slideRotationOrder
-        )
-        if (plan.runtimeItems.isEmpty()) {
-            return "SCHEDULE" to "Main Prayer Schedule"
-        }
-        val itemBySlotId = plan.runtimeItems.associateBy { it.slotKey }
-        val slideSlots = plan.runtimeItems.map { item ->
-            when (item) {
-                is RotationSlideItem.Announcement -> WallClockSlot(
-                    slotId = item.slotKey,
-                    durationSeconds = item.slide.durationSeconds.coerceAtLeast(3)
-                )
-
-                is RotationSlideItem.BuiltIn -> when (item.id) {
-                    BuiltInSlideId.ISLAMIC_CALENDAR -> WallClockSlot(
-                        slotId = item.slotKey,
-                        durationSeconds = s.islamicCalendarSlideDurationSeconds.coerceIn(10, 60)
-                    )
-
-                    BuiltInSlideId.QURAN_VERSE -> WallClockSlot(
-                        slotId = item.slotKey,
-                        durationSeconds = WallClockSlideshowScheduler.resolveQuranSlotDurationSeconds(
-                            s.quranVerseDurationSeconds
-                        )
-                    )
-                }
-            }
-        }
-        val wallSlots = WallClockSlideshowScheduler.buildSlots(
-            scheduleDurationSeconds = s.scheduleDurationSeconds.coerceAtLeast(5),
-            slideSlots = slideSlots,
-            returnToScheduleAfterEachSlide = s.returnToScheduleAfterEachSlide
-        )
-        val resolution = WallClockSlideshowScheduler.resolve(
-            epochSeconds = nowMillis / 1000L,
-            slots = wallSlots
-        )
-        if (resolution == null || WallClockSlideshowScheduler.isScheduleSlotId(resolution.slotId)) {
-            return "SCHEDULE" to "Main Prayer Schedule"
-        }
-        return when (val item = itemBySlotId[resolution.slotId]) {
-            is RotationSlideItem.Announcement -> "SLIDE" to ("Slide: " + item.slide.title.ifBlank { "(Untitled)" })
-
-            is RotationSlideItem.BuiltIn -> when (item.id) {
-                BuiltInSlideId.ISLAMIC_CALENDAR -> "CALENDAR" to "Islamic Calendar"
-                BuiltInSlideId.QURAN_VERSE -> "QURAN" to "Quran Verse"
-            }
-
-            null -> "SCHEDULE" to "Main Prayer Schedule"
-        }
-    }
-
     private fun buildSettingsDto(
         s: AppSettings,
-        deviceId: String,
-        slides: List<AnnouncementSlide> = contentRepository.slidesFlow.value.slides
+        deviceId: String
     ): SettingsResponse {
         val now = nowMillisProvider()
         val manualUntil = s.silentScreen.manualSilentUntilEpochMillis
         val manualActive = manualUntil > now
-        val (nowShowingKind, nowShowingLabel) = resolveNowShowing(s, slides, now)
         val dailySilentMap = listOf(Prayer.SUBUH, Prayer.ZUHUR, Prayer.ASHR, Prayer.MAGRIB, Prayer.ISYA).associate { p ->
             val cfg = s.silentScreen.dailyPrayers[p] ?: PrayerSilentConfig()
             p.name to DailySilentPrayerDto(
@@ -2554,9 +2498,7 @@ class SalatSignLocalServer(
             silentDailyPrayers = dailySilentMap,
             manualSilentUntilEpochMillis = if (manualActive) manualUntil else 0L,
             manualSilentActive = manualActive,
-            manualSilentRemainingMinutes = if (manualActive) (((manualUntil - now) + 59_999L) / 60_000L) else 0L,
-            nowShowingKind = nowShowingKind,
-            nowShowingLabel = nowShowingLabel
+            manualSilentRemainingMinutes = if (manualActive) (((manualUntil - now) + 59_999L) / 60_000L) else 0L
         )
     }
 

@@ -279,28 +279,6 @@ class SalatSignLocalServerTest {
         override suspend fun setPhoneControllerAlwaysOn(enabled: Boolean) {
             state.value = state.value.copy(phoneControllerAlwaysOn = enabled)
         }
-        override suspend fun setWebPassword(password: String, updatedAtEpochMillis: Long) {
-            val hashed = PinHasher.createHashedWebPassword(password)
-            state.value = state.value.copy(
-                webPasswordSaltHex = hashed.saltHex,
-                webPasswordHashHex = hashed.hashHex,
-                webPasswordUpdatedAtEpochMillis = updatedAtEpochMillis
-            )
-        }
-        override suspend fun setWebPasswordHash(saltHex: String, hashHex: String, updatedAtEpochMillis: Long) {
-            state.value = state.value.copy(
-                webPasswordSaltHex = saltHex,
-                webPasswordHashHex = hashHex,
-                webPasswordUpdatedAtEpochMillis = updatedAtEpochMillis
-            )
-        }
-        override suspend fun clearWebPassword(updatedAtEpochMillis: Long) {
-            state.value = state.value.copy(
-                webPasswordSaltHex = "",
-                webPasswordHashHex = "",
-                webPasswordUpdatedAtEpochMillis = updatedAtEpochMillis
-            )
-        }
         override suspend fun setGroupSecretHex(secretHex: String) {
             state.value = state.value.copy(groupSecretHex = secretHex)
         }
@@ -1525,41 +1503,83 @@ class SalatSignLocalServerTest {
     }
 
     @Test
-    fun getSettingsExposesLiveNowShowingStateAcrossScheduleSlideAndSilent() = runBlocking {
-        var fakeNow = 1_700_000_040_000L // epochSecond % 75 == 5 -> inside 60s schedule slot
-        val (server, settingsRepo, _) = createServer(nowProvider = { fakeNow })
-        val authHeaders = authenticate(server)
+    fun peerSyncPayloadIsEncryptedOnWireAndNeverExposesPasswordHash() = runBlocking {
+        val now = 1_700_000_000_000L
+        val (server, settingsRepo, _) = createServer(nowProvider = { now })
+        val secret = com.salatsign.tv.security.PeerHmacAuth.generateGroupSecretHex()
+        settingsRepo.setGroupSecretHex(secret)
+        val selfId = settingsRepo.ensureDeviceId()
 
-        // Default with no slides -> SCHEDULE
-        val schedResp = server.handleRequest(HttpRequest("GET", "/api/v1/settings", headers = authHeaders))
-        assertEquals(200, schedResp.statusCode)
-        val schedDto = PhoneControllerJson.decode<com.salatsign.tv.data.api.SettingsResponse>(String(schedResp.body))
-        assertEquals("SCHEDULE", schedDto.nowShowingKind)
-        assertEquals("Main Prayer Schedule", schedDto.nowShowingLabel)
-
-        // Add a 15s text slide; advance clock into the slide window (offset 65s in a 75s cycle)
-        val addResp = server.handleRequest(
-            HttpRequest(
-                method = "POST",
-                path = "/api/v1/slides/text",
-                headers = authHeaders,
-                body = """{"title":"Friday Khutbah","body":"Starts at 1pm","durationSeconds":15}""".toByteArray()
+        val code = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.MANAGE)
+        val pair = PhoneControllerJson.decode<com.salatsign.tv.data.api.PairExchangeResponse>(
+            String(
+                server.handleRequest(
+                    HttpRequest("POST", "/api/v1/pair", body = """{"code":"${code.code}","deviceName":"Admin"}""".toByteArray())
+                ).body
             )
         )
-        assertEquals(201, addResp.statusCode)
-        val cycleBaseSec = (fakeNow / 1000L) - ((fakeNow / 1000L) % 75L)
-        fakeNow = (cycleBaseSec + 65L) * 1000L
-        val slideResp = server.handleRequest(HttpRequest("GET", "/api/v1/settings", headers = authHeaders))
-        val slideDto = PhoneControllerJson.decode<com.salatsign.tv.data.api.SettingsResponse>(String(slideResp.body))
-        assertEquals("SLIDE", slideDto.nowShowingKind)
-        assertEquals("Slide: Friday Khutbah", slideDto.nowShowingLabel)
+        assertEquals(
+            200,
+            server.handleRequest(
+                HttpRequest(
+                    "POST",
+                    "/api/v1/auth/password",
+                    headers = mapOf("authorization" to "Bearer ${pair.token}"),
+                    body = """{"newPassword":"UniqueMosquePass99!"}""".toByteArray()
+                )
+            ).statusCode
+        )
 
-        // Start manual silent screen -> SILENT takes precedence
-        settingsRepo.setManualSilentUntil(fakeNow + 15 * 60_000L)
-        val silentResp = server.handleRequest(HttpRequest("GET", "/api/v1/settings", headers = authHeaders))
-        val silentDto = PhoneControllerJson.decode<com.salatsign.tv.data.api.SettingsResponse>(String(silentResp.body))
-        assertEquals("SILENT", silentDto.nowShowingKind)
-        assertTrue(silentDto.nowShowingLabel.contains("Silent screen"))
+        val nonce = com.salatsign.tv.security.PeerHmacAuth.generateNonce()
+        val sig = com.salatsign.tv.security.PeerHmacAuth.computeSignature(
+            groupSecretHex = secret,
+            method = "GET",
+            path = "/api/v1/peer/sync",
+            peerId = "peer-tv-2",
+            targetDeviceId = selfId,
+            timestampMillis = now,
+            nonce = nonce,
+            body = ByteArray(0)
+        )
+        val resp = server.handleRequest(
+            HttpRequest(
+                method = "GET",
+                path = "/api/v1/peer/sync",
+                headers = mapOf(
+                    com.salatsign.tv.security.PeerHmacAuth.HEADER_PEER_ID to "peer-tv-2",
+                    com.salatsign.tv.security.PeerHmacAuth.HEADER_TARGET_ID to selfId,
+                    com.salatsign.tv.security.PeerHmacAuth.HEADER_TIMESTAMP to now.toString(),
+                    com.salatsign.tv.security.PeerHmacAuth.HEADER_NONCE to nonce,
+                    com.salatsign.tv.security.PeerHmacAuth.HEADER_SIGNATURE to sig
+                )
+            )
+        )
+        assertEquals(200, resp.statusCode)
+        val wireBody = String(resp.body)
+        assertFalse(wireBody.contains("passwordHashHex"))
+        assertTrue(wireBody.contains("\"ciphertextBase64\""))
+
+        val env = PhoneControllerJson.decode<com.salatsign.tv.data.api.EncryptedPeerSyncEnvelope>(wireBody)
+        val plain = com.salatsign.tv.security.PeerJoinCrypto.decryptGroupPayload(env.ivBase64, env.ciphertextBase64, secret)
+        val payload = PhoneControllerJson.decode<com.salatsign.tv.data.api.PeerSyncPayload>(String(plain))
+        assertTrue(payload.pairedDevices.any { it.deviceId == pair.deviceId && it.hasPassword })
+    }
+
+    @Test
+    fun validateOriginHeaderRejectsMismatchedSchemeOrPort() {
+        val (server, _, _) = createServer()
+        val wrongPort = server.validateOriginHeader(
+            HttpRequest("POST", "/api/v1/settings", headers = mapOf("host" to "192.168.1.10:8088", "origin" to "http://192.168.1.10:9999"))
+        )
+        assertEquals(403, wrongPort?.statusCode)
+        val wrongScheme = server.validateOriginHeader(
+            HttpRequest("POST", "/api/v1/settings", headers = mapOf("host" to "192.168.1.10:8088", "origin" to "https://192.168.1.10:8088"))
+        )
+        assertEquals(403, wrongScheme?.statusCode)
+        val exactMatch = server.validateOriginHeader(
+            HttpRequest("POST", "/api/v1/settings", headers = mapOf("host" to "192.168.1.10:8088", "origin" to "http://192.168.1.10:8088"))
+        )
+        assertEquals(null, exactMatch)
     }
 
     @Test

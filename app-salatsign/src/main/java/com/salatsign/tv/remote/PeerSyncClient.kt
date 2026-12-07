@@ -4,6 +4,7 @@
 package com.salatsign.tv.remote
 
 import android.util.Log
+import com.salatsign.tv.data.api.EncryptedPeerSyncEnvelope
 import com.salatsign.tv.data.api.PeerDeliveryStatusDto
 import com.salatsign.tv.data.api.PeerJoinRequest
 import com.salatsign.tv.data.api.PeerJoinResponse
@@ -196,7 +197,11 @@ class PeerSyncClient(
         selfDeviceId: String
     ): List<PeerDeliveryStatusDto> = coroutineScope {
         if (groupSecretHex.isBlank() || peers.isEmpty()) return@coroutineScope emptyList()
-        val body = PhoneControllerJson.encode(payload).toByteArray(StandardCharsets.UTF_8)
+        val plainBytes = PhoneControllerJson.encode(payload).toByteArray(StandardCharsets.UTF_8)
+        val (ivBase64, ctBase64) = PeerJoinCrypto.encryptGroupPayload(plainBytes, groupSecretHex)
+        val body = PhoneControllerJson.encode(
+            EncryptedPeerSyncEnvelope(encrypted = true, ivBase64 = ivBase64, ciphertextBase64 = ctBase64)
+        ).toByteArray(StandardCharsets.UTF_8)
         peers.map { peer ->
             async(Dispatchers.IO) {
                 sendSignedPost(
@@ -330,7 +335,14 @@ class PeerSyncClient(
                 if (!verifySignedResponse(conn, groupSecretHex, peer.deviceId, nonce, respBytes)) {
                     error("Unauthenticated or tampered peer response from ${peer.deviceId}")
                 }
-                PhoneControllerJson.decode<PeerSyncPayload>(respBytes.toString(StandardCharsets.UTF_8))
+                val rawResp = respBytes.toString(StandardCharsets.UTF_8)
+                if (rawResp.contains("\"ciphertextBase64\"")) {
+                    val env = PhoneControllerJson.decode<EncryptedPeerSyncEnvelope>(rawResp)
+                    val plain = PeerJoinCrypto.decryptGroupPayload(env.ivBase64, env.ciphertextBase64, groupSecretHex)
+                    PhoneControllerJson.decode<PeerSyncPayload>(plain.toString(StandardCharsets.UTF_8))
+                } else {
+                    PhoneControllerJson.decode<PeerSyncPayload>(rawResp)
+                }
             } finally {
                 conn.disconnect()
             }

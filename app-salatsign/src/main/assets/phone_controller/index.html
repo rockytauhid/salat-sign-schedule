@@ -16,7 +16,7 @@
       </div>
       <div class="sub" id="statusLine">Local LAN Controller</div>
     </div>
-    <button id="logoutBtn" class="sm outline hidden" data-evt-click="0">Sign Out</button>
+    <button id="logoutBtn" class="sm outline hidden" data-action="logout">Sign Out</button>
   </div>
   <div id="msg" class="msg" role="status" aria-live="polite"></div>
 
@@ -39,12 +39,12 @@
     <input id="deviceNameInput" type="text" maxlength="48" placeholder="e.g. Imam's Phone" />
     <label for="pairCodeInput">6-Digit Pairing Code</label>
     <input id="pairCodeInput" type="text" inputmode="numeric" maxlength="7" placeholder="123 456" />
-    <button type="button" id="pairBtn" data-evt-click="1">Pair This Device</button>
+    <button type="button" id="pairBtn" data-action="pairWithCode">Pair This Device</button>
   </div>
 
   <div id="setupPasswordCard" class="card hidden">
     <h2>Set Password</h2>
-    <p class="sub u-s1">Required before continuing. Create an 8+ character password for this phone so you can sign back in without scanning the QR code again.</p>
+    <p class="sub u-s1">Required before continuing. Create an 8+ character password for this phone so you can sign back in without scanning the QR code again. Use a unique password for SalatSign only (local LAN HTTP).</p>
     <form id="setupPasswordForm">
       <input type="text" name="username" value="salatsign-phone" autocomplete="username" class="hidden" aria-hidden="true" tabindex="-1" />
       <label for="setupNewPassword">Password (8+ characters)</label>
@@ -57,23 +57,23 @@
 
   <div id="app" class="hidden">
     <nav class="tabs bottom-nav" aria-label="Main navigation">
-      <button type="button" class="tab active" id="tab-silent" data-evt-click="5">
+      <button type="button" class="tab active" id="tab-silent" aria-current="page" data-action="tabSilent">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
         <span>Now</span>
       </button>
-      <button type="button" class="tab" id="tab-slides" data-evt-click="3">
+      <button type="button" class="tab" id="tab-slides" data-action="tabSlides">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
         <span>Slides</span>
       </button>
-      <button type="button" class="tab" id="tab-schedule" data-evt-click="4">
+      <button type="button" class="tab" id="tab-schedule" data-action="tabSchedule">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
         <span>Schedule</span>
       </button>
-      <button type="button" class="tab" id="tab-branding" data-evt-click="7">
+      <button type="button" class="tab" id="tab-branding" data-action="tabBranding">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
         <span>Display</span>
       </button>
-      <button type="button" class="tab" id="tab-notice" data-evt-click="6">
+      <button type="button" class="tab" id="tab-notice" data-action="tabTvs">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8"/></svg>
         <span>TVs</span>
       </button>
@@ -81,23 +81,23 @@
 
     <div id="stickySaveBar" class="sticky-save hidden" role="region" aria-live="polite">
       <span id="stickySaveLabel">Unsaved changes</span>
-      <button type="button" id="stickySaveBtn" data-evt-click="44">Save changes</button>
+      <button type="button" id="stickySaveBtn" data-action="saveDirtyPane">Save changes</button>
     </div>
 
     <!-- Bottom Sheet: Add / Edit Text or Image Slide -->
-    <div id="slideSheetBackdrop" class="sheet-backdrop hidden" data-evt-click="48">
+    <div id="slideSheetBackdrop" class="sheet-backdrop hidden" data-action="closeSlideSheet">
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="textFormHeading">
         <div class="sheet-handle" aria-hidden="true"></div>
         <div class="sheet-head">
           <h2 id="textFormHeading">Add slide</h2>
-          <button type="button" class="btn-icon" aria-label="Close" data-evt-click="48">
+          <button type="button" class="btn-icon" aria-label="Close" data-action="closeSlideSheet">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
           </button>
         </div>
 
         <div id="slideSheetModeToggle" class="seg-ctrl u-s1" role="tablist">
-          <button type="button" id="sheetModeTextBtn" class="chip sel" data-evt-click="46">Text slide</button>
-          <button type="button" id="sheetModeImageBtn" class="chip" data-evt-click="47">Image slide</button>
+          <button type="button" id="sheetModeTextBtn" role="tab" aria-selected="true" class="chip sel" data-action="sheetModeText">Text slide</button>
+          <button type="button" id="sheetModeImageBtn" role="tab" aria-selected="false" class="chip" data-action="sheetModeImage">Image slide</button>
         </div>
 
         <div id="textSlideForm">
@@ -106,10 +106,10 @@
           <input id="slideTitle" type="text" maxlength="80" placeholder="e.g. Friday Khutbah &amp; Community Dinner" />
           <label id="textRowsLabel">Message (1 out of 10 rows)</label>
           <div class="flex-gap row-toolbar">
-            <button type="button" class="sm secondary" data-evt-click="12">+ Row</button>
-            <button type="button" class="sm secondary" data-evt-click="13">• Bullet</button>
-            <button type="button" class="sm secondary" data-evt-click="14">1. Number</button>
-            <button type="button" class="sm secondary" data-evt-click="42">QR code</button>
+            <button type="button" class="sm secondary" data-action="addTextRow">+ Row</button>
+            <button type="button" class="sm secondary" data-action="addBulletRow">• Bullet</button>
+            <button type="button" class="sm secondary" data-action="addNumberedRow">1. Number</button>
+            <button type="button" class="sm secondary" data-action="addQrRow">QR code</button>
           </div>
           <div id="textRowsContainer" class="u-s7"></div>
           <label for="slideDuration">Display duration</label>
@@ -122,8 +122,8 @@
             <option value="60">60s</option>
           </select>
           <div class="row u-s5">
-            <button type="button" id="saveTextSlideBtn" data-evt-click="15">Add text slide</button>
-            <button type="button" id="cancelEditBtn" class="secondary hidden" data-evt-click="16">Cancel</button>
+            <button type="button" id="saveTextSlideBtn" data-action="saveTextSlide">Add text slide</button>
+            <button type="button" id="cancelEditBtn" class="secondary hidden" data-action="cancelEditSlide">Cancel</button>
           </div>
         </div>
 
@@ -144,27 +144,27 @@
             <label id="slideImageFileLabel" for="slideImageFile">Image file (JPG/PNG/WebP)</label>
             <input id="slideImageFile" type="file" accept="image/*" />
           </div>
-          <button type="button" id="saveImgSlideBtn" class="u-s5" data-evt-click="17">Upload image slide</button>
+          <button type="button" id="saveImgSlideBtn" class="u-s5" data-action="uploadImageSlide">Upload image slide</button>
         </div>
       </div>
     </div>
 
     <!-- Bottom Sheet: Slide Actions, Built-in Options & Delete Confirmation -->
-    <div id="slideMenuBackdrop" class="sheet-backdrop hidden" data-evt-click="51">
+    <div id="slideMenuBackdrop" class="sheet-backdrop hidden" data-action="closeSlideMenu">
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="slideMenuTitle">
         <div class="sheet-handle" aria-hidden="true"></div>
         <div class="sheet-head">
           <h2 id="slideMenuTitle">Slide options</h2>
-          <button type="button" class="btn-icon" aria-label="Close" data-evt-click="51">
+          <button type="button" class="btn-icon" aria-label="Close" data-action="closeSlideMenu">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
           </button>
         </div>
 
         <div id="announcementMenuBody">
-          <button type="button" class="secondary" data-evt-click="49">Edit slide</button>
+          <button type="button" class="secondary" data-action="editMenuSlide">Edit slide</button>
           <div class="u-s2">
             <p class="sub u-s1">Deleting removes this slide from the TV immediately.</p>
-            <button type="button" class="danger" data-evt-click="50">Delete slide</button>
+            <button type="button" class="danger" data-action="deleteMenuSlide">Delete slide</button>
           </div>
         </div>
 
@@ -214,7 +214,7 @@
             </div>
           </div>
 
-          <button type="button" class="u-s5" data-evt-click="18">Save changes</button>
+          <button type="button" class="u-s5" data-action="saveBuiltInSlides">Save changes</button>
         </div>
       </div>
     </div>
@@ -236,10 +236,10 @@
         </div>
         <div class="inset-row inset-row-block">
           <div class="seg-ctrl" id="schedDurChips" role="group" aria-label="Prayer schedule duration">
-            <button type="button" class="chip" data-evt-click="8">30s</button>
-            <button type="button" class="chip" data-evt-click="9">60s</button>
-            <button type="button" class="chip" data-evt-click="10">90s</button>
-            <button type="button" class="chip" data-evt-click="11">120s</button>
+            <button type="button" class="chip" data-action="schedDur30">30s</button>
+            <button type="button" class="chip" data-action="schedDur60">60s</button>
+            <button type="button" class="chip" data-action="schedDur90">90s</button>
+            <button type="button" class="chip" data-action="schedDur120">120s</button>
           </div>
         </div>
         <div class="inset-row">
@@ -256,7 +256,7 @@
       </div>
       <div id="slidesList" class="hidden"></div>
 
-      <button type="button" class="u-s5" data-evt-click="45">+ Add slide</button>
+      <button type="button" class="u-s5" data-action="openAddSlide">+ Add slide</button>
     </div>
 
     <!-- TAB 2 (SCHEDULE): FRIDAY JUMU'AH, IQAMAH, HIJRI & SCHEDULED SILENT SCREEN (Phase 5 Quiet Console) -->
@@ -266,12 +266,12 @@
       </div>
       <div class="inset-group inset-pad">
         <label for="jumuahMode" class="u-s3">Calculation mode</label>
-        <select id="jumuahMode" data-evt-change="37">
+        <select id="jumuahMode" data-change="jumuahMode">
           <option value="FIXED">Fixed clock time (e.g. 13:00)</option>
           <option value="AFTER_ZUHR">Minutes after Dhuhr (e.g. +45 min)</option>
         </select>
         <div id="sittingsContainer"></div>
-        <button type="button" id="addSittingBtn" class="secondary" data-evt-click="19">+ Add sitting (max 3)</button>
+        <button type="button" id="addSittingBtn" class="secondary" data-action="addSitting">+ Add sitting (max 3)</button>
       </div>
 
       <div class="sec-head u-s2-head">
@@ -305,7 +305,7 @@
           </span>
         </div>
       </div>
-      <button type="button" class="u-s5" data-evt-click="20">Save schedule</button>
+      <button type="button" class="u-s5" data-action="saveSchedule">Save schedule</button>
 
       <div class="section-divider"></div>
 
@@ -342,7 +342,7 @@
           <div id="dailySilentContainer"></div>
         </div>
       </div>
-      <button type="button" class="secondary u-s5" data-evt-click="25">Save silent screen schedule</button>
+      <button type="button" class="secondary u-s5" data-action="saveSilentSettings">Save silent screen schedule</button>
     </div>
 
     <!-- TAB 3 (NOW): LIVE SILENT SCREEN & URGENT NOTICE (Phase 4 Quiet Console) -->
@@ -356,11 +356,11 @@
           <span id="silentStatus" class="pill idle">Inactive</span>
         </div>
         <div class="dur-strip">
-          <button type="button" class="dur-btn" data-evt-click="21">15 min</button>
-          <button type="button" class="dur-btn" data-evt-click="22">30 min</button>
-          <button type="button" class="dur-btn" data-evt-click="23">45 min</button>
+          <button type="button" class="dur-btn" data-action="startSilent15">15 min</button>
+          <button type="button" class="dur-btn" data-action="startSilent30">30 min</button>
+          <button type="button" class="dur-btn" data-action="startSilent45">45 min</button>
         </div>
-        <button type="button" id="stopSilentBtn" class="danger-full hidden" data-evt-click="24">Stop silent screen</button>
+        <button type="button" id="stopSilentBtn" class="danger-full hidden" data-action="stopSilent">Stop silent screen</button>
       </div>
 
       <div class="section-divider"></div>
@@ -371,9 +371,9 @@
       </div>
       <p class="sub u-s1">Full-screen alert over schedule and slides. Yields to Silent screen during prayer and expires automatically.</p>
       <div class="flex-gap u-s1">
-        <button type="button" class="chip" data-evt-click="28">Driveway blocked</button>
-        <button type="button" class="chip" data-evt-click="29">Wudu closed</button>
-        <button type="button" class="chip" data-evt-click="30">Keep clear</button>
+        <button type="button" class="chip" data-action="presetDriveway">Driveway blocked</button>
+        <button type="button" class="chip" data-action="presetWudu">Wudu closed</button>
+        <button type="button" class="chip" data-action="presetSafety">Keep clear</button>
       </div>
       <div class="inset-group inset-pad">
         <label for="noticeTitle" class="u-s3">Title</label>
@@ -396,8 +396,8 @@
             </select>
           </div>
         </div>
-        <button type="button" data-evt-click="31">Send urgent notice</button>
-        <button type="button" class="secondary danger-outline u-s5" data-evt-click="32">Clear notice</button>
+        <button type="button" data-action="sendUrgentNotice">Send urgent notice</button>
+        <button type="button" class="secondary danger-outline u-s5" data-action="clearUrgentNotice">Clear notice</button>
         <div id="noticeDeliveries" class="sub u-s7"></div>
       </div>
     </div>
@@ -478,7 +478,7 @@
           </span>
         </div>
       </div>
-      <button type="button" class="u-s5" data-evt-click="26">Save display settings</button>
+      <button type="button" class="u-s5" data-action="saveBranding">Save display settings</button>
 
       <div class="section-divider"></div>
 
@@ -487,7 +487,7 @@
       </div>
       <div class="inset-group inset-pad">
         <input id="logoFile" type="file" accept="image/*" />
-        <button type="button" class="secondary u-s5" data-evt-click="27">Upload mosque logo</button>
+        <button type="button" class="secondary u-s5" data-action="uploadLogo">Upload mosque logo</button>
       </div>
     </div>
 
@@ -507,13 +507,13 @@
             <input id="tvRoomGroup" type="text" maxlength="48" placeholder="e.g. Main Hall" />
           </div>
         </div>
-        <button type="button" class="secondary" data-evt-click="40">Save TV name &amp; room</button>
+        <button type="button" class="secondary" data-action="saveTvIdentity">Save TV name &amp; room</button>
 
         <div id="pairedPhoneNameSection" class="u-s2 hidden">
           <label for="pairedPhoneNameInput" class="u-s3">This paired phone</label>
           <div class="row">
             <input id="pairedPhoneNameInput" type="text" maxlength="48" placeholder="e.g. Rocky's Phone" />
-            <button type="button" class="secondary u-s6" data-evt-click="41">Rename phone</button>
+            <button type="button" class="secondary u-s6" data-action="renamePhone">Rename phone</button>
           </div>
         </div>
       </div>
@@ -544,6 +544,7 @@
           <label for="confirmWebPassword">Confirm New Password</label>
           <input id="confirmWebPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Re-enter new password" />
           <button type="submit" class="secondary">Set Password</button>
+          <p class="sub u-s5">Use a unique password for SalatSign only (local LAN HTTP).</p>
         </form>
       </div>
 
@@ -556,15 +557,15 @@
       <div class="inset-group inset-pad">
         <div id="peersList"></div>
         <div class="row u-s5">
-          <button type="button" class="secondary" data-evt-click="33">Push config &amp; slides</button>
-          <button type="button" id="leaveGroupBtn" class="danger-outline hidden" data-evt-click="34">Leave group</button>
+          <button type="button" class="secondary" data-action="pushConfigToPeers">Push config &amp; slides</button>
+          <button type="button" id="leaveGroupBtn" class="danger-outline hidden" data-action="leavePeerGroup">Leave group</button>
         </div>
         <div id="pushDeliveries" class="sub u-s7"></div>
 
         <div class="u-s2">
           <div class="row-title">Link another TV</div>
           <p class="sub u-s8">Only link TVs on your trusted mosque LAN. The join code is single-use, encrypted with ECDH, and locks out after 5 wrong guesses.</p>
-          <button type="button" class="outline" data-evt-click="35">Generate 8-char join code</button>
+          <button type="button" class="outline" data-action="generateGroupJoinCode">Generate 8-char join code</button>
           <div id="groupJoinCodeBox" class="warn-box hidden u-s5"></div>
 
           <label for="joinHostInput">Or join another TV's group (TV IP &amp; 8-char code)</label>
@@ -572,7 +573,7 @@
             <input id="joinHostInput" type="text" placeholder="e.g. 192.168.1.50" />
             <input id="joinCodeInput" type="text" maxlength="8" placeholder="ABCD2345" />
           </div>
-          <button type="button" class="secondary" data-evt-click="36">Join TV group</button>
+          <button type="button" class="secondary" data-action="joinPeerGroup">Join TV group</button>
         </div>
       </div>
     </div>
