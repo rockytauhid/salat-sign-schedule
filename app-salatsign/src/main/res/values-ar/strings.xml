@@ -142,5 +142,5 @@
     <string name="wizard_mosque_phone_controller_hint">اختياري — اتركه فارغاً لعرض الساعة والتاريخ فقط. يمكنك تعديل اسم المسجد والشعار والشرائح لاحقاً من هاتفك عبر وحدة التحكم.</string>
     <string name="tv_identity_summary">التلفاز: %1$s • المعرف: %2$s • %3$d مرتبط</string>
     <string name="tv_identity_unnamed">تلفاز بدون اسم</string>
-    <string name="tv_key_fingerprint">بصمة المفتاح: %1$s</string>
+    <string name="tv_key_fingerprint">بصمة المفتاح: %1$s (للتحقق من هذا التلفاز في مزامنة الشاشات عند إعادة الضبط)</string>
 </resources>

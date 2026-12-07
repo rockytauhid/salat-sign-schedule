@@ -1856,7 +1856,8 @@ fun MosqueRemoteSecurityPane(
                 text = stringResource(AppR.string.tv_identity_summary, tvDisplayName, shortId, activeDevicesCount),
                 style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.85f))
             )
-            if (keyFingerprint.isNotBlank()) {
+            val isMultiTvLinked = settings.groupSecretHex.isNotBlank() || settings.peerTvs.isNotEmpty()
+            if (isMultiTvLinked && keyFingerprint.isNotBlank()) {
                 Text(
                     text = stringResource(AppR.string.tv_key_fingerprint, keyFingerprint),
                     style = TvTypography.BodyLabel.copy(fontSize = 12.sp, color = colorScheme.secondary)
@@ -1890,24 +1891,18 @@ fun MosqueRemoteSecurityPane(
         }
     }
 
-    // Pair Phone (QR & one-time code) — gated on custom PIN
+    val controllerActive = isPhoneControllerRunning && canUsePhoneController
+
+    // Pair Phone (QR & one-time code) — enabled only while Phone Controller is running
     val pairBtnShape = RoundedCornerShape(12.dp)
     Surface(
-        onClick = {
-            if (canUsePhoneController) {
-                if (!isPhoneControllerRunning) {
-                    onTogglePhoneController(true)
-                }
-                onOpenPairPhone()
-            } else {
-                onOpenChangePin()
-            }
-        },
+        onClick = { onOpenPairPhone() },
+        enabled = controllerActive,
         shape = ClickableSurfaceDefaults.shape(pairBtnShape),
         scale = tvSurfaceScale(1.0f),
         colors = tvSelectableSurfaceColors(
             selected = false,
-            containerColor = if (canUsePhoneController) colorScheme.primary.copy(alpha = 0.14f) else colorScheme.surface
+            containerColor = if (controllerActive) colorScheme.primary.copy(alpha = 0.14f) else colorScheme.surface.copy(alpha = 0.5f)
         ),
         border = tvSelectableSurfaceBorder(selected = false, shape = pairBtnShape),
         modifier = Modifier.fillMaxWidth()
@@ -1918,11 +1913,18 @@ fun MosqueRemoteSecurityPane(
         ) {
             Text(
                 text = stringResource(AppR.string.pair_btn_open),
-                style = TvTypography.CardTitle.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = colorScheme.primary)
+                style = TvTypography.CardTitle.copy(
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colorScheme.primary.copy(alpha = if (controllerActive) 1f else 0.45f)
+                )
             )
             Text(
                 text = stringResource(AppR.string.pair_btn_open_desc),
-                style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.8f))
+                style = TvTypography.BodyLabel.copy(
+                    fontSize = 13.sp,
+                    color = colorScheme.onSurface.copy(alpha = if (controllerActive) 0.8f else 0.42f)
+                )
             )
         }
     }
@@ -1954,11 +1956,14 @@ fun MosqueRemoteSecurityPane(
         }
     }
 
-    // Inactivity auto-expiry chips
+    // Inactivity auto-expiry chips (enabled only while Phone Controller is running)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = stringResource(AppR.string.pair_expiry_label),
-            style = TvTypography.BodyLabel.copy(fontSize = 14.sp, color = colorScheme.onSurface.copy(alpha = 0.85f))
+            style = TvTypography.BodyLabel.copy(
+                fontSize = 14.sp,
+                color = colorScheme.onSurface.copy(alpha = if (controllerActive) 0.85f else 0.42f)
+            )
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf(
@@ -1970,14 +1975,18 @@ fun MosqueRemoteSecurityPane(
                 val chipShape = RoundedCornerShape(10.dp)
                 Surface(
                     onClick = { onSetPairedTokenExpiryDays(days) },
+                    enabled = controllerActive,
                     shape = ClickableSurfaceDefaults.shape(chipShape),
                     scale = tvSurfaceScale(1.02f),
-                    colors = tvSelectableSurfaceColors(selected = isSelected),
-                    border = tvSelectableSurfaceBorder(selected = isSelected, shape = chipShape)
+                    colors = tvSelectableSurfaceColors(selected = isSelected && controllerActive),
+                    border = tvSelectableSurfaceBorder(selected = isSelected && controllerActive, shape = chipShape)
                 ) {
                     Text(
                         text = label,
-                        style = TvTypography.ButtonText.copy(fontSize = 14.sp),
+                        style = TvTypography.ButtonText.copy(
+                            fontSize = 14.sp,
+                            color = colorScheme.onSurface.copy(alpha = if (controllerActive) 1f else 0.42f)
+                        ),
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                     )
                 }
