@@ -97,7 +97,8 @@ data class StatusResponse(
     val roomGroup: String,
     val configVersion: Long,
     val pairedDeviceCount: Int = 0,
-    val lanPinLoginEnabled: Boolean = true
+    val lanPinLoginEnabled: Boolean = true,
+    val webPasswordConfigured: Boolean = false
 )
 
 @Serializable
@@ -133,10 +134,11 @@ data class PairedDevicesResponse(
 
 @Serializable
 data class AuthMeResponse(
-    val authType: String, // "PAIRED" or "PIN_SESSION"
+    val authType: String, // "PAIRED", "PASSWORD_SESSION", or "PIN_SESSION"
     val deviceId: String? = null,
     val deviceName: String? = null,
-    val role: String
+    val role: String,
+    val webPasswordConfigured: Boolean = false
 )
 
 @Serializable
@@ -146,7 +148,19 @@ data class RenamePairedDeviceRequest(
 
 @Serializable
 data class AuthRequest(
-    val pin: String = ""
+    val pin: String = "",
+    val password: String = ""
+)
+
+@Serializable
+data class SetWebPasswordRequest(
+    val currentPassword: String = "",
+    val newPassword: String = ""
+)
+
+@Serializable
+data class SetWebPasswordResponse(
+    val webPasswordConfigured: Boolean = true
 )
 
 @Serializable
@@ -499,7 +513,10 @@ data class PeerSyncPayload(
     val settings: SettingsPatchRequest,
     val slides: List<SlideDto>,
     val pairedDevices: List<com.salatsign.tv.security.PairedDeviceRecord> = emptyList(),
-    val peers: List<com.salatsign.tv.security.PeerTvRecord> = emptyList()
+    val peers: List<com.salatsign.tv.security.PeerTvRecord> = emptyList(),
+    val webPasswordSaltHex: String = "",
+    val webPasswordHashHex: String = "",
+    val webPasswordUpdatedAtEpochMillis: Long = 0L
 )
 
 @Serializable

@@ -255,6 +255,28 @@ class SalatSignLocalServerTest {
         override suspend fun setPhoneControllerAlwaysOn(enabled: Boolean) {
             state.value = state.value.copy(phoneControllerAlwaysOn = enabled)
         }
+        override suspend fun setWebPassword(password: String, updatedAtEpochMillis: Long) {
+            val hashed = PinHasher.createHashedWebPassword(password)
+            state.value = state.value.copy(
+                webPasswordSaltHex = hashed.saltHex,
+                webPasswordHashHex = hashed.hashHex,
+                webPasswordUpdatedAtEpochMillis = updatedAtEpochMillis
+            )
+        }
+        override suspend fun setWebPasswordHash(saltHex: String, hashHex: String, updatedAtEpochMillis: Long) {
+            state.value = state.value.copy(
+                webPasswordSaltHex = saltHex,
+                webPasswordHashHex = hashHex,
+                webPasswordUpdatedAtEpochMillis = updatedAtEpochMillis
+            )
+        }
+        override suspend fun clearWebPassword(updatedAtEpochMillis: Long) {
+            state.value = state.value.copy(
+                webPasswordSaltHex = "",
+                webPasswordHashHex = "",
+                webPasswordUpdatedAtEpochMillis = updatedAtEpochMillis
+            )
+        }
         override suspend fun setGroupSecretHex(secretHex: String) {
             state.value = state.value.copy(groupSecretHex = secretHex)
         }
@@ -1535,5 +1557,143 @@ class SalatSignLocalServerTest {
         assertEquals(200, getResp.statusCode)
         val dto = PhoneControllerJson.decode<com.salatsign.tv.data.api.SettingsResponse>(String(getResp.body))
         assertEquals(listOf("eid_fitr", "ramadan_start"), dto.enabledIslamicEventIds)
+    }
+
+    @Test
+    fun webPasswordSetupLoginChangeAndSignOutDoesNotRevokePairedDevice() = runBlocking {
+        val (server, settingsRepo, _) = createServer()
+
+        // Pair a MANAGE phone (automatically disables lanPinLoginEnabled)
+        val activeCode = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.MANAGE)
+        val pairResp = server.handleRequest(
+            HttpRequest(
+                method = "POST",
+                path = "/api/v1/pair",
+                body = """{"code":"${activeCode.code}","deviceName":"Admin Phone"}""".toByteArray()
+            )
+        )
+        assertEquals(200, pairResp.statusCode)
+        val pairDto = PhoneControllerJson.decode<com.salatsign.tv.data.api.PairExchangeResponse>(String(pairResp.body))
+        val pairedHeaders = mapOf("authorization" to "Bearer ${pairDto.token}")
+
+        // Initially webPasswordConfigured is false
+        val meBefore = PhoneControllerJson.decode<com.salatsign.tv.data.api.AuthMeResponse>(
+            String(server.handleRequest(HttpRequest("GET", "/api/v1/auth/me", headers = pairedHeaders)).body)
+        )
+        assertFalse(meBefore.webPasswordConfigured)
+
+        // Password < 8 chars is rejected
+        val shortResp = server.handleRequest(
+            HttpRequest(
+                method = "POST",
+                path = "/api/v1/auth/password",
+                headers = pairedHeaders,
+                body = """{"newPassword":"short77"}""".toByteArray()
+            )
+        )
+        assertEquals(400, shortResp.statusCode)
+
+        // Setting 8+ char password succeeds
+        val setResp = server.handleRequest(
+            HttpRequest(
+                method = "POST",
+                path = "/api/v1/auth/password",
+                headers = pairedHeaders,
+                body = """{"newPassword":"MosqueAdmin2026!"}""".toByteArray()
+            )
+        )
+        assertEquals(200, setResp.statusCode)
+        assertTrue(settingsRepo.current.hasWebPassword)
+
+        // Sign Out on paired phone does NOT revoke the paired device
+        val logoutResp = server.handleRequest(HttpRequest("POST", "/api/v1/logout", headers = pairedHeaders))
+        assertEquals(200, logoutResp.statusCode)
+        assertFalse(settingsRepo.current.pairedDevices.first { it.deviceId == pairDto.deviceId }.isRevoked)
+
+        // Wrong Web Password returns 401
+        val badLogin = server.handleRequest(
+            HttpRequest(
+                method = "POST",
+                path = "/api/v1/auth",
+                body = """{"password":"WrongPassword123"}""".toByteArray()
+            )
+        )
+        assertEquals(401, badLogin.statusCode)
+
+        // Correct Web Password signs in even when lanPinLoginEnabled is false
+        assertFalse(settingsRepo.current.lanPinLoginEnabled)
+        val okLogin = server.handleRequest(
+            HttpRequest(
+                method = "POST",
+                path = "/api/v1/auth",
+                body = """{"password":"MosqueAdmin2026!"}""".toByteArray()
+            )
+        )
+        assertEquals(200, okLogin.statusCode)
+        val loginDto = PhoneControllerJson.decode<com.salatsign.tv.data.api.AuthResponse>(String(okLogin.body))
+        val pwHeaders = mapOf("authorization" to "Bearer ${loginDto.token}")
+
+        val meAfter = PhoneControllerJson.decode<com.salatsign.tv.data.api.AuthMeResponse>(
+            String(server.handleRequest(HttpRequest("GET", "/api/v1/auth/me", headers = pwHeaders)).body)
+        )
+        assertEquals("PASSWORD_SESSION", meAfter.authType)
+        assertTrue(meAfter.webPasswordConfigured)
+
+        // Changing password requires correct currentPassword
+        val badChange = server.handleRequest(
+            HttpRequest(
+                method = "POST",
+                path = "/api/v1/auth/password",
+                headers = pwHeaders,
+                body = """{"currentPassword":"WrongPassword123","newPassword":"NewStrongPass99!"}""".toByteArray()
+            )
+        )
+        assertEquals(401, badChange.statusCode)
+
+        val okChange = server.handleRequest(
+            HttpRequest(
+                method = "POST",
+                path = "/api/v1/auth/password",
+                headers = pwHeaders,
+                body = """{"currentPassword":"MosqueAdmin2026!","newPassword":"NewStrongPass99!"}""".toByteArray()
+            )
+        )
+        assertEquals(200, okChange.statusCode)
+
+        // NOTIFY phone cannot change password or revoke devices (Option A)
+        val notifyCode = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.NOTIFY)
+        val notifyPair = PhoneControllerJson.decode<com.salatsign.tv.data.api.PairExchangeResponse>(
+            String(
+                server.handleRequest(
+                    HttpRequest(
+                        method = "POST",
+                        path = "/api/v1/pair",
+                        body = """{"code":"${notifyCode.code}","deviceName":"Volunteer"}""".toByteArray()
+                    )
+                ).body
+            )
+        )
+        val notifyHeaders = mapOf("authorization" to "Bearer ${notifyPair.token}")
+        assertEquals(
+            403,
+            server.handleRequest(
+                HttpRequest(
+                    method = "POST",
+                    path = "/api/v1/auth/password",
+                    headers = notifyHeaders,
+                    body = """{"currentPassword":"NewStrongPass99!","newPassword":"HackedPass123!"}""".toByteArray()
+                )
+            ).statusCode
+        )
+        assertEquals(
+            403,
+            server.handleRequest(
+                HttpRequest(
+                    method = "DELETE",
+                    path = "/api/v1/devices/${pairDto.deviceId}",
+                    headers = notifyHeaders
+                )
+            ).statusCode
+        )
     }
 }

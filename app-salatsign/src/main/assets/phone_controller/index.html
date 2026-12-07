@@ -21,26 +21,38 @@
   <div id="msg" class="msg" role="status" aria-live="polite"></div>
 
   <div id="loginCard" class="card">
+    <div id="webPasswordLoginSection" class="hidden">
+      <h2>Sign In</h2>
+      <p class="sub u-s1">Enter your mosque Web Password to access this TV.</p>
+      <form id="webPasswordLoginForm">
+        <input type="text" name="username" value="salatsign-admin" autocomplete="username" class="hidden" aria-hidden="true" tabindex="-1" />
+        <label for="webPasswordInput">Web Password</label>
+        <input id="webPasswordInput" type="password" autocomplete="current-password" minlength="8" maxlength="128" placeholder="8+ characters" />
+        <button type="submit">Sign In</button>
+      </form>
+      <div class="section-divider"></div>
+    </div>
+
     <h2>Pair This Device</h2>
     <p class="sub u-s1">On the TV, open <strong>Settings → PIN &amp; Remote → Pair Phone</strong> and scan the QR code or enter the 6-digit code below.</p>
     <label for="deviceNameInput">Device Name (optional)</label>
     <input id="deviceNameInput" type="text" maxlength="48" placeholder="e.g. Imam's Phone" />
     <label for="pairCodeInput">6-Digit Pairing Code</label>
     <input id="pairCodeInput" type="text" inputmode="numeric" maxlength="7" placeholder="123 456" />
-    <button data-evt-click="1">Pair This Device</button>
+    <button type="button" id="pairBtn" data-evt-click="1">Pair This Device</button>
+  </div>
 
-    <div id="pinLoginSection" class="u-s2">
-      <h3 class="u-s3">Or Sign In with Admin PIN</h3>
-      <div id="defaultPinNotice" class="warn-box hidden">
-        Remote PIN login requires a custom Admin PIN. On the TV, open <strong>Settings → PIN &amp; Remote</strong> and change the default PIN first.
-      </div>
-      <label for="pinInput">Mosque Admin PIN (4–8 digits)</label>
-      <input id="pinInput" type="password" inputmode="numeric" maxlength="8" placeholder="••••" />
-      <button class="secondary" data-evt-click="2">Sign In with PIN</button>
-    </div>
-    <div id="pinDisabledNotice" class="sub hidden u-s4">
-      PIN login over LAN is disabled because this TV uses paired devices. Pair above from TV Settings.
-    </div>
+  <div id="setupPasswordCard" class="card hidden">
+    <h2>Set Web Password</h2>
+    <p class="sub u-s1">Required before continuing. Create an 8+ character password so you can sign back in from any browser or TV without scanning the QR code again.</p>
+    <form id="setupPasswordForm">
+      <input type="text" name="username" value="salatsign-admin" autocomplete="username" class="hidden" aria-hidden="true" tabindex="-1" />
+      <label for="setupNewPassword">New Web Password (8+ characters)</label>
+      <input id="setupNewPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="At least 8 characters" />
+      <label for="setupConfirmPassword">Confirm Web Password</label>
+      <input id="setupConfirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Re-enter password" />
+      <button type="submit">Save Web Password</button>
+    </form>
   </div>
 
   <div id="app" class="hidden">
@@ -504,6 +516,35 @@
             <button type="button" class="secondary u-s6" data-evt-click="41">Rename phone</button>
           </div>
         </div>
+      </div>
+
+      <div id="pairedDevicesSection" class="hidden">
+        <div class="section-divider"></div>
+        <div class="sec-head">
+          <h2>Paired phones</h2>
+          <span id="pairedCountPill" class="pill idle">0</span>
+        </div>
+        <div class="inset-group inset-pad">
+          <div id="pairedDevicesList"></div>
+          <p class="sub u-s5">Sign Out only clears this browser. Use Revoke to permanently remove a phone’s access across all linked TVs.</p>
+        </div>
+      </div>
+
+      <div id="webPasswordSection" class="hidden">
+        <div class="section-divider"></div>
+        <div class="sec-head">
+          <h2>Web Password</h2>
+        </div>
+        <form id="changePasswordForm" class="inset-group inset-pad">
+          <input type="text" name="username" value="salatsign-admin" autocomplete="username" class="hidden" aria-hidden="true" tabindex="-1" />
+          <label for="curWebPassword" class="u-s3">Current Web Password</label>
+          <input id="curWebPassword" type="password" autocomplete="current-password" maxlength="128" placeholder="Current password" />
+          <label for="newWebPassword">New Web Password (8+ characters)</label>
+          <input id="newWebPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="At least 8 characters" />
+          <label for="confirmWebPassword">Confirm New Web Password</label>
+          <input id="confirmWebPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Re-enter new password" />
+          <button type="submit" class="secondary">Update Web Password</button>
+        </form>
       </div>
 
       <div class="section-divider"></div>

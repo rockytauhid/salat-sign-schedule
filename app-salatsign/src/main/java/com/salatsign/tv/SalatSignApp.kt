@@ -115,6 +115,7 @@ class SalatSignApp : Application() {
             }
             override fun cancelPairingCode() = localServer.pairingManager.cancelPairingCode()
             override fun notifyDeviceRevoked() = localServer.notifyDeviceRevoked()
+            override fun notifyWebPasswordReset() = localServer.clearPasswordSessionsAndSyncPeers()
         }
 
         container = SalatSignAppContainer(

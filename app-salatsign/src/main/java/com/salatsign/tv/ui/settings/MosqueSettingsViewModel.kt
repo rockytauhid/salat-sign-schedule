@@ -467,6 +467,13 @@ class MosqueSettingsViewModel(
         }
     }
 
+    fun resetWebPassword() {
+        viewModelScope.launch {
+            repository.clearWebPassword(clock.nowEpochMillis())
+            phoneController.notifyWebPasswordReset()
+        }
+    }
+
     fun setLanPinLoginEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.setLanPinLoginEnabled(enabled)

@@ -1717,6 +1717,7 @@ fun MosqueRemoteSecurityPane(
     onSetPhoneControllerAlwaysOn: (Boolean) -> Unit = {},
     onOpenPairPhone: () -> Unit = {},
     onRevokePairedDevice: (String) -> Unit = {},
+    onResetWebPassword: () -> Unit = {},
     onSetPairedTokenExpiryDays: (Int) -> Unit = {},
     onOpenChangePin: () -> Unit,
     onResetPin: () -> Unit
@@ -1923,6 +1924,33 @@ fun MosqueRemoteSecurityPane(
                 text = stringResource(AppR.string.pair_btn_open_desc),
                 style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.8f))
             )
+        }
+    }
+
+    // Reset Web Password (if configured)
+    if (settings.hasWebPassword) {
+        val resetWebPwShape = RoundedCornerShape(12.dp)
+        Surface(
+            onClick = onResetWebPassword,
+            shape = ClickableSurfaceDefaults.shape(resetWebPwShape),
+            scale = tvSurfaceScale(1.0f),
+            colors = tvSelectableSurfaceColors(selected = false),
+            border = tvSelectableSurfaceBorder(selected = false, shape = resetWebPwShape),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = stringResource(AppR.string.web_password_reset_title),
+                    style = TvTypography.CardTitle.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFCA5A5))
+                )
+                Text(
+                    text = stringResource(AppR.string.web_password_reset_desc),
+                    style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.8f))
+                )
+            }
         }
     }
 

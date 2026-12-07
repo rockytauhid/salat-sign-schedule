@@ -149,6 +149,9 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
         val LAN_PIN_LOGIN_ENABLED = booleanPreferencesKey("lan_pin_login_enabled")
         val PAIRED_TOKEN_EXPIRY_DAYS = intPreferencesKey("paired_token_expiry_days")
         val PHONE_CONTROLLER_ALWAYS_ON = booleanPreferencesKey("phone_controller_always_on")
+        val WEB_PASSWORD_SALT = stringPreferencesKey("web_password_salt")
+        val WEB_PASSWORD_HASH = stringPreferencesKey("web_password_hash")
+        val WEB_PASSWORD_UPDATED_AT = longPreferencesKey("web_password_updated_at")
 
         // Multi-TV Group Sync & Urgent Notice (SalatSign Phase 3 & Review 5 R5-1)
         val GROUP_SECRET_HEX = stringPreferencesKey("group_secret_hex")
@@ -391,6 +394,9 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
                     preferences[PreferencesKeys.PAIRED_TOKEN_EXPIRY_DAYS] ?: 0
                 ),
                 phoneControllerAlwaysOn = preferences[PreferencesKeys.PHONE_CONTROLLER_ALWAYS_ON] ?: false,
+                webPasswordSaltHex = preferences[PreferencesKeys.WEB_PASSWORD_SALT] ?: "",
+                webPasswordHashHex = preferences[PreferencesKeys.WEB_PASSWORD_HASH] ?: "",
+                webPasswordUpdatedAtEpochMillis = preferences[PreferencesKeys.WEB_PASSWORD_UPDATED_AT] ?: 0L,
                 groupSecretHex = preferences[PreferencesKeys.GROUP_SECRET_HEX] ?: "",
                 peerTvs = preferences[PreferencesKeys.PEER_TVS_JSON]?.let { raw ->
                     runCatching {
@@ -1040,6 +1046,31 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
     override suspend fun setPhoneControllerAlwaysOn(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[PreferencesKeys.PHONE_CONTROLLER_ALWAYS_ON] = enabled
+        }
+    }
+
+    override suspend fun setWebPassword(password: String, updatedAtEpochMillis: Long) {
+        val hashed = PinHasher.createHashedWebPassword(password)
+        context.dataStore.edit { prefs ->
+            prefs[PreferencesKeys.WEB_PASSWORD_SALT] = hashed.saltHex
+            prefs[PreferencesKeys.WEB_PASSWORD_HASH] = hashed.hashHex
+            prefs[PreferencesKeys.WEB_PASSWORD_UPDATED_AT] = updatedAtEpochMillis
+        }
+    }
+
+    override suspend fun setWebPasswordHash(saltHex: String, hashHex: String, updatedAtEpochMillis: Long) {
+        context.dataStore.edit { prefs ->
+            prefs[PreferencesKeys.WEB_PASSWORD_SALT] = saltHex
+            prefs[PreferencesKeys.WEB_PASSWORD_HASH] = hashHex
+            prefs[PreferencesKeys.WEB_PASSWORD_UPDATED_AT] = updatedAtEpochMillis
+        }
+    }
+
+    override suspend fun clearWebPassword(updatedAtEpochMillis: Long) {
+        context.dataStore.edit { prefs ->
+            prefs.remove(PreferencesKeys.WEB_PASSWORD_SALT)
+            prefs.remove(PreferencesKeys.WEB_PASSWORD_HASH)
+            prefs[PreferencesKeys.WEB_PASSWORD_UPDATED_AT] = updatedAtEpochMillis
         }
     }
 

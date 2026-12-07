@@ -38,6 +38,8 @@ object PinHasher {
     const val DEFAULT_PIN = "0000"
     const val MIN_PIN_LENGTH = 4
     const val MAX_PIN_LENGTH = 8
+    const val MIN_WEB_PASSWORD_LENGTH = 8
+    const val MAX_WEB_PASSWORD_LENGTH = 128
     const val MAX_FAILED_ATTEMPTS_BEFORE_LOCK = 5
     const val BASE_LOCKOUT_SECONDS = 30
     const val MAX_LOCKOUT_SECONDS = 15 * 60 // 15 minutes
@@ -74,6 +76,10 @@ object PinHasher {
 
     fun validatePinFormat(pin: String): Boolean {
         return pin.length in MIN_PIN_LENGTH..MAX_PIN_LENGTH && pin.all { it.isDigit() }
+    }
+
+    fun validateWebPasswordFormat(password: String): Boolean {
+        return password.length in MIN_WEB_PASSWORD_LENGTH..MAX_WEB_PASSWORD_LENGTH && password.isNotBlank()
     }
 
     fun generateSalt(): ByteArray {
@@ -134,6 +140,52 @@ object PinHasher {
             saltHex = bytesToHex(salt),
             hashHex = "$HASH_V2_PREFIX$iterations:${bytesToHex(hash)}"
         )
+    }
+
+    fun createHashedWebPassword(password: String, iterations: Int = CURRENT_ITERATIONS): HashedPin {
+        require(validateWebPasswordFormat(password)) {
+            "Invalid web password (must be $MIN_WEB_PASSWORD_LENGTH-$MAX_WEB_PASSWORD_LENGTH characters)"
+        }
+        require(iterations in MIN_ALLOWED_ITERATIONS..MAX_ALLOWED_ITERATIONS) { "Unsupported PBKDF2 iteration count: $iterations" }
+        val salt = generateSalt()
+        val hash = hashPin(password, salt, iterations)
+        return HashedPin(
+            saltHex = bytesToHex(salt),
+            hashHex = "$HASH_V2_PREFIX$iterations:${bytesToHex(hash)}"
+        )
+    }
+
+    fun verifyWebPassword(
+        enteredPassword: String,
+        saltHex: String,
+        hashHex: String,
+        nowEpochMillis: Long,
+        currentFailedAttempts: Int,
+        lockedUntilEpochMillis: Long
+    ): PinVerifyResult {
+        val salt = hexToBytes(saltHex)
+        val parsed = parseStoredHash(hashHex)
+        if (salt.isEmpty() || parsed == null) {
+            return PinVerifyResult.ResetRequired
+        }
+        if (nowEpochMillis < lockedUntilEpochMillis) {
+            val remainingSec = ((lockedUntilEpochMillis - nowEpochMillis + 999) / 1000).toInt()
+            return PinVerifyResult.LockedOut(remainingSec)
+        }
+        if (!validateWebPasswordFormat(enteredPassword)) {
+            return PinVerifyResult.InvalidFormat(PinErrorCode.INVALID_FORMAT)
+        }
+        val computedHash = hashPin(enteredPassword, salt, parsed.iterations)
+        return if (MessageDigest.isEqual(computedHash, parsed.hashBytes)) {
+            PinVerifyResult.Success
+        } else {
+            val attemptsAfterFailure = currentFailedAttempts + 1
+            val attemptsLeft = (MAX_FAILED_ATTEMPTS_BEFORE_LOCK - attemptsAfterFailure).coerceAtLeast(0)
+            PinVerifyResult.Incorrect(
+                attemptsLeftBeforeLockout = attemptsLeft,
+                totalFailedAttempts = attemptsAfterFailure
+            )
+        }
     }
 
     /**
