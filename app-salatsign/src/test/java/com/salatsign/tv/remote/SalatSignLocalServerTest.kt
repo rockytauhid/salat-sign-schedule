@@ -861,7 +861,7 @@ class SalatSignLocalServerTest {
             HttpRequest(
                 method = "POST",
                 path = "/api/v1/pair",
-                body = """{"code":"${manageCode.code}","deviceName":"Imam iPhone"}""".toByteArray(),
+                body = """{"code":"${manageCode.code}","deviceName":"Imam iPhone","password":"ImamPassword2026!"}""".toByteArray(),
                 remoteAddress = "192.168.4.50"
             )
         )
@@ -893,7 +893,7 @@ class SalatSignLocalServerTest {
         // 4. Pair a NOTIFY-only device -> allowed on /auth/me, blocked (403) on management endpoints
         val notifyCode = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.NOTIFY)
         val notifyPair = server.handleRequest(
-            HttpRequest("POST", "/api/v1/pair", body = """{"code":"${notifyCode.code}","deviceName":"Volunteer Phone"}""".toByteArray())
+            HttpRequest("POST", "/api/v1/pair", body = """{"code":"${notifyCode.code}","deviceName":"Volunteer Phone","password":"VolunteerPass2026!"}""".toByteArray())
         )
         assertEquals(200, notifyPair.statusCode)
         val notifyToken = PhoneControllerJson.decode<PairExchangeResponse>(notifyPair.body.toString(StandardCharsets.UTF_8)).token
@@ -925,7 +925,7 @@ class SalatSignLocalServerTest {
         // 1. Pair a NOTIFY-only phone -> CAN send and clear Urgent Notices!
         val notifyCode = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.NOTIFY)
         val notifyPair = server.handleRequest(
-            HttpRequest("POST", "/api/v1/pair", body = """{"code":"${notifyCode.code}","deviceName":"Volunteer"}""".toByteArray())
+            HttpRequest("POST", "/api/v1/pair", body = """{"code":"${notifyCode.code}","deviceName":"Volunteer","password":"VolunteerPass2026!"}""".toByteArray())
         )
         val notifyToken = PhoneControllerJson.decode<PairExchangeResponse>(notifyPair.body.toString(StandardCharsets.UTF_8)).token
         val notifyHeaders = mapOf("authorization" to "Bearer $notifyToken")
@@ -965,7 +965,7 @@ class SalatSignLocalServerTest {
         // 2. Pair a MANAGE phone -> create group join code & join peer TV B
         val manageCode = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.MANAGE)
         val managePair = server.handleRequest(
-            HttpRequest("POST", "/api/v1/pair", body = """{"code":"${manageCode.code}","deviceName":"Admin"}""".toByteArray())
+            HttpRequest("POST", "/api/v1/pair", body = """{"code":"${manageCode.code}","deviceName":"Admin","password":"AdminPass2026!"}""".toByteArray())
         )
         val manageHeaders = mapOf(
             "authorization" to "Bearer ${PhoneControllerJson.decode<PairExchangeResponse>(managePair.body.toString(StandardCharsets.UTF_8)).token}"
@@ -1535,20 +1535,9 @@ class SalatSignLocalServerTest {
         val pair = PhoneControllerJson.decode<com.salatsign.tv.data.api.PairExchangeResponse>(
             String(
                 server.handleRequest(
-                    HttpRequest("POST", "/api/v1/pair", body = """{"code":"${code.code}","deviceName":"Admin"}""".toByteArray())
+                    HttpRequest("POST", "/api/v1/pair", body = """{"code":"${code.code}","deviceName":"Admin","password":"UniqueMosquePass99!"}""".toByteArray())
                 ).body
             )
-        )
-        assertEquals(
-            200,
-            server.handleRequest(
-                HttpRequest(
-                    "POST",
-                    "/api/v1/auth/password",
-                    headers = mapOf("authorization" to "Bearer ${pair.token}"),
-                    body = """{"newPassword":"UniqueMosquePass99!"}""".toByteArray()
-                )
-            ).statusCode
         )
 
         val nonce = com.salatsign.tv.security.PeerHmacAuth.generateNonce()
@@ -1691,24 +1680,11 @@ class SalatSignLocalServerTest {
 
         val codeA = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.MANAGE)
         val pairA = PhoneControllerJson.decode<com.salatsign.tv.data.api.PairExchangeResponse>(
-            String(server.handleRequest(HttpRequest("POST", "/api/v1/pair", body = """{"code":"${codeA.code}","deviceName":"Phone A"}""".toByteArray())).body)
+            String(server.handleRequest(HttpRequest("POST", "/api/v1/pair", body = """{"code":"${codeA.code}","deviceName":"Phone A","password":"PhoneASecret2026!"}""".toByteArray())).body)
         )
-        assertEquals(
-            200,
-            server.handleRequest(
-                HttpRequest("POST", "/api/v1/auth/password", headers = mapOf("authorization" to "Bearer ${pairA.token}"), body = """{"newPassword":"PhoneASecret2026!"}""".toByteArray())
-            ).statusCode
-        )
-
         val codeB = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.MANAGE)
         val pairB = PhoneControllerJson.decode<com.salatsign.tv.data.api.PairExchangeResponse>(
-            String(server.handleRequest(HttpRequest("POST", "/api/v1/pair", body = """{"code":"${codeB.code}","deviceName":"Phone B"}""".toByteArray())).body)
-        )
-        assertEquals(
-            200,
-            server.handleRequest(
-                HttpRequest("POST", "/api/v1/auth/password", headers = mapOf("authorization" to "Bearer ${pairB.token}"), body = """{"newPassword":"PhoneBSecret2026!"}""".toByteArray())
-            ).statusCode
+            String(server.handleRequest(HttpRequest("POST", "/api/v1/pair", body = """{"code":"${codeB.code}","deviceName":"Phone B","password":"PhoneBSecret2026!"}""".toByteArray())).body)
         )
 
         // Passing Phone A's deviceId with Phone B's password MUST fail (verifies only Phone A)
@@ -1785,55 +1761,36 @@ class SalatSignLocalServerTest {
     fun perPhonePasswordSetupLoginChangeAndRevokeRemovesPassword() = runBlocking {
         val (server, settingsRepo, _) = createServer()
 
-        // Pair Phone A
+        // Pairing without an 8+ char password is rejected and does NOT add the phone or consume the code
         val codeA = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.MANAGE)
+        assertEquals(
+            400,
+            server.handleRequest(
+                HttpRequest(
+                    method = "POST",
+                    path = "/api/v1/pair",
+                    body = """{"code":"${codeA.code}","deviceName":"Phone A","password":"short77"}""".toByteArray()
+                )
+            ).statusCode
+        )
+        assertTrue(settingsRepo.current.pairedDevices.isEmpty())
+
+        // Pairing Phone A with an 8+ char password succeeds atomically
         val pairA = PhoneControllerJson.decode<com.salatsign.tv.data.api.PairExchangeResponse>(
             String(
                 server.handleRequest(
                     HttpRequest(
                         method = "POST",
                         path = "/api/v1/pair",
-                        body = """{"code":"${codeA.code}","deviceName":"Phone A"}""".toByteArray()
+                        body = """{"code":"${codeA.code}","deviceName":"Phone A","password":"PhoneAPass2026!"}""".toByteArray()
                     )
                 ).body
             )
         )
         val headersA = mapOf("authorization" to "Bearer ${pairA.token}")
-
-        // Initially webPasswordConfigured is false for Phone A
-        val meBefore = PhoneControllerJson.decode<com.salatsign.tv.data.api.AuthMeResponse>(
-            String(server.handleRequest(HttpRequest("GET", "/api/v1/auth/me", headers = headersA)).body)
-        )
-        assertFalse(meBefore.webPasswordConfigured)
-
-        // Password < 8 chars is rejected
-        assertEquals(
-            400,
-            server.handleRequest(
-                HttpRequest(
-                    method = "POST",
-                    path = "/api/v1/auth/password",
-                    headers = headersA,
-                    body = """{"newPassword":"short77"}""".toByteArray()
-                )
-            ).statusCode
-        )
-
-        // Phone A sets its own 8+ char password
-        assertEquals(
-            200,
-            server.handleRequest(
-                HttpRequest(
-                    method = "POST",
-                    path = "/api/v1/auth/password",
-                    headers = headersA,
-                    body = """{"newPassword":"PhoneAPass2026!"}""".toByteArray()
-                )
-            ).statusCode
-        )
         assertTrue(settingsRepo.current.pairedDevices.first { it.deviceId == pairA.deviceId }.hasPassword)
 
-        // Pair Phone B and set a different password
+        // Pair Phone B with a different password
         val codeB = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.MANAGE)
         val pairB = PhoneControllerJson.decode<com.salatsign.tv.data.api.PairExchangeResponse>(
             String(
@@ -1841,23 +1798,12 @@ class SalatSignLocalServerTest {
                     HttpRequest(
                         method = "POST",
                         path = "/api/v1/pair",
-                        body = """{"code":"${codeB.code}","deviceName":"Phone B"}""".toByteArray()
+                        body = """{"code":"${codeB.code}","deviceName":"Phone B","password":"PhoneBPass2026!"}""".toByteArray()
                     )
                 ).body
             )
         )
         val headersB = mapOf("authorization" to "Bearer ${pairB.token}")
-        assertEquals(
-            200,
-            server.handleRequest(
-                HttpRequest(
-                    method = "POST",
-                    path = "/api/v1/auth/password",
-                    headers = headersB,
-                    body = """{"newPassword":"PhoneBPass2026!"}""".toByteArray()
-                )
-            ).statusCode
-        )
 
         // Sign Out on Phone A does NOT revoke Phone A
         assertEquals(200, server.handleRequest(HttpRequest("POST", "/api/v1/logout", headers = headersA)).statusCode)

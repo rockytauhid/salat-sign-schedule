@@ -35,24 +35,18 @@
     </div>
 
     <h2>Pair This Device</h2>
-    <p class="sub u-s1">On the TV, open <strong>Settings → PIN &amp; Remote → Pair Phone</strong> and scan the QR code or enter the 6-digit code below.</p>
-    <label for="deviceNameInput">Device Name (optional)</label>
-    <input id="deviceNameInput" type="text" maxlength="48" placeholder="e.g. Imam's Phone" />
-    <label for="pairCodeInput">6-Digit Pairing Code</label>
-    <input id="pairCodeInput" type="text" inputmode="numeric" maxlength="7" placeholder="123 456" />
-    <button type="button" id="pairBtn" data-action="pairWithCode">Pair This Device</button>
-  </div>
-
-  <div id="setupPasswordCard" class="card hidden">
-    <h2>Set Password</h2>
-    <p class="sub u-s1">Required before continuing. Create an 8+ character password for this phone so you can sign back in without scanning the QR code again. Use a unique password for SalatSign only (local LAN HTTP).</p>
-    <form id="setupPasswordForm">
+    <p class="sub u-s1">On the TV, open <strong>Settings → PIN &amp; Remote → Pair Phone</strong> and scan the QR code or enter the 6-digit code below. Set a unique 8+ character password for this phone to complete pairing (local LAN HTTP).</p>
+    <form id="pairForm">
       <input type="text" name="username" value="salatsign-phone" autocomplete="username" class="hidden" aria-hidden="true" tabindex="-1" />
-      <label for="setupNewPassword">Password (8+ characters)</label>
-      <input id="setupNewPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="At least 8 characters" />
-      <label for="setupConfirmPassword">Confirm Password</label>
-      <input id="setupConfirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Re-enter password" />
-      <button type="submit">Set Password</button>
+      <label for="deviceNameInput">Device Name (optional)</label>
+      <input id="deviceNameInput" type="text" maxlength="48" placeholder="e.g. Imam's Phone" />
+      <label for="pairCodeInput">6-Digit Pairing Code</label>
+      <input id="pairCodeInput" type="text" inputmode="numeric" maxlength="7" placeholder="123 456" />
+      <label for="pairPasswordInput">Password (8+ characters)</label>
+      <input id="pairPasswordInput" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="At least 8 characters" />
+      <label for="pairConfirmPasswordInput">Confirm Password</label>
+      <input id="pairConfirmPasswordInput" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Re-enter password" />
+      <button type="submit" id="pairBtn">Set Password &amp; Pair</button>
     </form>
   </div>
 

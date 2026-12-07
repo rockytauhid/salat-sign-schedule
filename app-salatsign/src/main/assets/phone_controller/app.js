@@ -157,7 +157,6 @@ async function api(path, opts = {}) {
     localStorage.removeItem('salatsign_token');
     sessionStorage.removeItem('salatsign_token');
     document.getElementById('app').classList.add('hidden');
-    document.getElementById('setupPasswordCard').classList.add('hidden');
     document.getElementById('logoutBtn').classList.add('hidden');
     document.getElementById('loginCard').classList.remove('hidden');
     showMsg('Session expired or device revoked. Sign in or pair again from TV Settings.', false);
@@ -179,19 +178,25 @@ async function loadStatus() {
     if (pairBtn) pairBtn.classList.toggle('secondary', hasWebPw);
   }
 }
-async function pairWithCode(overrideCode, fromQr) {
-  const raw = (overrideCode || document.getElementById('pairCodeInput').value || '').replace(/\D+/g, '');
+async function pairWithCode() {
+  const raw = (document.getElementById('pairCodeInput').value || '').replace(/\D+/g, '');
   if (raw.length !== 6) { showMsg('Enter the 6-digit pairing code shown on the TV.', false); return; }
+  const pw = (document.getElementById('pairPasswordInput').value || '');
+  const confirmPw = (document.getElementById('pairConfirmPasswordInput').value || '');
+  if (pw.length < 8) { showMsg('Create an 8+ character password before pairing.', false); return; }
+  if (pw !== confirmPw) { showMsg('Passwords do not match.', false); return; }
   const devName = (document.getElementById('deviceNameInput').value || '').trim() || defaultDeviceName();
   const res = await api('/api/v1/pair', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code: raw, deviceName: devName })
+    body: JSON.stringify({ code: raw, deviceName: devName, password: pw })
   });
   if (res.ok && res.data.token) {
     token = res.data.token;
     localStorage.setItem('salatsign_token', token);
     document.getElementById('pairCodeInput').value = '';
+    document.getElementById('pairPasswordInput').value = '';
+    document.getElementById('pairConfirmPasswordInput').value = '';
     const pairedName = res.data.deviceName || devName;
     showMsg('Paired as ' + pairedName + '.', true);
     const ready = await loadAuthMe();
@@ -219,27 +224,6 @@ async function loginWithPassword() {
     if (ready) await loadAll();
   } else {
     showMsg(res.data.message || 'Sign in failed.', false);
-  }
-}
-async function submitInitialWebPassword() {
-  const pw = (document.getElementById('setupNewPassword').value || '');
-  const confirmPw = (document.getElementById('setupConfirmPassword').value || '');
-  if (pw.length < 8) { showMsg('Password must be at least 8 characters.', false); return; }
-  if (pw !== confirmPw) { showMsg('Passwords do not match.', false); return; }
-  const res = await api('/api/v1/auth/password', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ newPassword: pw })
-  });
-  if (res.ok) {
-    document.getElementById('setupNewPassword').value = '';
-    document.getElementById('setupConfirmPassword').value = '';
-    showMsg('Password saved.', true);
-    loadStatus();
-    const ready = await loadAuthMe();
-    if (ready) await loadAll();
-  } else {
-    showMsg(res.data.message || 'Could not save password.', false);
   }
 }
 async function submitChangeWebPassword() {
@@ -270,7 +254,6 @@ async function logout() {
   localStorage.removeItem('salatsign_token');
   sessionStorage.removeItem('salatsign_token');
   document.getElementById('app').classList.add('hidden');
-  document.getElementById('setupPasswordCard').classList.add('hidden');
   document.getElementById('logoutBtn').classList.add('hidden');
   document.getElementById('loginCard').classList.remove('hidden');
   loadStatus();
@@ -1608,11 +1591,9 @@ async function loadAuthMe() {
     localStorage.setItem('salatsign_last_device_id', me.data.deviceId);
   }
   const hasPairedDevice = !!me.data.deviceId;
-  const needsSetup = hasPairedDevice && !me.data.webPasswordConfigured;
   document.getElementById('loginCard').classList.add('hidden');
   document.getElementById('logoutBtn').classList.remove('hidden');
-  document.getElementById('setupPasswordCard').classList.toggle('hidden', !needsSetup);
-  document.getElementById('app').classList.toggle('hidden', needsSetup);
+  document.getElementById('app').classList.remove('hidden');
 
   const sec = document.getElementById('pairedPhoneNameSection');
   const inp = document.getElementById('pairedPhoneNameInput');
@@ -1628,7 +1609,6 @@ async function loadAuthMe() {
   if (devSec) devSec.classList.remove('hidden');
   if (pwSec) pwSec.classList.toggle('hidden', !hasPairedDevice);
 
-  if (needsSetup) return false;
   loadPairedDevices();
   return true;
 }
@@ -1687,7 +1667,6 @@ async function revokePairedDevice(deviceId, deviceName, isSelf) {
     localStorage.removeItem('salatsign_last_device_id');
     sessionStorage.removeItem('salatsign_token');
     document.getElementById('app').classList.add('hidden');
-    document.getElementById('setupPasswordCard').classList.add('hidden');
     document.getElementById('logoutBtn').classList.add('hidden');
     document.getElementById('loginCard').classList.remove('hidden');
     loadStatus();
@@ -1731,24 +1710,30 @@ async function renameThisPhone(inputId) {
 renderTextRows();
 document.getElementById('deviceNameInput').placeholder = defaultDeviceName();
 loadStatus();
-// Auto-pair from QR code hash (#pair=123456) and immediately clear hash from browser URL
+// Pre-fill 6-digit pairing code from QR hash (#pair=123456) and clear hash; wait for user to set password before pairing
 const hashMatch = (location.hash || '').match(/pair=(\d{6})/);
 if (hashMatch) {
   const qrCode = hashMatch[1];
   try { history.replaceState(null, '', location.pathname); } catch (_) {}
   document.getElementById('pairCodeInput').value = qrCode;
-  pairWithCode(qrCode, true);
+  const pwSec = document.getElementById('webPasswordLoginSection');
+  if (pwSec) pwSec.classList.add('hidden');
+  const pairBtn = document.getElementById('pairBtn');
+  if (pairBtn) pairBtn.classList.remove('secondary');
+  showMsg('QR code scanned! Set an 8+ character password below to finish pairing.', true);
+  const pwInput = document.getElementById('pairPasswordInput');
+  if (pwInput) pwInput.focus();
 } else if (token) {
   loadAuthMe().then((ready) => { if (ready) loadAll(); });
 }
 
 document.addEventListener('submit', (e) => {
-  if (e.target && e.target.id === 'webPasswordLoginForm') {
+  if (e.target && e.target.id === 'pairForm') {
+    e.preventDefault();
+    pairWithCode();
+  } else if (e.target && e.target.id === 'webPasswordLoginForm') {
     e.preventDefault();
     loginWithPassword();
-  } else if (e.target && e.target.id === 'setupPasswordForm') {
-    e.preventDefault();
-    submitInitialWebPassword();
   } else if (e.target && e.target.id === 'changePasswordForm') {
     e.preventDefault();
     submitChangeWebPassword();
@@ -1758,7 +1743,6 @@ document.addEventListener('submit', (e) => {
 // Strict CSP event delegation (zero inline handlers, semantic action names)
 const CLICK_ACTIONS = {
   logout: () => { logout(); },
-  pairWithCode: () => { pairWithCode(); },
   tabSlides: () => { openTab('slides'); },
   tabSchedule: () => { openTab('schedule'); },
   tabSilent: () => { openTab('silent'); },

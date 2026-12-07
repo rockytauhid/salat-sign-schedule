@@ -104,7 +104,8 @@ data class StatusResponse(
 @Serializable
 data class PairExchangeRequest(
     val code: String = "",
-    val deviceName: String = ""
+    val deviceName: String = "",
+    val password: String = ""
 )
 
 @Serializable

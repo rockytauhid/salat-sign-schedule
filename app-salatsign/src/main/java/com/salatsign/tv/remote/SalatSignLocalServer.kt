@@ -908,10 +908,19 @@ class SalatSignLocalServer(
 
     private suspend fun handlePairExchange(req: HttpRequest): HttpResponse {
         val pairReq = PhoneControllerJson.decode<PairExchangeRequest>(req.body.toString(StandardCharsets.UTF_8))
-        return when (val res = pairingManager.redeemCode(pairReq.code, pairReq.deviceName, req.remoteAddress)) {
+        if (!PinHasher.validateWebPasswordFormat(pairReq.password)) {
+            return errorResponse(
+                400, "Bad Request",
+                "invalid_password",
+                "Create an 8+ character password before pairing this phone."
+            )
+        }
+        val hashedPw = PinHasher.createHashedWebPassword(pairReq.password)
+        return when (val res = pairingManager.redeemCode(pairReq.code, pairReq.deviceName, req.remoteAddress, hashedPw)) {
             is PairRedeemResult.Success -> {
                 settingsRepository.addPairedDevice(res.record)
                 cachedActivePairedHashes.add(res.record.tokenHash)
+                pushConfigToPeersAsync()
                 runCatching { onDevicePaired(res.record) }
                 typedJsonResponse(
                     200, "OK",

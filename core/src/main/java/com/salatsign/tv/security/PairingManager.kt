@@ -169,7 +169,8 @@ class PairingManager(
     fun redeemCode(
         enteredCode: String,
         deviceName: String,
-        remoteIp: String
+        remoteIp: String,
+        hashedPassword: HashedPin? = null
     ): PairRedeemResult = synchronized(lock) {
         val now = nowMillisProvider()
         pruneStaleIpFailures(now)
@@ -229,7 +230,10 @@ class PairingManager(
             role = current.role,
             createdAtEpochMillis = now,
             lastSeenAtEpochMillis = now,
-            revokedAtEpochMillis = null
+            revokedAtEpochMillis = null,
+            passwordSaltHex = hashedPassword?.saltHex ?: "",
+            passwordHashHex = hashedPassword?.hashHex ?: "",
+            passwordUpdatedAtEpochMillis = if (hashedPassword != null) now else 0L
         )
         PairRedeemResult.Success(record = record, rawToken = rawToken)
     }
