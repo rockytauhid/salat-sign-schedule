@@ -930,3 +930,70 @@ button.outline {
   white-space: nowrap;
 }
 
+/* ================= PHASE 4: NOW TAB LIVE BANNER & QUIET CONSOLE DIVIDERS ================= */
+.live-banner {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+}
+
+.live-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.live-state-text {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.live-state-text.live-gold {
+  color: var(--gold);
+}
+
+.dur-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dur-btn {
+  margin-top: 0;
+  min-height: 48px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel-alt);
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.dur-btn.active {
+  background: var(--emerald);
+  color: var(--emerald-ink);
+  border-color: var(--emerald);
+}
+
+.section-divider {
+  height: 1px;
+  background: var(--line);
+  margin: 20px 0 16px;
+}
+
+.inset-pad {
+  padding: 14px;
+}
+
+button.danger-outline {
+  background: transparent;
+  color: var(--danger);
+  border: 1px solid var(--danger);
+}
+
+

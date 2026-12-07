@@ -30,10 +30,27 @@ const PRAYERS = [
   { key: 'ISYA', label: 'Isha' }
 ];
 
-let activeTabName = 'slides';
+let activeTabName = 'silent';
 let msgHideTimer = null;
 const dirtyPanes = new Set();
 let menuSlideTarget = null;
+let liveSilentState = { active: false, remaining: 0 };
+let liveNoticeState = { active: false, remaining: 0 };
+
+function updateNowLiveHeadline() {
+  const el = document.getElementById('nowLiveHeadline');
+  if (!el) return;
+  if (liveSilentState.active) {
+    el.textContent = 'Silent screen · ' + (liveSilentState.remaining || 1) + ' min left';
+    el.classList.add('live-gold');
+  } else if (liveNoticeState.active) {
+    el.textContent = 'Urgent notice · ' + (liveNoticeState.remaining || 1) + ' min left';
+    el.classList.add('live-gold');
+  } else {
+    el.textContent = 'Schedule & slides running';
+    el.classList.remove('live-gold');
+  }
+}
 
 function syncAllSwitches() {
   document.querySelectorAll('[data-switch-for]').forEach(btn => {
@@ -73,8 +90,10 @@ function clearPaneDirty(paneName) {
 }
 async function saveActiveDirtyPane() {
   if (activeTabName === 'slides') await saveBuiltInSlides();
-  else if (activeTabName === 'schedule') await saveSchedule();
-  else if (activeTabName === 'silent') await saveSilentSettings();
+  else if (activeTabName === 'schedule') {
+    await saveSchedule();
+    await saveSilentSettings();
+  }
   else if (activeTabName === 'branding') await saveBranding();
   else if (activeTabName === 'notice') await saveTvIdentity();
 }
@@ -255,12 +274,15 @@ async function loadNoticeAndPeers() {
   if (n.ok) {
     const pill = document.getElementById('noticeStatusPill');
     if (n.data.active && n.data.notice) {
-      pill.textContent = 'Active • ' + (n.data.remainingMinutes || 1) + 'm left';
-      pill.className = 'pill warn';
+      liveNoticeState = { active: true, remaining: n.data.remainingMinutes || 1 };
+      pill.textContent = 'Active • ' + liveNoticeState.remaining + 'm left';
+      pill.className = 'pill active';
     } else {
+      liveNoticeState = { active: false, remaining: 0 };
       pill.textContent = 'None active';
       pill.className = 'pill idle';
     }
+    updateNowLiveHeadline();
   }
   const p = await api('/api/v1/peers');
   if (p.ok) {
@@ -373,6 +395,7 @@ async function sendUrgentNotice() {
 }
 
 async function clearUrgentNotice() {
+  if (!confirm('Clear the active urgent notice from all target TVs?')) return;
   const res = await api('/api/v1/notices', { method: 'DELETE' });
   showMsg(res.ok ? 'Urgent notice cleared.' : (res.data.message || 'Clear failed.'), res.ok);
   document.getElementById('noticeDeliveries').textContent = res.ok ? formatDeliveries(res.data.deliveries) : '';
@@ -1168,17 +1191,19 @@ async function saveSchedule() {
 
 // --- SILENT SCREEN ---
 function updateSilentUi(active, remainingMinutes) {
+  liveSilentState = { active: !!active, remaining: remainingMinutes || 0 };
   const badge = document.getElementById('silentStatus');
   const stopBtn = document.getElementById('stopSilentBtn');
   if (active) {
     badge.className = 'pill active';
-    badge.textContent = 'Active • ' + remainingMinutes + ' min remaining';
+    badge.textContent = 'Live • ' + remainingMinutes + 'm left';
     stopBtn.classList.remove('hidden');
   } else {
     badge.className = 'pill idle';
-    badge.textContent = 'Inactive';
+    badge.textContent = 'Normal';
     stopBtn.classList.add('hidden');
   }
+  updateNowLiveHeadline();
 }
 function renderDailySilent() {
   const container = document.getElementById('dailySilentContainer');
@@ -1202,14 +1227,14 @@ function renderDailySilent() {
     const toggle = document.createElement('button');
     toggle.className = 'chip' + (cfg.enabled ? ' sel' : '');
     toggle.textContent = cfg.enabled ? 'On' : 'Off';
-    toggle.onclick = () => { cfg.enabled = !cfg.enabled; markPaneDirty('silent'); renderDailySilent(); };
+    toggle.onclick = () => { cfg.enabled = !cfg.enabled; markPaneDirty('schedule'); renderDailySilent(); };
     ctrls.appendChild(toggle);
 
     if (cfg.enabled) {
       const anc = document.createElement('button');
       anc.className = 'chip';
       anc.textContent = cfg.anchor === 'IQAMAH' ? 'Iqamah' : 'Adhan';
-      anc.onclick = () => { cfg.anchor = cfg.anchor === 'IQAMAH' ? 'ADHAN' : 'IQAMAH'; markPaneDirty('silent'); renderDailySilent(); };
+      anc.onclick = () => { cfg.anchor = cfg.anchor === 'IQAMAH' ? 'ADHAN' : 'IQAMAH'; markPaneDirty('schedule'); renderDailySilent(); };
       const dur = document.createElement('button');
       dur.className = 'chip';
       dur.textContent = cfg.durationMinutes + 'm';
@@ -1217,7 +1242,7 @@ function renderDailySilent() {
         const opts = [10, 15, 20, 30];
         const i = opts.indexOf(cfg.durationMinutes);
         cfg.durationMinutes = opts[(i + 1) % opts.length];
-        markPaneDirty('silent');
+        markPaneDirty('schedule');
         renderDailySilent();
       };
       ctrls.appendChild(anc);
@@ -1262,7 +1287,7 @@ async function saveSilentSettings() {
     })
   });
   showMsg(res.ok ? 'Silent screen schedule saved.' : (res.data.message || 'Save failed.'), res.ok);
-  if (res.ok) clearPaneDirty('silent');
+  if (res.ok) clearPaneDirty('schedule');
 }
 
 // --- BRANDING & DISPLAY ---

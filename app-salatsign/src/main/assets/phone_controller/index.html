@@ -57,25 +57,25 @@
     </div>
 
     <nav class="tabs bottom-nav" aria-label="Main navigation">
-      <button type="button" class="tab active" id="tab-slides" data-evt-click="3">
+      <button type="button" class="tab active" id="tab-silent" data-evt-click="5">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>Now</span>
+      </button>
+      <button type="button" class="tab" id="tab-slides" data-evt-click="3">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
         <span>Slides</span>
       </button>
       <button type="button" class="tab" id="tab-schedule" data-evt-click="4">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
-        <span>Jumu'ah</span>
-      </button>
-      <button type="button" class="tab" id="tab-silent" data-evt-click="5">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-        <span>Silent</span>
-      </button>
-      <button type="button" class="tab" id="tab-notice" data-evt-click="6">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8"/></svg>
-        <span>Notice &amp; TVs</span>
+        <span>Schedule</span>
       </button>
       <button type="button" class="tab" id="tab-branding" data-evt-click="7">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
         <span>Display</span>
+      </button>
+      <button type="button" class="tab" id="tab-notice" data-evt-click="6">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8"/></svg>
+        <span>TVs</span>
       </button>
     </nav>
 
@@ -168,7 +168,7 @@
     </div>
 
     <!-- TAB 1: SLIDES & BUILT-IN SLIDES (Phase 3 Unified Quiet Console) -->
-    <div id="pane-slides">
+    <div id="pane-slides" class="hidden">
       <div class="sec-head">
         <h2>Slides &amp; rotation</h2>
         <span id="slideBudgetBadge" class="pill idle">0 / 6 active</span>
@@ -297,23 +297,8 @@
         </div>
         <button data-evt-click="20">Save Jumu'ah, Iqamah &amp; Hijri</button>
       </div>
-    </div>
 
-    <!-- TAB 3: SILENT SCREEN -->
-    <div id="pane-silent" class="hidden">
-      <div class="card">
-        <h2>Manual Silent Screen Control</h2>
-        <div id="silentStatus" class="pill idle">Inactive</div>
-        <div class="meta">Immediately show "Prayer in progress" on the TV (overrides schedule and slides).</div>
-        <div class="row3">
-          <button data-evt-click="21">Show 15 min</button>
-          <button data-evt-click="22">Show 30 min</button>
-          <button data-evt-click="23">Show 45 min</button>
-        </div>
-        <button id="stopSilentBtn" class="danger-full hidden" data-evt-click="24">Stop Silent Screen Now</button>
-      </div>
-
-      <div class="card">
+      <div class="card" id="scheduledSilentCard">
         <h2>Friday Jumu'ah Silent Screen</h2>
         <div class="row3">
           <div>
@@ -342,6 +327,63 @@
         <h3>Daily Prayers (Optional)</h3>
         <div id="dailySilentContainer"></div>
         <button data-evt-click="25">Save Silent Screen Schedule</button>
+      </div>
+    </div>
+
+    <!-- TAB 3 (NOW): LIVE SILENT SCREEN & URGENT NOTICE (Phase 4 Quiet Console) -->
+    <div id="pane-silent">
+      <div class="live-banner">
+        <div class="live-top">
+          <div>
+            <div id="nowLiveHeadline" class="live-state-text">Schedule &amp; slides running</div>
+            <div class="row-meta">Show "Prayer in progress" on the TV now.</div>
+          </div>
+          <span id="silentStatus" class="pill idle">Inactive</span>
+        </div>
+        <div class="dur-strip">
+          <button type="button" class="dur-btn" data-evt-click="21">15 min</button>
+          <button type="button" class="dur-btn" data-evt-click="22">30 min</button>
+          <button type="button" class="dur-btn" data-evt-click="23">45 min</button>
+        </div>
+        <button type="button" id="stopSilentBtn" class="danger-full hidden" data-evt-click="24">Stop silent screen</button>
+      </div>
+
+      <div class="section-divider"></div>
+
+      <div class="sec-head">
+        <h2>Urgent notice</h2>
+        <span id="noticeStatusPill" class="pill idle">None active</span>
+      </div>
+      <p class="sub u-s1">Full-screen alert over schedule and slides. Yields to Silent screen during prayer and expires automatically.</p>
+      <div class="flex-gap u-s1">
+        <button type="button" class="chip" data-evt-click="28">Driveway blocked</button>
+        <button type="button" class="chip" data-evt-click="29">Wudu closed</button>
+        <button type="button" class="chip" data-evt-click="30">Keep clear</button>
+      </div>
+      <div class="inset-group inset-pad">
+        <label for="noticeTitle" class="u-s3">Title</label>
+        <input id="noticeTitle" type="text" maxlength="60" value="Urgent Notice" />
+        <label for="noticeMessage">Message</label>
+        <textarea id="noticeMessage" maxlength="240" placeholder="Enter short urgent message..."></textarea>
+        <div class="row">
+          <div>
+            <label for="noticeDuration">Duration</label>
+            <select id="noticeDuration">
+              <option value="5">5 minutes</option>
+              <option value="10" selected>10 minutes</option>
+              <option value="15">15 minutes</option>
+            </select>
+          </div>
+          <div>
+            <label for="noticeTargetScope">Target TVs</label>
+            <select id="noticeTargetScope">
+              <option value="ALL">All TVs</option>
+            </select>
+          </div>
+        </div>
+        <button type="button" data-evt-click="31">Send urgent notice</button>
+        <button type="button" class="secondary danger-outline u-s5" data-evt-click="32">Clear notice</button>
+        <div id="noticeDeliveries" class="sub u-s7"></div>
       </div>
     </div>
 
@@ -419,46 +461,8 @@
       </div>
     </div>
 
-    <!-- TAB 5: URGENT NOTICE & MULTI-TV GROUP (Phase 3) -->
+    <!-- TAB 5 (TVs): THIS TV & MULTI-TV GROUP -->
     <div id="pane-notice" class="hidden">
-      <div class="card">
-        <div class="flex-between">
-          <h2>Urgent Notice</h2>
-          <span id="noticeStatusPill" class="pill idle">None active</span>
-        </div>
-        <p class="sub u-s8">Displays full-screen over schedule &amp; slides (yields to Silent Screen during prayer). Always expires automatically.</p>
-        <div class="flex-gap u-s1">
-          <button type="button" class="chip" data-evt-click="28">Driveway Blocked</button>
-          <button type="button" class="chip" data-evt-click="29">Wudu Closed</button>
-          <button type="button" class="chip" data-evt-click="30">Keep Clear</button>
-        </div>
-        <label>Title</label>
-        <input id="noticeTitle" type="text" maxlength="60" value="Urgent Notice" />
-        <label>Message</label>
-        <textarea id="noticeMessage" maxlength="240" placeholder="Enter short urgent message..."></textarea>
-        <div class="row">
-          <div>
-            <label>Duration</label>
-            <select id="noticeDuration">
-              <option value="5">5 minutes</option>
-              <option value="10" selected>10 minutes</option>
-              <option value="15">15 minutes</option>
-            </select>
-          </div>
-          <div>
-            <label>Target TVs</label>
-            <select id="noticeTargetScope">
-              <option value="ALL">All TVs</option>
-            </select>
-          </div>
-        </div>
-        <div class="row">
-          <button data-evt-click="31">Send Urgent Notice</button>
-          <button class="danger" data-evt-click="32">Clear Notice</button>
-        </div>
-        <div id="noticeDeliveries" class="sub u-s7"></div>
-      </div>
-
       <div class="card" id="tvIdentityCard">
         <h2>This TV &amp; This Phone</h2>
         <div class="row">
