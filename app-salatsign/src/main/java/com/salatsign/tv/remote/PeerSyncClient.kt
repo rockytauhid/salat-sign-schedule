@@ -4,6 +4,7 @@
 package com.salatsign.tv.remote
 
 import android.util.Log
+import com.salatsign.tv.data.api.ApiErrorResponse
 import com.salatsign.tv.data.api.EncryptedPeerSyncEnvelope
 import com.salatsign.tv.data.api.PeerDeliveryStatusDto
 import com.salatsign.tv.data.api.PeerJoinRequest
@@ -15,7 +16,7 @@ import com.salatsign.tv.data.api.PeerSecretRotateRequest
 import com.salatsign.tv.data.api.PeerSyncAckResponse
 import com.salatsign.tv.data.api.PeerSyncPayload
 import com.salatsign.tv.data.api.PhoneControllerJson
-import com.salatsign.tv.security.GroupJoinManager
+import com.salatsign.tv.security.PairingManager
 import com.salatsign.tv.security.PeerAssetValidator
 import com.salatsign.tv.security.PeerHmacAuth
 import com.salatsign.tv.security.PeerJoinCrypto
@@ -88,9 +89,9 @@ class PeerSyncClient(
         selfPeer: PeerTvRecord
     ): Result<PeerJoinSecretPayload> = withContext(Dispatchers.IO) {
         runCatching {
-            val normalizedCode = GroupJoinManager.normalizeCode(joinCode)
-            require(normalizedCode.length == GroupJoinManager.CODE_LENGTH) {
-                "Join code must be ${GroupJoinManager.CODE_LENGTH} characters"
+            val normalizedCode = PairingManager.normalizeCode(joinCode)
+            require(normalizedCode.length == PairingManager.CODE_LENGTH) {
+                "Enter the 6-digit code shown on the other TV's Pair Phone screen."
             }
             val clientKeyPair = PeerJoinCrypto.generateEphemeralKeyPair()
             val clientPubB64 = PeerJoinCrypto.encodePublicKey(clientKeyPair)
@@ -126,7 +127,11 @@ class PeerSyncClient(
                 val respBytes = stream?.use { readBoundedBytes(it, MAX_JSON_RESPONSE_BYTES) } ?: ByteArray(0)
                 val text = respBytes.toString(StandardCharsets.UTF_8)
                 if (code !in 200..299) {
-                    error("Peer rejected join ($code): $text")
+                    val friendly = runCatching {
+                        PhoneControllerJson.decode<ApiErrorResponse>(text).message
+                    }.getOrNull()?.takeIf { it.isNotBlank() }
+                        ?: "The other TV rejected the link request (HTTP $code)."
+                    error(friendly)
                 }
                 val envelope = PhoneControllerJson.decode<PeerJoinResponse>(text)
                 val plaintext = PeerJoinCrypto.decryptFromServer(

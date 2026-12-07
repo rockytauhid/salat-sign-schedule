@@ -456,7 +456,18 @@ function useNoticePreset(title, msg) {
 
 function formatDeliveries(deliveries) {
   if (!deliveries || !deliveries.length) return '';
-  return deliveries.map(d => (d.deviceName || d.deviceId) + ': ' + d.status + (d.message ? ' (' + d.message + ')' : '')).join(' | ');
+  return deliveries.map(d => {
+    const name = d.deviceName || d.deviceId;
+    if (d.status === 'delivered') return name + ': Synced';
+    if (d.status === 'missing_assets') {
+      const count = Array.isArray(d.missingAssets) ? d.missingAssets.length : 0;
+      return name + ': Settings synced, but ' + (count || 'some') + ' image(s) could not be copied';
+    }
+    if (d.status === 'not_adopted') {
+      return name + ': Had newer settings — press Push config & slides again';
+    }
+    return name + ': Offline or unreachable' + (d.message ? ' (' + d.message + ')' : '');
+  }).join(' · ');
 }
 
 async function sendUrgentNotice() {
@@ -487,33 +498,54 @@ async function clearUrgentNotice() {
 
 async function pushConfigToPeers() {
   const res = await api('/api/v1/peers/push', { method: 'POST' });
-  showMsg(res.ok ? 'Config pushed to linked TVs.' : (res.data.message || 'Push failed.'), res.ok);
-  document.getElementById('pushDeliveries').textContent = res.ok ? (formatDeliveries(res.data.deliveries) || 'No peer TVs linked yet.') : '';
+  const deliveries = (res.ok && Array.isArray(res.data.deliveries)) ? res.data.deliveries : [];
+  const allOk = res.ok && deliveries.every(d => d.status === 'delivered');
+  showMsg(
+    res.ok
+      ? (deliveries.length ? (allOk ? 'Synced settings & slides to all linked TVs.' : 'Push finished with warnings — see details below.') : 'No other TVs linked yet.')
+      : (res.data.message || 'Could not push settings to linked TVs.'),
+    allOk
+  );
+  document.getElementById('pushDeliveries').textContent = res.ok ? (formatDeliveries(deliveries) || 'No other TVs linked yet.') : '';
+  if (res.ok) await loadNoticeAndPeers();
 }
 
-async function generateGroupJoinCode() {
-  const res = await api('/api/v1/peers/code', { method: 'POST' });
-  const box = document.getElementById('groupJoinCodeBox');
-  if (res.ok && res.data.code) {
-    box.textContent = 'Group Join Code (valid 3 min): ' + res.data.code + ' — enter this on another TV along with this TV\'s IP.';
-    box.classList.remove('hidden');
-  } else {
-    showMsg(res.data.message || 'Could not generate join code.', false);
+function parseTvQrOrHost(raw) {
+  const s = (raw || '').trim();
+  const qrMatch = s.match(/^(?:https?:\/\/)?([^/:?#\s]+)(?::(\d{2,5}))?[^#]*#pair=(\d{6})/i);
+  if (qrMatch) {
+    return { host: qrMatch[1], port: parseInt(qrMatch[2], 10) || 8088, code: qrMatch[3] };
   }
+  const hostPortMatch = s.match(/^(?:https?:\/\/)?([^/:?#\s]+)(?::(\d{2,5}))?/i);
+  return {
+    host: hostPortMatch ? hostPortMatch[1] : s,
+    port: (hostPortMatch && hostPortMatch[2]) ? (parseInt(hostPortMatch[2], 10) || 8088) : 8088,
+    code: ''
+  };
 }
 
 async function joinPeerGroup() {
-  const host = document.getElementById('joinHostInput').value.trim();
-  const code = document.getElementById('joinCodeInput').value.toUpperCase().replace(/[^A-Z0-9]+/g, '');
-  if (!host || code.length !== 8) { showMsg('Enter the other TV IP and 8-character join code.', false); return; }
+  const hostInput = document.getElementById('joinHostInput');
+  const codeInput = document.getElementById('joinCodeInput');
+  const parsed = parseTvQrOrHost(hostInput.value);
+  const host = parsed.host;
+  const code = (codeInput.value || parsed.code || '').replace(/\D+/g, '');
+  if (!host || code.length !== 6) {
+    showMsg('Enter the other TV IP address and the 6-digit code from its Pair Phone screen (or paste its QR link).', false);
+    return;
+  }
   const res = await api('/api/v1/peers/join', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ host, port: 8088, code })
+    body: JSON.stringify({ host, port: parsed.port || 8088, code })
   });
-  showMsg(res.ok ? 'Joined TV group!' : (res.data.message || 'Join failed.'), res.ok);
+  showMsg(res.ok ? 'TV linked and synced!' : (res.data.message || 'Could not link TV.'), res.ok);
   if (res.ok) {
-    document.getElementById('joinCodeInput').value = '';
+    hostInput.value = '';
+    codeInput.value = '';
+    if (Array.isArray(res.data.deliveries) && res.data.deliveries.length) {
+      document.getElementById('pushDeliveries').textContent = formatDeliveries(res.data.deliveries);
+    }
     await loadAll();
   }
 }
@@ -1760,7 +1792,6 @@ const CLICK_ACTIONS = {
   clearUrgentNotice: () => { clearUrgentNotice(); },
   pushConfigToPeers: () => { pushConfigToPeers(); },
   leavePeerGroup: () => { leavePeerGroup(); },
-  generateGroupJoinCode: () => { generateGroupJoinCode(); },
   joinPeerGroup: () => { joinPeerGroup(); },
   saveTvIdentity: () => { saveTvIdentity(); },
   renamePhone: () => { renameThisPhone('pairedPhoneNameInput'); },
@@ -1848,6 +1879,15 @@ window.addEventListener('beforeunload', (e) => {
 });
 document.addEventListener('input', (e) => {
   const target = e.target;
+  if (target && target.id === 'joinHostInput') {
+    const parsed = parseTvQrOrHost(target.value);
+    if (parsed.code) {
+      target.value = parsed.port && parsed.port !== 8088 ? (parsed.host + ':' + parsed.port) : parsed.host;
+      const codeEl = document.getElementById('joinCodeInput');
+      if (codeEl) codeEl.value = parsed.code;
+    }
+    return;
+  }
   if (target.closest('#pane-branding') && target.id !== 'logoFile') markPaneDirty('branding');
   else if (target.closest('#tvIdentityCard') && (target.id === 'tvDeviceName' || target.id === 'tvRoomGroup')) markPaneDirty('notice');
 });

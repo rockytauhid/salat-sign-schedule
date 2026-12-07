@@ -19,7 +19,6 @@ import com.salatsign.tv.data.api.EncryptedPeerSyncEnvelope
 import com.salatsign.tv.data.api.DeleteSlideResponse
 import com.salatsign.tv.data.api.FullConfigResponse
 import com.salatsign.tv.data.api.FullConfigWriteRequest
-import com.salatsign.tv.data.api.GroupJoinCodeResponse
 import com.salatsign.tv.data.api.LogoUploadResponse
 import com.salatsign.tv.data.api.LogoutResponse
 import com.salatsign.tv.data.api.ManualSilentResponse
@@ -76,7 +75,6 @@ import com.salatsign.tv.data.model.ThemeMode
 import com.salatsign.tv.data.repository.IContentRepository
 import com.salatsign.tv.data.repository.ISettingsRepository
 import com.salatsign.tv.engine.SlideBudget
-import com.salatsign.tv.security.GroupJoinManager
 import com.salatsign.tv.security.GroupSyncConflictResolver
 import com.salatsign.tv.security.JoinCodeRedeemResult
 import com.salatsign.tv.security.PairRedeemResult
@@ -182,7 +180,6 @@ class SalatSignLocalServer(
     private val jsonBodyDeadlineMillis: Long = JSON_BODY_DEADLINE_MILLIS,
     private val uploadBodyDeadlineMillis: Long = UPLOAD_BODY_DEADLINE_MILLIS,
     val pairingManager: PairingManager = PairingManager(nowMillisProvider),
-    val groupJoinManager: GroupJoinManager = GroupJoinManager(nowMillisProvider),
     private val peerHmacAuth: PeerHmacAuth = PeerHmacAuth(nowMillisProvider),
     private val peerSyncClient: PeerSyncClient = PeerSyncClient(nowMillisProvider),
     private val slideImagesDir: File? = null,
@@ -521,7 +518,6 @@ class SalatSignLocalServer(
 
         val isBodylessAllowed = path == "/api/v1/logout" ||
             path == "/api/v1/peers/push" ||
-            path == "/api/v1/peers/code" ||
             path == "/api/v1/peers/leave" ||
             path == "/api/v1/silent/stop"
         if (isBodylessAllowed && req.body.isEmpty() && mediaType == null) {
@@ -756,10 +752,6 @@ class SalatSignLocalServer(
 
                 method == "POST" && path == "/api/v1/auth/password" -> {
                     handleSetWebPassword(req, authCtx, currentSettings)
-                }
-
-                method == "POST" && path == "/api/v1/peers/code" -> {
-                    handleCreateGroupJoinCode()
                 }
 
                 method == "POST" && path == "/api/v1/peers/join" -> {
@@ -1062,15 +1054,6 @@ class SalatSignLocalServer(
         )
     }
 
-    private suspend fun handleCreateGroupJoinCode(): HttpResponse {
-        val settings = settingsRepository.appSettingsFlow.first()
-        if (settings.groupSecretHex.isBlank()) {
-            settingsRepository.setGroupSecretHex(PeerHmacAuth.generateGroupSecretHex())
-        }
-        val active = groupJoinManager.generateJoinCode()
-        return typedJsonResponse(200, "OK", GroupJoinCodeResponse(active.code, active.expiresAtEpochMillis))
-    }
-
     private suspend fun handlePeerJoin(req: HttpRequest): HttpResponse {
         val joinReq = PhoneControllerJson.decode<PeerJoinRequest>(req.body.toString(StandardCharsets.UTF_8))
         if (joinReq.deviceId.isBlank()) {
@@ -1079,9 +1062,9 @@ class SalatSignLocalServer(
         if (joinReq.clientPublicKeyBase64.isBlank()) {
             return errorResponse(400, "Bad Request", "missing_public_key", "ECDH public key is required for secure group join")
         }
-        // Review 5 R5-2 + Review 6 R6-3: Verify PBKDF2-HMAC proof bound to deviceId, ephemeral key, and identity key
+        // Verify PBKDF2-HMAC proof of this TV's active 6-digit Pair Phone code
         val normalizedCode = when (
-            val res = groupJoinManager.redeemByProof(
+            val res = pairingManager.redeemByProof(
                 deviceId = joinReq.deviceId.trim(),
                 clientPublicKeyBase64 = joinReq.clientPublicKeyBase64.trim(),
                 codeProofHex = joinReq.codeProofHex,
@@ -1098,19 +1081,25 @@ class SalatSignLocalServer(
                     429, "Too Many Requests",
                     ApiErrorResponse(
                         error = "rate_limited",
-                        message = "Too many wrong join codes. Try again in ${res.remainingSeconds} seconds.",
+                        message = "Too many wrong codes. Try again in ${res.remainingSeconds} seconds.",
                         remainingSeconds = res.remainingSeconds
                     )
                 )
             }
 
             is JoinCodeRedeemResult.Expired -> {
-                return errorResponse(401, "Unauthorized", "join_code_expired", "TV group join code expired")
+                return errorResponse(
+                    401, "Unauthorized", "join_code_expired",
+                    "The 6-digit code on the other TV expired. Tap New Code on that TV and try again."
+                )
             }
 
             is JoinCodeRedeemResult.NoActiveCode,
             is JoinCodeRedeemResult.InvalidCode -> {
-                return errorResponse(401, "Unauthorized", "invalid_join_code", "Invalid or expired TV group join code")
+                return errorResponse(
+                    401, "Unauthorized", "invalid_join_code",
+                    "Invalid code. On the other TV, open Settings → PIN & Remote → Pair Phone and enter the 6-digit code shown."
+                )
             }
         }
         var settings = settingsRepository.appSettingsFlow.first()
@@ -1160,25 +1149,47 @@ class SalatSignLocalServer(
     private suspend fun handleBrowserJoinGroup(req: HttpRequest, settings: AppSettings): HttpResponse {
         val body = PhoneControllerJson.decode<BrowserPeerJoinRequest>(req.body.toString(StandardCharsets.UTF_8))
         val host = body.host.trim()
-        val normalizedCode = GroupJoinManager.normalizeCode(body.code)
-        if (host.isBlank() || normalizedCode.length != GroupJoinManager.CODE_LENGTH) {
+        val normalizedCode = PairingManager.normalizeCode(body.code)
+        if (host.isBlank() || normalizedCode.length != PairingManager.CODE_LENGTH) {
             return errorResponse(
                 400, "Bad Request", "invalid_join_request",
-                "Host IP and ${GroupJoinManager.CODE_LENGTH}-character join code are required"
+                "Enter the other TV's IP address and the 6-digit code from its Pair Phone screen."
             )
         }
         val self = selfPeerRecord(settings)
         val result = peerSyncClient.joinGroup(host, body.port.coerceIn(1024, 65535), normalizedCode, self)
         val joined = result.getOrElse { err ->
-            return errorResponse(502, "Bad Gateway", "peer_join_failed", err.message ?: "Could not reach peer TV")
+            val msg = err.message?.takeIf { it.isNotBlank() && !it.startsWith("Failed to connect") && !it.startsWith("failed to connect") }
+                ?: "Could not reach TV at $host. Check that both TVs are on the same Wi-Fi and Phone Controller is turned on."
+            return errorResponse(502, "Bad Gateway", "peer_join_failed", msg)
+        }
+        val existingPeers = settings.peerTvs.filterNot { it.deviceId == self.deviceId }
+        val oldSecret = settings.groupSecretHex
+        if (oldSecret.isNotBlank() && oldSecret != joined.groupSecretHex && existingPeers.isNotEmpty()) {
+            peerSyncClient.rotateSecretOnPeers(
+                peers = existingPeers,
+                oldGroupSecretHex = oldSecret,
+                payload = PeerSecretRotatePayload(
+                    newGroupSecretHex = joined.groupSecretHex,
+                    removedDeviceId = "",
+                    peers = joined.peers
+                ),
+                selfDeviceId = self.deviceId
+            )
         }
         settingsRepository.setGroupSecretHex(joined.groupSecretHex)
-        val filteredPeers = joined.peers.filterNot { it.deviceId == self.deviceId }
-        settingsRepository.setPeerTvs(filteredPeers)
-        // Immediately catch up config from peers if they are ahead
-        pullNewerConfigFromPeers()
+        val mergedPeerMap = linkedMapOf<String, PeerTvRecord>()
+        for (p in existingPeers) mergedPeerMap[p.deviceId] = p
+        for (p in joined.peers) {
+            if (p.deviceId.isNotBlank() && p.deviceId != self.deviceId) {
+                mergedPeerMap[p.deviceId] = p
+            }
+        }
+        settingsRepository.setPeerTvs(mergedPeerMap.values.toList())
+        val afterLink = settingsRepository.appSettingsFlow.first()
+        val deliveries = pushConfigWithAuthoritativeBump(afterLink)
         val refreshed = settingsRepository.appSettingsFlow.first()
-        return handleGetPeers(refreshed)
+        return handleGetPeers(refreshed, deliveries = deliveries)
     }
 
     private suspend fun handleGetPeers(
@@ -1228,18 +1239,41 @@ class SalatSignLocalServer(
         )
     }
 
-    private suspend fun handlePushConfigToPeers(settings: AppSettings): HttpResponse {
+    private suspend fun pushConfigWithAuthoritativeBump(settings: AppSettings): List<PeerDeliveryStatusDto> {
         val selfId = settingsRepository.ensureDeviceId()
         val peers = settings.peerTvs.filterNot { it.deviceId == selfId }
-        val payload = buildPeerSyncPayload(settings)
-        val deliveries = peerSyncClient.pushConfigToPeers(peers, payload, settings.groupSecretHex, selfId)
+        if (peers.isEmpty() || settings.groupSecretHex.isBlank()) return emptyList()
+
+        // Explicit admin Push always wins: bump configVersion above local and all known peer versions
+        val knownMaxPeerVer = peers.mapNotNull { peerHealthById[it.deviceId]?.configVersion }.maxOrNull() ?: 0L
+        var targetVersion = maxOf(settings.configVersion, knownMaxPeerVer) + 1L
+        settingsRepository.setConfigVersion(targetVersion)
+        var current = settingsRepository.appSettingsFlow.first()
+        var deliveries = peerSyncClient.pushConfigToPeers(peers, buildPeerSyncPayload(current), current.groupSecretHex, selfId)
+
+        // If any peer was ahead of our cached peerHealth (e.g. edited directly on that TV),
+        // bump above the highest reported peer version and retry those peers once automatically.
+        val higherPeerVer = deliveries
+            .filter { it.status == "not_adopted" }
+            .mapNotNull { it.configVersion }
+            .maxOrNull()
+        if (higherPeerVer != null && higherPeerVer >= targetVersion) {
+            targetVersion = higherPeerVer + 1L
+            settingsRepository.setConfigVersion(targetVersion)
+            current = settingsRepository.appSettingsFlow.first()
+            val retryIds = deliveries.filter { it.status == "not_adopted" }.map { it.deviceId }.toSet()
+            val retryPeers = peers.filter { it.deviceId in retryIds }
+            val retried = peerSyncClient.pushConfigToPeers(retryPeers, buildPeerSyncPayload(current), current.groupSecretHex, selfId)
+            val retriedById = retried.associateBy { it.deviceId }
+            deliveries = deliveries.map { retriedById[it.deviceId] ?: it }
+        }
+
         val now = nowMillisProvider()
-        // Review 5 R5-3: Reflect actual post-apply configVersion and adoption status from each peer
         for (d in deliveries) {
             val reachable = d.status != "failed"
             val peerVer = d.configVersion
             val synced = d.status == "delivered" && d.missingAssets.isEmpty() &&
-                (peerVer == null || peerVer == settings.configVersion)
+                (peerVer == null || peerVer == targetVersion)
             peerHealthById[d.deviceId] = PeerHealthDto(
                 deviceId = d.deviceId,
                 reachable = reachable,
@@ -1249,9 +1283,15 @@ class SalatSignLocalServer(
                 checkedAtEpochMillis = now
             )
         }
+        return deliveries
+    }
+
+    private suspend fun handlePushConfigToPeers(settings: AppSettings): HttpResponse {
+        val deliveries = pushConfigWithAuthoritativeBump(settings)
+        val refreshed = settingsRepository.appSettingsFlow.first()
         return typedJsonResponse(
             200, "OK",
-            PeerSyncPushResultResponse(configVersion = settings.configVersion, deliveries = deliveries)
+            PeerSyncPushResultResponse(configVersion = refreshed.configVersion, deliveries = deliveries)
         )
     }
 

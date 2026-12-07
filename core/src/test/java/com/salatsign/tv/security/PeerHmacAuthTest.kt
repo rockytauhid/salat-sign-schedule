@@ -72,44 +72,47 @@ class PeerHmacAuthTest {
     }
 
     @Test
-    fun groupJoinManager_enforces8CharCodeGlobalInvalidationAndEcdhEncryption() {
+    fun pairingManagerPeerLink_enforces6DigitProofGlobalInvalidationAndEcdhEncryption() {
         var now = 1_700_000_000_000L
-        val mgr = GroupJoinManager(nowMillisProvider = { now }, ttlMillis = 60_000L)
-        val active = mgr.generateJoinCode()
-        assertEquals(8, active.code.length)
-
-        // Review 4 H1: 5 wrong guesses across different IPs invalidate the active code globally
-        repeat(GroupJoinManager.MAX_GLOBAL_FAILURES_PER_CODE) { i ->
-            assertTrue(mgr.redeemCode("ZZZZZZZZ", "192.168.4.${10 + i}") is JoinCodeRedeemResult.InvalidCode)
-        }
-        assertNull("Code must be invalidated after 5 global failures", mgr.currentJoinCode())
-        assertTrue(mgr.redeemCode(active.code, "192.168.4.200") is JoinCodeRedeemResult.NoActiveCode)
-
-        // Fresh code succeeds once with ECDH + AES-GCM round-trip
-        val fresh = mgr.generateJoinCode()
-        val res = mgr.redeemCode(fresh.code, "192.168.4.200")
-        assertTrue(res is JoinCodeRedeemResult.Success)
-        assertTrue("Second use must fail", mgr.redeemCode(fresh.code, "192.168.4.200") is JoinCodeRedeemResult.NoActiveCode)
+        val mgr = PairingManager(nowMillisProvider = { now }, codeTtlMillis = 60_000L)
+        val active = mgr.generatePairingCode(RemoteRole.MANAGE)
+        assertEquals(6, active.code.length)
 
         val clientKp = PeerJoinCrypto.generateEphemeralKeyPair()
+        val clientPub = PeerJoinCrypto.encodePublicKey(clientKp)
+
+        // Global failure cap invalidates the active 6-digit code
+        repeat(PairingManager.MAX_GLOBAL_WRONG_CODES_PER_CODE) { i ->
+            assertTrue(mgr.redeemByProof("tv-a", clientPub, "0".repeat(64), "192.168.4.${10 + i}") is JoinCodeRedeemResult.InvalidCode)
+        }
+        assertNull("Code must be invalidated after global failure cap", mgr.currentActiveCode())
+
+        // Fresh 6-digit code succeeds once with ECDH + AES-GCM round-trip
+        val fresh = mgr.generatePairingCode(RemoteRole.MANAGE)
+        val proof = PeerJoinCrypto.computeJoinCodeProof(fresh.code, "tv-a", clientPub, "")
+        val res = mgr.redeemByProof("tv-a", clientPub, proof, "192.168.4.200")
+        assertTrue(res is JoinCodeRedeemResult.Success)
+        assertTrue("Second use must fail", mgr.redeemByProof("tv-a", clientPub, proof, "192.168.4.200") is JoinCodeRedeemResult.NoActiveCode)
+
         val secretMsg = """{"groupSecretHex":"${"a".repeat(64)}","peers":[]}""".toByteArray(StandardCharsets.UTF_8)
-        val envelope = PeerJoinCrypto.encryptForPeer(PeerJoinCrypto.encodePublicKey(clientKp), fresh.code, secretMsg)
+        val envelope = PeerJoinCrypto.encryptForPeer(clientPub, fresh.code, secretMsg)
         val decrypted = PeerJoinCrypto.decryptFromServer(
             clientKp, envelope.serverPublicKeyBase64, envelope.ivBase64, envelope.ciphertextBase64, fresh.code
         )
         assertEquals(secretMsg.toString(StandardCharsets.UTF_8), decrypted.toString(StandardCharsets.UTF_8))
 
         // Expiry check
-        val expiring = mgr.generateJoinCode()
+        val expiring = mgr.generatePairingCode(RemoteRole.MANAGE)
         now += 61_000L
-        assertTrue(mgr.redeemCode(expiring.code, "192.168.4.200") is JoinCodeRedeemResult.Expired)
+        val expProof = PeerJoinCrypto.computeJoinCodeProof(expiring.code, "tv-a", clientPub, "")
+        assertTrue(mgr.redeemByProof("tv-a", clientPub, expProof, "192.168.4.200") is JoinCodeRedeemResult.Expired)
     }
 
     @Test
     fun review5_joinCodeProofEciesRotationAndPerIpSignatureLockout() {
         var now = 1_700_000_000_000L
-        val mgr = GroupJoinManager(nowMillisProvider = { now })
-        val active = mgr.generateJoinCode()
+        val mgr = PairingManager(nowMillisProvider = { now })
+        val active = mgr.generatePairingCode(RemoteRole.MANAGE)
         val clientKp = PeerJoinCrypto.generateEphemeralKeyPair()
         val clientPub = PeerJoinCrypto.encodePublicKey(clientKp)
 

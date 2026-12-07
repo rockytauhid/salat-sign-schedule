@@ -565,16 +565,12 @@
 
         <div class="u-s2">
           <div class="row-title">Link another TV</div>
-          <p class="sub u-s8">Only link TVs on your trusted mosque LAN. The join code is single-use, encrypted with ECDH, and locks out after 5 wrong guesses.</p>
-          <button type="button" class="outline" data-action="generateGroupJoinCode">Generate 8-char join code</button>
-          <div id="groupJoinCodeBox" class="warn-box hidden u-s5"></div>
-
-          <label for="joinHostInput">Or join another TV's group (TV IP &amp; 8-char code)</label>
-          <div class="row">
-            <input id="joinHostInput" type="text" placeholder="e.g. 192.168.1.50" />
-            <input id="joinCodeInput" type="text" maxlength="8" placeholder="ABCD2345" />
+          <p class="sub u-s8">On the other TV, open <strong>Settings → PIN &amp; Remote → Pair Phone</strong>, then enter its IP address and 6-digit code below (or paste its QR link).</p>
+          <div class="row u-s5">
+            <input id="joinHostInput" type="text" placeholder="TV IP (e.g. 192.168.4.34) or QR link" />
+            <input id="joinCodeInput" type="text" inputmode="numeric" maxlength="7" placeholder="6-digit code" />
           </div>
-          <button type="button" class="secondary" data-action="joinPeerGroup">Join TV group</button>
+          <button type="button" class="secondary" data-action="joinPeerGroup">Link TV</button>
         </div>
       </div>
     </div>

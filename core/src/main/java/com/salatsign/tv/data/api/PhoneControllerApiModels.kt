@@ -409,12 +409,6 @@ data class PeerJoinResponse(
 )
 
 @Serializable
-data class GroupJoinCodeResponse(
-    val code: String,
-    val expiresAtEpochMillis: Long
-)
-
-@Serializable
 data class BrowserPeerJoinRequest(
     val host: String = "",
     val port: Int = ApiConstants.DEFAULT_HTTP_PORT,

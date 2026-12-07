@@ -80,6 +80,7 @@ class PairingManager(
     private val codeTtlMillis: Long = DEFAULT_CODE_TTL_MILLIS
 ) {
     companion object {
+        const val CODE_LENGTH: Int = 6
         const val DEFAULT_CODE_TTL_MILLIS: Long = 120_000L // 2 minutes
         const val MAX_WRONG_CODES_PER_IP: Int = 5
         const val MAX_GLOBAL_WRONG_CODES_PER_CODE: Int = 10
@@ -88,6 +89,8 @@ class PairingManager(
         private const val IP_ENTRY_STALE_MILLIS: Long = 30 * 60 * 1000L
 
         val ALLOWED_EXPIRY_DAYS: Set<Int> = setOf(0, 30, 90)
+
+        fun normalizeCode(raw: String): String = raw.filter { it.isDigit() }
 
         fun normalizeExpiryDays(days: Int): Int = when {
             days <= 0 -> 0
@@ -229,6 +232,79 @@ class PairingManager(
             revokedAtEpochMillis = null
         )
         PairRedeemResult.Success(record = record, rawToken = rawToken)
+    }
+
+    /**
+     * Redeems the active 6-digit Pair Phone code for a TV-to-TV Multi-TV group link using a
+     * PBKDF2-HMAC proof bound to [deviceId], [clientPublicKeyBase64], and [identityPublicKeyBase64]
+     * (never sending the 6-digit code in cleartext over LAN).
+     */
+    fun redeemByProof(
+        deviceId: String,
+        clientPublicKeyBase64: String,
+        codeProofHex: String,
+        remoteIp: String = "unknown",
+        identityPublicKeyBase64: String = ""
+    ): JoinCodeRedeemResult = synchronized(lock) {
+        val now = nowMillisProvider()
+        pruneStaleIpFailures(now)
+
+        val ipKey = remoteIp.ifBlank { "unknown" }
+        val ipState = failuresByIp[ipKey] ?: IpFailState()
+        if (now < ipState.lockedUntilEpochMillis) {
+            val remaining = ((ipState.lockedUntilEpochMillis - now + 999L) / 1000L).toInt().coerceAtLeast(1)
+            return JoinCodeRedeemResult.RateLimited(remaining)
+        }
+
+        val current = activeCode ?: return JoinCodeRedeemResult.NoActiveCode
+        if (now > current.expiresAtEpochMillis) {
+            activeCode = null
+            globalWrongCodesForActive = 0
+            return JoinCodeRedeemResult.Expired
+        }
+
+        val cleanedProof = codeProofHex.trim().lowercase()
+        val matches = if (cleanedProof.length != 64 || deviceId.isBlank() || clientPublicKeyBase64.isBlank()) {
+            false
+        } else {
+            val expectedProof = PeerJoinCrypto.computeJoinCodeProof(
+                normalizedJoinCode = current.code,
+                deviceId = deviceId,
+                clientPublicKeyBase64 = clientPublicKeyBase64,
+                identityPublicKeyBase64 = identityPublicKeyBase64
+            )
+            MessageDigest.isEqual(
+                cleanedProof.toByteArray(StandardCharsets.US_ASCII),
+                expectedProof.toByteArray(StandardCharsets.US_ASCII)
+            )
+        }
+
+        if (!matches) {
+            val nextFails = ipState.failedAttempts + 1
+            val lockedUntil = if (nextFails >= MAX_WRONG_CODES_PER_IP) {
+                val exp = (nextFails - MAX_WRONG_CODES_PER_IP).coerceAtMost(5)
+                val sec = (BASE_LOCKOUT_SECONDS * (1 shl exp)).coerceAtMost(MAX_LOCKOUT_SECONDS)
+                now + sec * 1000L
+            } else {
+                0L
+            }
+            failuresByIp[ipKey] = IpFailState(
+                failedAttempts = nextFails,
+                lockedUntilEpochMillis = lockedUntil,
+                lastAttemptEpochMillis = now
+            )
+            globalWrongCodesForActive++
+            if (globalWrongCodesForActive >= MAX_GLOBAL_WRONG_CODES_PER_CODE) {
+                activeCode = null
+                globalWrongCodesForActive = 0
+            }
+            return JoinCodeRedeemResult.InvalidCode
+        }
+
+        activeCode = null
+        globalWrongCodesForActive = 0
+        failuresByIp.remove(ipKey)
+        JoinCodeRedeemResult.Success(current.code)
     }
 
     private fun pruneStaleIpFailures(now: Long) {

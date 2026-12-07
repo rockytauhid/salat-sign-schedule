@@ -8,7 +8,6 @@ import com.salatsign.tv.data.api.AuthMeResponse
 import com.salatsign.tv.data.api.AuthResponse
 import com.salatsign.tv.data.api.CreateSlideResponse
 import com.salatsign.tv.data.api.FullConfigResponse
-import com.salatsign.tv.data.api.GroupJoinCodeResponse
 import com.salatsign.tv.data.api.PairExchangeResponse
 import com.salatsign.tv.data.api.PairedDevicesResponse
 import com.salatsign.tv.data.api.PeerJoinResponse
@@ -972,10 +971,9 @@ class SalatSignLocalServerTest {
             "authorization" to "Bearer ${PhoneControllerJson.decode<PairExchangeResponse>(managePair.body.toString(StandardCharsets.UTF_8)).token}"
         )
 
-        val joinCodeResp = server.handleRequest(HttpRequest("POST", "/api/v1/peers/code", headers = manageHeaders))
-        assertEquals(200, joinCodeResp.statusCode)
-        val joinCode = PhoneControllerJson.decode<GroupJoinCodeResponse>(joinCodeResp.body.toString(StandardCharsets.UTF_8)).code
-        assertEquals(8, joinCode.length)
+        // Generate 6-digit Pair Phone code on this TV (shared for phone pairing & Multi-TV linking)
+        val joinCode = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.MANAGE).code
+        assertEquals(6, joinCode.length)
 
         // Review 4 H1 + Review 5 R5-2: Peer join uses PBKDF2-HMAC code proof (zero cleartext code!)
         // and ephemeral ECDH + AES-256-GCM so groupSecretHex is never sent in cleartext.
