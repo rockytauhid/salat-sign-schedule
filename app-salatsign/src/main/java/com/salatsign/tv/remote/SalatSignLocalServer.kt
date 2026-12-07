@@ -3033,20 +3033,40 @@ class SalatSignLocalServer(
         if (req.body.isEmpty()) {
             return errorResponse(400, "Bad Request", "empty_image", "Image payload is empty")
         }
-        val enabled = req.queryParams["enabled"]?.equals("false", ignoreCase = true)?.not() ?: true
-        val enabledBuiltIns = BuiltInSlideRegistry.registrationsFor(settings).count { it.enabled }
-        val enabledAnnouncements = contentRepository.slidesFlow.value.slides.count { it.enabled }
-        if (enabled && !SlideBudget.canEnableOrAddAnnouncement(enabledAnnouncements, enabledBuiltIns)) {
-            return errorResponse(
-                409, "Conflict",
-                "slide_limit_reached",
-                "The slideshow is limited to 6 slides, including built-in slides. Disable or remove a slide first."
-            )
-        }
         val requestedId = req.queryParams["id"]?.trim()?.takeIf { it.isNotEmpty() && it.length <= 80 }
+        val replaceExisting = req.queryParams["replace"]?.equals("true", ignoreCase = true) == true
         if (requestedId != null) {
             val existing = contentRepository.slidesFlow.value.slides.firstOrNull { it.id == requestedId }
             if (existing != null) {
+                if (replaceExisting && existing.type == SlideType.IMAGE) {
+                    val title = req.queryParams["title"]?.takeIf { it.isNotBlank() } ?: existing.title
+                    val duration = (req.queryParams["duration"]?.toIntOrNull() ?: existing.durationSeconds).coerceIn(3, 120)
+                    val imported = slideImageImporter.importImage(req.body, ImageTargetType.SLIDE)
+                    val processed = imported.getOrElse { err ->
+                        return errorResponse(400, "Bad Request", "image_invalid", err.message ?: "Invalid image")
+                    }
+                    val updated = existing.copy(
+                        title = title,
+                        durationSeconds = duration,
+                        imageFile = processed.relativeFileName
+                    )
+                    val res = contentRepository.updateSlide(updated)
+                    return if (res.isSuccess) {
+                        val nextVersion = settingsRepository.bumpConfigVersion()
+                        typedJsonResponse(
+                            200, "OK",
+                            CreateSlideResponse(
+                                id = updated.id,
+                                enabled = updated.enabled,
+                                imageFile = processed.relativeFileName,
+                                configVersion = nextVersion
+                            ),
+                            etag = "\"$nextVersion\""
+                        )
+                    } else {
+                        errorResponse(400, "Bad Request", "update_failed", res.exceptionOrNull()?.message ?: "Failed to update slide")
+                    }
+                }
                 return typedJsonResponse(
                     200, "OK",
                     CreateSlideResponse(
@@ -3058,6 +3078,16 @@ class SalatSignLocalServer(
                     etag = "\"${settings.configVersion}\""
                 )
             }
+        }
+        val enabled = req.queryParams["enabled"]?.equals("false", ignoreCase = true)?.not() ?: true
+        val enabledBuiltIns = BuiltInSlideRegistry.registrationsFor(settings).count { it.enabled }
+        val enabledAnnouncements = contentRepository.slidesFlow.value.slides.count { it.enabled }
+        if (enabled && !SlideBudget.canEnableOrAddAnnouncement(enabledAnnouncements, enabledBuiltIns)) {
+            return errorResponse(
+                409, "Conflict",
+                "slide_limit_reached",
+                "The slideshow is limited to 6 slides, including built-in slides. Disable or remove a slide first."
+            )
         }
         val title = req.queryParams["title"]?.takeIf { it.isNotBlank() } ?: "Poster"
         val duration = (req.queryParams["duration"]?.toIntOrNull() ?: 15).coerceIn(3, 120)

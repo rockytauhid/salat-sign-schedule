@@ -882,6 +882,8 @@ function openAddSlideSheet(mode) {
   document.getElementById('imgSlideDuration').value = '15';
   document.getElementById('slideImageFile').value = '';
   document.getElementById('slideImageFileWrap').classList.remove('hidden');
+  const imgLbl = document.getElementById('slideImageFileLabel');
+  if (imgLbl) imgLbl.textContent = 'Image file (JPG/PNG/WebP)';
   document.getElementById('saveImgSlideBtn').textContent = 'Upload image slide';
   document.getElementById('slideSheetModeToggle').classList.remove('hidden');
   document.getElementById('textFormHeading').textContent = 'Add slide';
@@ -1113,16 +1115,21 @@ function addNumberedRow() {
 function startEditSlide(s) {
   document.getElementById('slideSheetModeToggle').classList.add('hidden');
   if (s.type === 'IMAGE') {
+    document.getElementById('editingSlideId').value = '';
     document.getElementById('editingImgSlideId').value = s.id;
     document.getElementById('textFormHeading').textContent = 'Edit image slide';
     document.getElementById('imgSlideTitle').value = s.title || 'Poster';
     document.getElementById('imgSlideDuration').value = String([10,15,20,30,45,60].includes(s.durationSeconds) ? s.durationSeconds : 15);
-    document.getElementById('slideImageFileWrap').classList.add('hidden');
+    document.getElementById('slideImageFile').value = '';
+    document.getElementById('slideImageFileWrap').classList.remove('hidden');
+    const imgLbl = document.getElementById('slideImageFileLabel');
+    if (imgLbl) imgLbl.textContent = 'Replace image (optional, JPG/PNG/WebP)';
     document.getElementById('saveImgSlideBtn').textContent = 'Save changes';
     setSlideSheetMode('image');
     document.getElementById('slideSheetBackdrop').classList.remove('hidden');
     return;
   }
+  document.getElementById('editingImgSlideId').value = '';
   document.getElementById('editingSlideId').value = s.id;
   document.getElementById('textFormHeading').textContent = 'Edit text slide';
   document.getElementById('saveTextSlideBtn').textContent = 'Save changes';
@@ -1195,13 +1202,29 @@ async function uploadImageSlide() {
   const editImgId = document.getElementById('editingImgSlideId').value;
   const rawTitle = document.getElementById('imgSlideTitle').value.trim();
   const dur = parseInt(document.getElementById('imgSlideDuration').value, 10) || 15;
+  const file = document.getElementById('slideImageFile').files[0];
   if (editImgId) {
+    if (file) {
+      const title = encodeURIComponent(rawTitle || 'Poster');
+      const res = await api('/api/v1/slides/image?id=' + encodeURIComponent(editImgId) + '&replace=true&title=' + title + '&duration=' + dur, {
+        method: 'POST',
+        headers: { 'Content-Type': file.type || 'application/octet-stream' },
+        body: file
+      });
+      showMsg(res.ok ? 'Image slide updated.' : (res.data.message || 'Upload failed.'), res.ok);
+      if (res.ok) {
+        document.getElementById('slideImageFile').value = '';
+        document.getElementById('editingImgSlideId').value = '';
+        closeSlideSheet();
+        await loadAll();
+      }
+      return;
+    }
     await patchSlide(editImgId, { title: rawTitle || 'Poster', durationSeconds: dur });
     document.getElementById('editingImgSlideId').value = '';
     closeSlideSheet();
     return;
   }
-  const file = document.getElementById('slideImageFile').files[0];
   if (!file) { showMsg('Choose an image file first.', false); return; }
   if (!rawTitle) { showMsg('Please enter a slide title before uploading.', false); return; }
   const title = encodeURIComponent(rawTitle);

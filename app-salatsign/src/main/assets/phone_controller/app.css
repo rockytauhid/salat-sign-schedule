@@ -548,7 +548,7 @@ button.outline {
 }
 
 .hidden {
-  display: none;
+  display: none !important;
 }
 
 .u-s1 { margin-bottom: 10px; }
