@@ -258,76 +258,90 @@
       <button type="button" class="secondary u-s5" data-evt-click="18">Save built-in slides</button>
     </div>
 
-    <!-- TAB 2: FRIDAY JUMU'AH, IQAMAH & HIJRI -->
+    <!-- TAB 2 (SCHEDULE): FRIDAY JUMU'AH, IQAMAH, HIJRI & SCHEDULED SILENT SCREEN (Phase 5 Quiet Console) -->
     <div id="pane-schedule" class="hidden">
-      <div class="card">
-        <h2>Friday Jumu'ah Sittings</h2>
-        <label>Calculation Mode</label>
+      <div class="sec-head">
+        <h2>Friday Jumu'ah sittings</h2>
+      </div>
+      <div class="inset-group inset-pad">
+        <label for="jumuahMode" class="u-s3">Calculation mode</label>
         <select id="jumuahMode" data-evt-change="37">
-          <option value="FIXED">Fixed Clock Time (e.g. 13:00)</option>
-          <option value="AFTER_ZUHR">Minutes After Dhuhr (e.g. +45 min)</option>
+          <option value="FIXED">Fixed clock time (e.g. 13:00)</option>
+          <option value="AFTER_ZUHR">Minutes after Dhuhr (e.g. +45 min)</option>
         </select>
         <div id="sittingsContainer"></div>
-        <button id="addSittingBtn" class="secondary" data-evt-click="19">+ Add Sitting (max 3)</button>
+        <button type="button" id="addSittingBtn" class="secondary" data-evt-click="19">+ Add sitting (max 3)</button>
       </div>
 
-      <div class="card">
-        <h2>Iqamah Delays (Minutes After Adhan)</h2>
+      <div class="sec-head u-s2-head">
+        <h2>Iqamah delays</h2>
+      </div>
+      <p class="sub u-s1">Minutes after Adhan (0 = disabled).</p>
+      <div class="inset-group inset-pad">
         <div id="iqamahContainer"></div>
       </div>
 
-      <div class="card">
-        <h2>Hijri Calendar Adjustment</h2>
-        <div class="row">
-          <div>
-            <label>Hijri Day Offset (-2 to +2)</label>
-            <select id="hijriOffset">
-              <option value="-2">-2 days</option><option value="-1">-1 day</option>
-              <option value="0">0 (Umm al-Qura)</option>
-              <option value="1">+1 day</option><option value="2">+2 days</option>
-            </select>
-          </div>
-          <div>
-            <label>Date Changes At</label>
-            <select id="hijriMidnight">
-              <option value="false">Maghrib (Sunset)</option>
-              <option value="true">Midnight (00:00)</option>
-            </select>
-          </div>
-        </div>
-        <button data-evt-click="20">Save Jumu'ah, Iqamah &amp; Hijri</button>
+      <div class="sec-head u-s2-head">
+        <h2>Hijri date adjustment</h2>
       </div>
-
-      <div class="card" id="scheduledSilentCard">
-        <h2>Friday Jumu'ah Silent Screen</h2>
-        <div class="row3">
-          <div>
-            <label>Status</label>
-            <select id="silentJumuahEnabled">
-              <option value="true">Enabled</option>
-              <option value="false">Disabled</option>
-            </select>
-          </div>
-          <div>
-            <label>Start Before</label>
-            <select id="silentJumuahLead">
-              <option value="0">0 min</option><option value="5">5 min</option>
-              <option value="10">10 min</option><option value="15">15 min</option>
-            </select>
-          </div>
-          <div>
-            <label>Duration</label>
-            <select id="silentJumuahDur">
-              <option value="30">30 min</option><option value="45">45 min</option>
-              <option value="60">60 min</option><option value="75">75 min</option><option value="90">90 min</option>
-            </select>
-          </div>
+      <div class="inset-group">
+        <div class="inset-row">
+          <div class="row-main"><div class="row-title">Hijri day offset</div></div>
+          <select id="hijriOffset" class="compact-select">
+            <option value="-2">-2 days</option><option value="-1">-1 day</option>
+            <option value="0">0 (Umm al-Qura)</option>
+            <option value="1">+1 day</option><option value="2">+2 days</option>
+          </select>
         </div>
-
-        <h3>Daily Prayers (Optional)</h3>
-        <div id="dailySilentContainer"></div>
-        <button data-evt-click="25">Save Silent Screen Schedule</button>
+        <div class="inset-row">
+          <div class="row-main">
+            <div class="row-title">Change date at midnight</div>
+            <div class="row-meta">Off changes Hijri date at Maghrib</div>
+          </div>
+          <input id="hijriMidnight" type="hidden" value="false" />
+          <span class="switch-hit">
+            <button type="button" class="switch-btn" role="switch" aria-checked="false" aria-label="Change Hijri date at midnight" data-switch-for="hijriMidnight"></button>
+          </span>
+        </div>
       </div>
+      <button type="button" class="u-s5" data-evt-click="20">Save schedule</button>
+
+      <div class="section-divider"></div>
+
+      <div class="sec-head">
+        <h2>Scheduled silent screen</h2>
+      </div>
+      <div class="inset-group" id="scheduledSilentCard">
+        <div class="inset-row">
+          <div class="row-main">
+            <div class="row-title">Friday Jumu'ah silent screen</div>
+            <div class="row-meta">Show "Jumu'ah in progress" automatically</div>
+          </div>
+          <input id="silentJumuahEnabled" type="hidden" value="true" />
+          <span class="switch-hit">
+            <button type="button" class="switch-btn" role="switch" aria-checked="true" aria-label="Friday Jumu'ah silent screen" data-switch-for="silentJumuahEnabled"></button>
+          </span>
+        </div>
+        <div class="inset-row">
+          <div class="row-main"><div class="row-title">Start before Jumu'ah</div></div>
+          <select id="silentJumuahLead" class="compact-select">
+            <option value="0">0 min</option><option value="5">5 min</option>
+            <option value="10">10 min</option><option value="15">15 min</option>
+          </select>
+        </div>
+        <div class="inset-row">
+          <div class="row-main"><div class="row-title">Duration</div></div>
+          <select id="silentJumuahDur" class="compact-select">
+            <option value="30">30 min</option><option value="45">45 min</option>
+            <option value="60">60 min</option><option value="75">75 min</option><option value="90">90 min</option>
+          </select>
+        </div>
+        <div class="inset-row inset-row-block">
+          <div class="row-title u-s8">Daily prayers (optional)</div>
+          <div id="dailySilentContainer"></div>
+        </div>
+      </div>
+      <button type="button" class="secondary u-s5" data-evt-click="25">Save silent screen schedule</button>
     </div>
 
     <!-- TAB 3 (NOW): LIVE SILENT SCREEN & URGENT NOTICE (Phase 4 Quiet Console) -->
@@ -387,17 +401,19 @@
       </div>
     </div>
 
-    <!-- TAB 4: BRANDING & DISPLAY -->
+    <!-- TAB 4 (DISPLAY): MOSQUE BRANDING & DISPLAY (Phase 5 Quiet Console) -->
     <div id="pane-branding" class="hidden">
-      <div class="card">
-        <h2>Mosque Branding &amp; Display</h2>
-        <label>Mosque Name</label>
+      <div class="sec-head">
+        <h2>Mosque branding &amp; display</h2>
+      </div>
+      <div class="inset-group inset-pad">
+        <label for="mosqueName" class="u-s3">Mosque name</label>
         <input id="mosqueName" type="text" maxlength="60" placeholder="e.g. Canberra Islamic Centre" />
-        <label>Subtitle / Tagline</label>
+        <label for="mosqueSubtitle">Subtitle / tagline</label>
         <input id="mosqueSubtitle" type="text" maxlength="80" placeholder="e.g. Please silence your phone" />
         <div class="row">
           <div>
-            <label>Mosque Emblem Preset</label>
+            <label for="mosqueIconPreset">Emblem preset</label>
             <select id="mosqueIconPreset">
               <option value="DOME_CRESCENT">Dome &amp; Crescent</option>
               <option value="MINARET">Minaret</option>
@@ -406,7 +422,7 @@
             </select>
           </div>
           <div>
-            <label>Mosque Name Font</label>
+            <label for="mosqueFontPreset">Name font</label>
             <select id="mosqueFontPreset">
               <option value="MODERN_SANS">Modern Sans</option>
               <option value="TRADITIONAL_SERIF">Traditional Serif</option>
@@ -417,14 +433,14 @@
         </div>
         <div class="row">
           <div>
-            <label>Language</label>
+            <label for="appLanguage">Language</label>
             <select id="appLanguage">
               <option value="EN">English</option>
               <option value="ID">Bahasa Indonesia</option>
             </select>
           </div>
           <div>
-            <label>Theme Mode</label>
+            <label for="themeMode">Theme mode</label>
             <select id="themeMode">
               <option value="ALWAYS_DARK">Always Dark</option>
               <option value="ALWAYS_LIGHT">Always Light</option>
@@ -432,83 +448,102 @@
             </select>
           </div>
         </div>
-        <div class="row">
-          <div>
-            <label>Time Format</label>
-            <select id="is24Hour">
-              <option value="false">12-Hour (AM/PM)</option>
-              <option value="true">24-Hour (00:00)</option>
-            </select>
-          </div>
-          <div>
-            <label>Arabic Prayer Names</label>
-            <select id="showArabic">
-              <option value="true">Shown</option>
-              <option value="false">Hidden</option>
-            </select>
-          </div>
-        </div>
-        <label>Prayer-Time Alert Banner (5 min)</label>
-        <select id="showStrike">
-          <option value="true">Active (5m highlight)</option>
-          <option value="false">Disabled</option>
+        <label for="is24Hour">Time format</label>
+        <select id="is24Hour">
+          <option value="false">12-hour (AM/PM)</option>
+          <option value="true">24-hour (00:00)</option>
         </select>
-        <button data-evt-click="26">Save Branding &amp; Display</button>
+      </div>
 
-        <h3>Custom Mosque Logo</h3>
+      <div class="inset-group u-s5">
+        <div class="inset-row">
+          <div class="row-main">
+            <div class="row-title">Arabic prayer names</div>
+            <div class="row-meta">Show Arabic labels beside English/Indonesian</div>
+          </div>
+          <input id="showArabic" type="hidden" value="true" />
+          <span class="switch-hit">
+            <button type="button" class="switch-btn" role="switch" aria-checked="true" aria-label="Show Arabic prayer names" data-switch-for="showArabic"></button>
+          </span>
+        </div>
+        <div class="inset-row">
+          <div class="row-main">
+            <div class="row-title">Prayer-time alert banner (5 min)</div>
+            <div class="row-meta">Highlight prayer arrival silently for 5 minutes</div>
+          </div>
+          <input id="showStrike" type="hidden" value="true" />
+          <span class="switch-hit">
+            <button type="button" class="switch-btn" role="switch" aria-checked="true" aria-label="Prayer-time alert banner" data-switch-for="showStrike"></button>
+          </span>
+        </div>
+      </div>
+      <button type="button" class="u-s5" data-evt-click="26">Save display settings</button>
+
+      <div class="section-divider"></div>
+
+      <div class="sec-head">
+        <h2>Custom mosque logo</h2>
+      </div>
+      <div class="inset-group inset-pad">
         <input id="logoFile" type="file" accept="image/*" />
-        <button class="secondary" data-evt-click="27">Upload Mosque Logo</button>
+        <button type="button" class="secondary u-s5" data-evt-click="27">Upload mosque logo</button>
       </div>
     </div>
 
-    <!-- TAB 5 (TVs): THIS TV & MULTI-TV GROUP -->
+    <!-- TAB 5 (TVs): THIS TV & MULTI-TV GROUP (Phase 5 Quiet Console) -->
     <div id="pane-notice" class="hidden">
-      <div class="card" id="tvIdentityCard">
-        <h2>This TV &amp; This Phone</h2>
+      <div class="sec-head">
+        <h2>This TV &amp; phone</h2>
+      </div>
+      <div class="inset-group inset-pad" id="tvIdentityCard">
         <div class="row">
           <div>
-            <label for="tvDeviceName">TV Name</label>
+            <label for="tvDeviceName" class="u-s3">TV name</label>
             <input id="tvDeviceName" type="text" maxlength="48" placeholder="e.g. Main Hall Left" />
           </div>
           <div>
-            <label for="tvRoomGroup">Room Group</label>
+            <label for="tvRoomGroup" class="u-s3">Room group</label>
             <input id="tvRoomGroup" type="text" maxlength="48" placeholder="e.g. Main Hall" />
           </div>
         </div>
-        <button type="button" class="secondary" data-evt-click="40">Save TV Name &amp; Room</button>
+        <button type="button" class="secondary" data-evt-click="40">Save TV name &amp; room</button>
 
         <div id="pairedPhoneNameSection" class="u-s2 hidden">
-          <h3 class="u-s3">This Paired Phone</h3>
+          <label for="pairedPhoneNameInput" class="u-s3">This paired phone</label>
           <div class="row">
             <input id="pairedPhoneNameInput" type="text" maxlength="48" placeholder="e.g. Rocky's Phone" />
-            <button type="button" class="secondary" data-evt-click="41">Rename Phone</button>
+            <button type="button" class="secondary u-s6" data-evt-click="41">Rename phone</button>
           </div>
         </div>
       </div>
 
-      <div class="card">
-        <div class="flex-between">
-          <h2>Multi-TV Group</h2>
-          <span id="peerCountPill" class="pill idle">1 TV</span>
-        </div>
-        <div id="peersList" class="u-s7"></div>
-        <div class="row">
-          <button class="secondary" data-evt-click="33">Push Config &amp; Slides</button>
-          <button id="leaveGroupBtn" class="danger hidden" data-evt-click="34">Leave Group</button>
+      <div class="section-divider"></div>
+
+      <div class="sec-head">
+        <h2>Multi-TV group</h2>
+        <span id="peerCountPill" class="pill idle">1 TV</span>
+      </div>
+      <div class="inset-group inset-pad">
+        <div id="peersList"></div>
+        <div class="row u-s5">
+          <button type="button" class="secondary" data-evt-click="33">Push config &amp; slides</button>
+          <button type="button" id="leaveGroupBtn" class="danger-outline hidden" data-evt-click="34">Leave group</button>
         </div>
         <div id="pushDeliveries" class="sub u-s7"></div>
 
-        <h3>Link Another TV</h3>
-        <p class="sub u-s8">Only link TVs on your trusted mosque LAN. The join code is single-use, encrypted with ECDH, and locks out after 5 wrong guesses.</p>
-        <button class="outline" data-evt-click="35">Generate 8-Char Join Code on This TV</button>
-        <div id="groupJoinCodeBox" class="warn-box hidden u-s5"></div>
+        <div class="u-s2">
+          <div class="row-title">Link another TV</div>
+          <p class="sub u-s8">Only link TVs on your trusted mosque LAN. The join code is single-use, encrypted with ECDH, and locks out after 5 wrong guesses.</p>
+          <button type="button" class="outline" data-evt-click="35">Generate 8-char join code</button>
+          <div id="groupJoinCodeBox" class="warn-box hidden u-s5"></div>
 
-        <label>Or Join Another TV's Group (TV IP &amp; 8-Char Code)</label>
-        <div class="row">
-          <input id="joinHostInput" type="text" placeholder="e.g. 192.168.1.50" />
-          <input id="joinCodeInput" type="text" maxlength="8" placeholder="ABCD2345" />
+          <label for="joinHostInput">Or join another TV's group (TV IP &amp; 8-char code)</label>
+          <div class="row">
+            <input id="joinHostInput" type="text" placeholder="e.g. 192.168.1.50" />
+            <input id="joinCodeInput" type="text" maxlength="8" placeholder="ABCD2345" />
+          </div>
+          <button type="button" class="secondary" data-evt-click="36">Join TV group</button>
         </div>
-        <button class="secondary" data-evt-click="36">Join TV Group</button>
       </div>
     </div>
   </div>
