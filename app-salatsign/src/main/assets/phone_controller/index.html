@@ -137,7 +137,7 @@
       </div>
     </div>
 
-    <!-- Bottom Sheet: Slide Actions & Delete Confirmation -->
+    <!-- Bottom Sheet: Slide Actions, Built-in Options & Delete Confirmation -->
     <div id="slideMenuBackdrop" class="sheet-backdrop hidden" data-evt-click="51">
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="slideMenuTitle">
         <div class="sheet-handle" aria-hidden="true"></div>
@@ -147,10 +147,56 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
           </button>
         </div>
-        <button type="button" class="secondary" data-evt-click="49">Edit slide</button>
-        <div class="u-s2">
-          <p class="sub u-s1">Deleting removes this slide from the TV immediately.</p>
-          <button type="button" class="danger" data-evt-click="50">Delete slide</button>
+
+        <div id="announcementMenuBody">
+          <button type="button" class="secondary" data-evt-click="49">Edit slide</button>
+          <div class="u-s2">
+            <p class="sub u-s1">Deleting removes this slide from the TV immediately.</p>
+            <button type="button" class="danger" data-evt-click="50">Delete slide</button>
+          </div>
+        </div>
+
+        <div id="builtInMenuBody" class="hidden">
+          <input id="calSlideEnabled" type="hidden" value="false" />
+          <input id="quranEnabled" type="hidden" value="false" />
+
+          <div id="calOptionsGroup" class="inset-group hidden">
+            <div class="inset-row">
+              <div class="row-main">
+                <div class="row-title">Display duration</div>
+                <div class="row-meta">Upcoming Hijri dates (1 slot)</div>
+              </div>
+              <select id="calSlideDuration" class="compact-select">
+                <option value="10">10s</option><option value="15">15s</option><option value="20">20s</option>
+                <option value="30">30s</option><option value="45">45s</option><option value="60">60s</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="quranOptionsGroup" class="inset-group hidden">
+            <div class="inset-row">
+              <div class="row-main">
+                <div class="row-title">Show translation</div>
+                <div class="row-meta">Off shows Arabic text only</div>
+              </div>
+              <input id="quranTrans" type="hidden" value="true" />
+              <span class="switch-hit">
+                <button type="button" class="switch-btn" role="switch" aria-checked="true" aria-label="Show Quran translation" data-switch-for="quranTrans"></button>
+              </span>
+            </div>
+            <div class="inset-row">
+              <div class="row-main">
+                <div class="row-title">Display duration</div>
+                <div class="row-meta">63 curated offline verses (1 slot)</div>
+              </div>
+              <select id="quranDur" class="compact-select">
+                <option value="10">10s</option><option value="15">15s</option><option value="20">20s</option>
+                <option value="30">30s</option><option value="45">45s</option><option value="60">60s</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="button" class="u-s5" data-evt-click="18">Save changes</button>
         </div>
       </div>
     </div>
@@ -193,57 +239,6 @@
       <div id="slidesList" class="hidden"></div>
 
       <button type="button" class="u-s5" data-evt-click="45">+ Add slide</button>
-
-      <div class="sec-head u-s2-head">
-        <h2>Built-in slides</h2>
-      </div>
-      <div class="inset-group" id="builtInSlidesCard">
-        <div class="inset-row">
-          <div class="row-main">
-            <div class="row-title">Islamic Calendar</div>
-            <div class="row-meta">Upcoming Hijri dates (1 slot)</div>
-          </div>
-          <input id="calSlideEnabled" type="hidden" value="false" />
-          <span class="switch-hit">
-            <button type="button" class="switch-btn" role="switch" aria-checked="false" aria-label="Islamic Calendar slide" data-switch-for="calSlideEnabled"></button>
-          </span>
-        </div>
-        <div class="inset-row">
-          <div class="row-main"><div class="row-title">Calendar duration</div></div>
-          <select id="calSlideDuration" class="compact-select">
-            <option value="10">10s</option><option value="15">15s</option><option value="20">20s</option>
-            <option value="30">30s</option><option value="45">45s</option><option value="60">60s</option>
-          </select>
-        </div>
-        <div class="inset-row">
-          <div class="row-main">
-            <div class="row-title">Quran Verse</div>
-            <div class="row-meta">63 curated offline verses (1 slot)</div>
-          </div>
-          <input id="quranEnabled" type="hidden" value="false" />
-          <span class="switch-hit">
-            <button type="button" class="switch-btn" role="switch" aria-checked="false" aria-label="Quran Verse slide" data-switch-for="quranEnabled"></button>
-          </span>
-        </div>
-        <div class="inset-row">
-          <div class="row-main">
-            <div class="row-title">Show translation</div>
-            <div class="row-meta">Off shows Arabic text only</div>
-          </div>
-          <input id="quranTrans" type="hidden" value="true" />
-          <span class="switch-hit">
-            <button type="button" class="switch-btn" role="switch" aria-checked="true" aria-label="Show Quran translation" data-switch-for="quranTrans"></button>
-          </span>
-        </div>
-        <div class="inset-row">
-          <div class="row-main"><div class="row-title">Quran duration</div></div>
-          <select id="quranDur" class="compact-select">
-            <option value="10">10s</option><option value="15">15s</option><option value="20">20s</option>
-            <option value="30">30s</option><option value="45">45s</option><option value="60">60s</option>
-          </select>
-        </div>
-      </div>
-      <button type="button" class="secondary u-s5" data-evt-click="18">Save built-in slides</button>
     </div>
 
     <!-- TAB 2 (SCHEDULE): FRIDAY JUMU'AH, IQAMAH, HIJRI & SCHEDULED SILENT SCREEN (Phase 5 Quiet Console) -->

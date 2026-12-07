@@ -637,15 +637,16 @@ function renderRotationOrder(slides, settings) {
     hit.appendChild(sw);
     actions.appendChild(hit);
 
-    if (slideObj) {
-      const moreBtn = document.createElement('button');
-      moreBtn.type = 'button';
-      moreBtn.className = 'btn-icon more-icon';
-      moreBtn.setAttribute('aria-label', 'Slide options for ' + item.title);
-      moreBtn.innerHTML = MORE_SVG;
-      moreBtn.onclick = () => openSlideMenu(slideObj);
-      actions.appendChild(moreBtn);
-    }
+    const moreBtn = document.createElement('button');
+    moreBtn.type = 'button';
+    moreBtn.className = 'btn-icon more-icon';
+    moreBtn.setAttribute('aria-label', 'Slide options for ' + item.title);
+    moreBtn.innerHTML = MORE_SVG;
+    moreBtn.onclick = () => {
+      if (isBuiltIn) openBuiltInMenu(item.slotKey);
+      else if (slideObj) openSlideMenu(slideObj);
+    };
+    actions.appendChild(moreBtn);
 
     row.appendChild(main);
     row.appendChild(actions);
@@ -702,12 +703,63 @@ function renderRotationOrder(slides, settings) {
     list.appendChild(row);
   });
 
-  if (!active.length && !(slides || []).length) {
-    const empty = document.createElement('div');
-    empty.className = 'inset-row';
-    empty.innerHTML = '<div class="row-meta">No slides active yet. Tap + Add slide below or enable a built-in slide.</div>';
-    list.appendChild(empty);
-  }
+  // 3. Disabled built-in slides (Islamic Calendar & Quran Verse) with consistent switch + ⋯ button
+  const activeSlotKeys = new Set(active.map(i => i.slotKey));
+  const disabledBuiltIns = [
+    {
+      slotKey: 'builtin:ISLAMIC_CALENDAR',
+      title: 'Islamic Calendar',
+      durText: (settings.islamicCalendarSlideDurationSeconds || 20) + 's'
+    },
+    {
+      slotKey: 'builtin:QURAN_VERSE',
+      title: 'Quran Verse',
+      durText: ((settings.quranVerseDurationSeconds || 0) <= 0 ? 25 : settings.quranVerseDurationSeconds) + 's'
+    }
+  ].filter(b => !activeSlotKeys.has(b.slotKey));
+
+  disabledBuiltIns.forEach(b => {
+    const row = document.createElement('div');
+    row.className = 'inset-row';
+
+    const main = document.createElement('div');
+    main.className = 'row-main';
+    const titleEl = document.createElement('div');
+    titleEl.className = 'row-title';
+    titleEl.textContent = b.title;
+    const metaEl = document.createElement('div');
+    metaEl.className = 'row-meta';
+    metaEl.textContent = 'Built-in · ' + b.durText + ' · Disabled';
+    main.appendChild(titleEl);
+    main.appendChild(metaEl);
+
+    const actions = document.createElement('div');
+    actions.className = 'row-actions';
+
+    const hit = document.createElement('span');
+    hit.className = 'switch-hit';
+    const sw = document.createElement('button');
+    sw.type = 'button';
+    sw.className = 'switch-btn';
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-checked', 'false');
+    sw.setAttribute('aria-label', 'Enable ' + b.title);
+    sw.onclick = () => toggleBuiltInSlot(b.slotKey, true);
+    hit.appendChild(sw);
+    actions.appendChild(hit);
+
+    const moreBtn = document.createElement('button');
+    moreBtn.type = 'button';
+    moreBtn.className = 'btn-icon more-icon';
+    moreBtn.setAttribute('aria-label', 'Options for ' + b.title);
+    moreBtn.innerHTML = MORE_SVG;
+    moreBtn.onclick = () => openBuiltInMenu(b.slotKey);
+    actions.appendChild(moreBtn);
+
+    row.appendChild(main);
+    row.appendChild(actions);
+    list.appendChild(row);
+  });
 }
 
 async function toggleBuiltInSlot(slotKey, nextEnabled) {
@@ -793,6 +845,21 @@ function openSlideMenu(slideObj) {
   menuSlideTarget = slideObj;
   const titleEl = document.getElementById('slideMenuTitle');
   if (titleEl) titleEl.textContent = slideObj.title || '(Untitled)';
+  document.getElementById('announcementMenuBody').classList.remove('hidden');
+  document.getElementById('builtInMenuBody').classList.add('hidden');
+  document.getElementById('slideMenuBackdrop').classList.remove('hidden');
+}
+
+function openBuiltInMenu(slotKey) {
+  menuSlideTarget = null;
+  const isCal = slotKey === 'builtin:ISLAMIC_CALENDAR';
+  const titleEl = document.getElementById('slideMenuTitle');
+  if (titleEl) titleEl.textContent = isCal ? 'Islamic Calendar' : 'Quran Verse';
+  document.getElementById('announcementMenuBody').classList.add('hidden');
+  document.getElementById('builtInMenuBody').classList.remove('hidden');
+  document.getElementById('calOptionsGroup').classList.toggle('hidden', !isCal);
+  document.getElementById('quranOptionsGroup').classList.toggle('hidden', isCal);
+  syncAllSwitches();
   document.getElementById('slideMenuBackdrop').classList.remove('hidden');
 }
 
@@ -1078,7 +1145,7 @@ async function saveBuiltInSlides() {
     })
   });
   showMsg(res.ok ? 'Built-in slides saved.' : (res.data.message || 'Save failed.'), res.ok);
-  if (res.ok) { clearPaneDirty('slides'); await loadAll(); }
+  if (res.ok) { clearPaneDirty('slides'); closeSlideMenu(); await loadAll(); }
 }
 
 // --- INTUITIVE JUMU'AH SITTINGS ---
