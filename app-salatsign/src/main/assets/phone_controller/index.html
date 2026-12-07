@@ -160,17 +160,23 @@
           <input id="calSlideEnabled" type="hidden" value="false" />
           <input id="quranEnabled" type="hidden" value="false" />
 
-          <div id="calOptionsGroup" class="inset-group hidden">
-            <div class="inset-row">
-              <div class="row-main">
-                <div class="row-title">Display duration</div>
-                <div class="row-meta">Upcoming Hijri dates (1 slot)</div>
+          <div id="calOptionsGroup" class="hidden">
+            <div class="inset-group">
+              <div class="inset-row">
+                <div class="row-main">
+                  <div class="row-title">Display duration</div>
+                  <div class="row-meta">Upcoming Hijri dates (1 slot)</div>
+                </div>
+                <select id="calSlideDuration" class="compact-select">
+                  <option value="10">10s</option><option value="15">15s</option><option value="20">20s</option>
+                  <option value="30">30s</option><option value="45">45s</option><option value="60">60s</option>
+                </select>
               </div>
-              <select id="calSlideDuration" class="compact-select">
-                <option value="10">10s</option><option value="15">15s</option><option value="20">20s</option>
-                <option value="30">30s</option><option value="45">45s</option><option value="60">60s</option>
-              </select>
             </div>
+            <div class="sec-head u-s2-head">
+              <h2>Events shown on slide</h2>
+            </div>
+            <div id="islamicEventsList" class="inset-group"></div>
           </div>
 
           <div id="quranOptionsGroup" class="inset-group hidden">

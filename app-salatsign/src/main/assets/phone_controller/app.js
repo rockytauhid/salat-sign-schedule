@@ -29,6 +29,25 @@ const PRAYERS = [
   { key: 'MAGRIB', label: 'Maghrib' },
   { key: 'ISYA', label: 'Isha' }
 ];
+const ISLAMIC_EVENTS = [
+  { id: 'new_year', label: 'Islamic New Year', sub: '1 Muharram · Major' },
+  { id: 'ashura', label: 'Day of Ashura', sub: '10 Muharram · Major' },
+  { id: 'ramadan_start', label: 'Start of Ramadan', sub: '1 Ramadan · Major' },
+  { id: 'eid_fitr', label: 'Eid al-Fitr', sub: '1 Shawwal · Major' },
+  { id: 'arafah', label: 'Day of Arafah', sub: '9 Dhul Hijjah · Major' },
+  { id: 'eid_adha', label: 'Eid al-Adha', sub: '10 Dhul Hijjah · Major' },
+  { id: 'mawlid', label: 'Mawlid al-Nabi', sub: '12 Rabi al-Awwal · Commonly observed' },
+  { id: 'isra_miraj', label: "Isra' & Mi'raj", sub: '27 Rajab · Commonly observed' },
+  { id: 'nisfu_shaban', label: "Nisfu Sha'ban", sub: "15 Sha'ban · Commonly observed" },
+  { id: 'nuzul_quran', label: 'Nuzul al-Quran', sub: '17 Ramadan · Commonly observed' },
+  { id: 'last_ten_ramadan', label: 'Last 10 Nights of Ramadan', sub: '21–30 Ramadan · Commonly observed' },
+  { id: 'tasua', label: "Tasu'a", sub: '9 Muharram · Fasting & other' },
+  { id: 'six_shawwal', label: 'Six Days of Shawwal', sub: '2–7 Shawwal · Fasting & other' },
+  { id: 'white_days', label: 'White Days (Ayyam al-Bid)', sub: '13–15 monthly · Fasting & other' },
+  { id: 'first_ten_dhulhijjah', label: 'First 10 Days of Dhul Hijjah', sub: '1–10 Dhul Hijjah · Fasting & other' },
+  { id: 'tashreeq', label: 'Days of Tashreeq', sub: '11–13 Dhul Hijjah · Fasting & other' }
+];
+let enabledIslamicEvents = new Set();
 
 let activeTabName = 'silent';
 let msgHideTimer = null;
@@ -249,6 +268,8 @@ async function loadAll() {
 
     document.getElementById('calSlideEnabled').value = String(!!d.islamicCalendarSlideEnabled);
     document.getElementById('calSlideDuration').value = String(d.islamicCalendarSlideDurationSeconds || 20);
+    enabledIslamicEvents = new Set(Array.isArray(d.enabledIslamicEventIds) ? d.enabledIslamicEventIds : []);
+    renderIslamicEvents();
     document.getElementById('quranEnabled').value = String(!!d.quranVerseEnabled);
     document.getElementById('quranTrans').value = String(d.quranShowTranslation !== false);
     document.getElementById('quranDur').value = String([10, 15, 20, 30, 45, 60].includes(d.quranVerseDurationSeconds) ? d.quranVerseDurationSeconds : 20);
@@ -850,6 +871,46 @@ function openSlideMenu(slideObj) {
   document.getElementById('slideMenuBackdrop').classList.remove('hidden');
 }
 
+function renderIslamicEvents() {
+  const container = document.getElementById('islamicEventsList');
+  if (!container) return;
+  container.innerHTML = '';
+  ISLAMIC_EVENTS.forEach(ev => {
+    const row = document.createElement('div');
+    row.className = 'inset-row';
+    const main = document.createElement('div');
+    main.className = 'row-main';
+    const title = document.createElement('div');
+    title.className = 'row-title';
+    title.textContent = ev.label;
+    const meta = document.createElement('div');
+    meta.className = 'row-meta';
+    meta.textContent = ev.sub;
+    main.appendChild(title);
+    main.appendChild(meta);
+
+    const hit = document.createElement('span');
+    hit.className = 'switch-hit';
+    const sw = document.createElement('button');
+    sw.type = 'button';
+    sw.className = 'switch-btn';
+    sw.setAttribute('role', 'switch');
+    const isOn = enabledIslamicEvents.has(ev.id);
+    sw.setAttribute('aria-checked', isOn ? 'true' : 'false');
+    sw.setAttribute('aria-label', ev.label);
+    sw.onclick = () => {
+      if (enabledIslamicEvents.has(ev.id)) enabledIslamicEvents.delete(ev.id);
+      else enabledIslamicEvents.add(ev.id);
+      sw.setAttribute('aria-checked', enabledIslamicEvents.has(ev.id) ? 'true' : 'false');
+    };
+    hit.appendChild(sw);
+
+    row.appendChild(main);
+    row.appendChild(hit);
+    container.appendChild(row);
+  });
+}
+
 function openBuiltInMenu(slotKey) {
   menuSlideTarget = null;
   const isCal = slotKey === 'builtin:ISLAMIC_CALENDAR';
@@ -859,6 +920,7 @@ function openBuiltInMenu(slotKey) {
   document.getElementById('builtInMenuBody').classList.remove('hidden');
   document.getElementById('calOptionsGroup').classList.toggle('hidden', !isCal);
   document.getElementById('quranOptionsGroup').classList.toggle('hidden', isCal);
+  if (isCal) renderIslamicEvents();
   syncAllSwitches();
   document.getElementById('slideMenuBackdrop').classList.remove('hidden');
 }
@@ -1139,6 +1201,7 @@ async function saveBuiltInSlides() {
     body: JSON.stringify({
       islamicCalendarSlideEnabled: document.getElementById('calSlideEnabled').value === 'true',
       islamicCalendarSlideDurationSeconds: parseInt(document.getElementById('calSlideDuration').value, 10) || 20,
+      enabledIslamicEventIds: Array.from(enabledIslamicEvents),
       quranVerseEnabled: document.getElementById('quranEnabled').value === 'true',
       quranShowTranslation: document.getElementById('quranTrans').value === 'true',
       quranVerseDurationSeconds: parseInt(document.getElementById('quranDur').value, 10) || 0

@@ -1515,4 +1515,25 @@ class SalatSignLocalServerTest {
         assertEquals("SILENT", silentDto.nowShowingKind)
         assertTrue(silentDto.nowShowingLabel.contains("Silent screen"))
     }
+
+    @Test
+    fun patchSettingsUpdatesEnabledIslamicEventIdsAndFiltersInvalidIds() = runBlocking {
+        val (server, _, _) = createServer()
+        val authHeaders = authenticate(server)
+
+        val patchResp = server.handleRequest(
+            HttpRequest(
+                method = "PATCH",
+                path = "/api/v1/settings",
+                headers = authHeaders,
+                body = """{"enabledIslamicEventIds":["ramadan_start","eid_fitr","not_a_real_event"]}""".toByteArray()
+            )
+        )
+        assertEquals(200, patchResp.statusCode)
+
+        val getResp = server.handleRequest(HttpRequest("GET", "/api/v1/settings", headers = authHeaders))
+        assertEquals(200, getResp.statusCode)
+        val dto = PhoneControllerJson.decode<com.salatsign.tv.data.api.SettingsResponse>(String(getResp.body))
+        assertEquals(listOf("eid_fitr", "ramadan_start"), dto.enabledIslamicEventIds)
+    }
 }

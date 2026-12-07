@@ -58,6 +58,7 @@ import com.salatsign.tv.data.importing.ImageTargetType
 import com.salatsign.tv.data.model.AnnouncementSlide
 import com.salatsign.tv.data.model.AppLanguage
 import com.salatsign.tv.data.model.AppSettings
+import com.salatsign.tv.data.model.IslamicEventDefinitions
 import com.salatsign.tv.data.model.JumuahMode
 import com.salatsign.tv.data.model.MosqueFontPreset
 import com.salatsign.tv.data.model.MosqueIconPreset
@@ -999,6 +1000,7 @@ class SalatSignLocalServer(
             iqamahIsya = settings.iqamahIsya,
             islamicCalendarSlideEnabled = settings.islamicCalendarSlideEnabled,
             islamicCalendarSlideDurationSeconds = settings.islamicCalendarSlideDurationSeconds,
+            enabledIslamicEventIds = settings.enabledIslamicEventIds.sorted(),
             quranVerseEnabled = settings.quranVerseEnabled,
             quranShowTranslation = settings.quranShowTranslation,
             quranVerseDurationSeconds = settings.quranVerseDurationSeconds,
@@ -2240,6 +2242,7 @@ class SalatSignLocalServer(
             iqamahIsya = s.iqamahIsya,
             islamicCalendarSlideEnabled = s.islamicCalendarSlideEnabled,
             islamicCalendarSlideDurationSeconds = s.islamicCalendarSlideDurationSeconds,
+            enabledIslamicEventIds = s.enabledIslamicEventIds.sorted(),
             quranVerseEnabled = s.quranVerseEnabled,
             quranShowTranslation = s.quranShowTranslation,
             quranVerseDurationSeconds = s.quranVerseDurationSeconds,
@@ -2497,6 +2500,10 @@ class SalatSignLocalServer(
         wantCalEnabled?.let { settingsRepository.setIslamicCalendarSlideEnabled(it) }
         patch.islamicCalendarSlideDurationSeconds?.let {
             settingsRepository.setIslamicCalendarSlideDurationSeconds(it.coerceIn(10, 60))
+        }
+        patch.enabledIslamicEventIds?.let { rawIds ->
+            val valid = rawIds.filter { it in IslamicEventDefinitions.byId }.toSet()
+            settingsRepository.setEnabledIslamicEventIds(valid)
         }
         wantQuranEnabled?.let { settingsRepository.setQuranVerseEnabled(it) }
         patch.quranShowTranslation?.let { settingsRepository.setQuranShowTranslation(it) }
