@@ -551,10 +551,8 @@
       </div>
       <div class="inset-group inset-pad">
         <div id="peersList"></div>
-        <div class="row u-s5">
-          <button type="button" class="secondary" data-action="pushConfigToPeers">Sync TVs now</button>
-          <button type="button" id="leaveGroupBtn" class="danger-outline hidden" data-action="leavePeerGroup">Leave group</button>
-        </div>
+        <button type="button" id="syncTvsBtn" class="secondary u-s5" data-action="pushConfigToPeers" disabled>Sync TVs now</button>
+        <button type="button" id="leaveGroupBtn" class="danger-outline u-s5 hidden" data-action="leavePeerGroup">Leave group</button>
         <div id="pushDeliveries" class="sub u-s7"></div>
         <p class="sub u-s5">Slides and settings sync automatically when saved. Use <strong>Sync TVs now</strong> if another TV was turned off during an edit.</p>
 

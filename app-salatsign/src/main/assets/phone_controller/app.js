@@ -355,6 +355,8 @@ async function loadNoticeAndPeers() {
     const peers = p.data.peers || [];
     const total = 1 + peers.length;
     document.getElementById('peerCountPill').textContent = total + (total === 1 ? ' TV' : ' TVs');
+    const syncBtn = document.getElementById('syncTvsBtn');
+    if (syncBtn) syncBtn.disabled = peers.length === 0;
     const sel = document.getElementById('noticeTargetScope');
     sel.innerHTML = '<option value="ALL">All TVs (' + total + ')</option>';
     (p.data.roomGroups || []).forEach(g => {
