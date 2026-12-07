@@ -464,7 +464,7 @@ function formatDeliveries(deliveries) {
       return name + ': Settings synced, but ' + (count || 'some') + ' image(s) could not be copied';
     }
     if (d.status === 'not_adopted') {
-      return name + ': Had newer settings — press Push config & slides again';
+      return name + ': Had newer settings — press Sync TVs now again';
     }
     return name + ': Offline or unreachable' + (d.message ? ' (' + d.message + ')' : '');
   }).join(' · ');
@@ -502,8 +502,8 @@ async function pushConfigToPeers() {
   const allOk = res.ok && deliveries.every(d => d.status === 'delivered');
   showMsg(
     res.ok
-      ? (deliveries.length ? (allOk ? 'Synced settings & slides to all linked TVs.' : 'Push finished with warnings — see details below.') : 'No other TVs linked yet.')
-      : (res.data.message || 'Could not push settings to linked TVs.'),
+      ? (deliveries.length ? (allOk ? 'All linked TVs are now in sync.' : 'Sync finished with warnings — see details below.') : 'No other TVs linked yet.')
+      : (res.data.message || 'Could not sync linked TVs.'),
     allOk
   );
   document.getElementById('pushDeliveries').textContent = res.ok ? (formatDeliveries(deliveries) || 'No other TVs linked yet.') : '';

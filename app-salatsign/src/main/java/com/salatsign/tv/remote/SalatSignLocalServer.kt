@@ -231,6 +231,7 @@ class SalatSignLocalServer(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val secureRandom = SecureRandom()
     private val authMutex = Mutex()
+    private val autoPushMutex = Mutex()
     private val connectionSemaphore = Semaphore(maxConcurrentConnections)
     private val uploadSemaphore = Semaphore(1)
     private val activeConnectionsByIp = ConcurrentHashMap<String, Int>()
@@ -656,7 +657,7 @@ class SalatSignLocalServer(
             ?: return errorResponse(401, "Unauthorized", "unauthorized", "Valid paired device or admin session required")
 
         return try {
-            when {
+            val response = when {
                 method == "GET" && path == "/api/v1/auth/me" -> {
                     when (authCtx) {
                         is AuthContext.Paired -> typedJsonResponse(
@@ -862,6 +863,25 @@ class SalatSignLocalServer(
                     errorResponse(404, "Not Found", "not_found", "Unknown endpoint")
                 }
             }
+            val shouldAutoSync = response.statusCode in 200..299 && (
+                (method == "PUT" && path == "/api/v1/config") ||
+                    (method == "PATCH" && path == "/api/v1/settings") ||
+                    (
+                        method == "POST" && (
+                            path == "/api/v1/slides/text" ||
+                                path == "/api/v1/slides/image" ||
+                                path == "/api/v1/logo" ||
+                                path == "/api/v1/silent/start" ||
+                                path == "/api/v1/silent/stop"
+                            )
+                        ) ||
+                    ((method == "PUT" || method == "PATCH" || method == "DELETE") && path.startsWith("/api/v1/slides/")) ||
+                    (method == "PATCH" && path == "/api/v1/auth/me")
+                )
+            if (shouldAutoSync) {
+                pushConfigToPeersAsync()
+            }
+            response
         } catch (_: IllegalArgumentException) {
             errorResponse(400, "Bad Request", "invalid_json", "Malformed JSON payload")
         }
@@ -973,14 +993,19 @@ class SalatSignLocalServer(
     }
 
     private fun pushRevocationToPeersAsync() {
+        pushConfigToPeersAsync()
+    }
+
+    private fun pushConfigToPeersAsync() {
         scope.launch {
             runCatching {
-                val settings = settingsRepository.appSettingsFlow.first()
-                val selfId = settingsRepository.ensureDeviceId()
-                val peers = settings.peerTvs.filterNot { it.deviceId == selfId }
-                if (peers.isNotEmpty() && settings.groupSecretHex.isNotBlank()) {
-                    val payload = buildPeerSyncPayload(settings)
-                    peerSyncClient.pushConfigToPeers(peers, payload, settings.groupSecretHex, selfId)
+                autoPushMutex.withLock {
+                    val settings = settingsRepository.appSettingsFlow.first()
+                    val selfId = settingsRepository.ensureDeviceId()
+                    val peers = settings.peerTvs.filterNot { it.deviceId == selfId }
+                    if (peers.isNotEmpty() && settings.groupSecretHex.isNotBlank()) {
+                        pushConfigWithAuthoritativeBump(settings)
+                    }
                 }
             }
         }
