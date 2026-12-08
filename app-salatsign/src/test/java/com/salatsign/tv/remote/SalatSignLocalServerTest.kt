@@ -73,7 +73,15 @@ class SalatSignLocalServerTest {
         override suspend fun setSetupCompleted(completed: Boolean) { state.value = state.value.copy(isSetupCompleted = completed) }
         override suspend fun setThemeMode(mode: ThemeMode) { state.value = state.value.copy(themeMode = mode) }
         override suspend fun selectCity(city: CityPreset) { state.value = state.value.copy(cityName = city.name) }
-        override suspend fun updateLocation(latitude: Double, longitude: Double, cityName: String, method: String?, zoneId: String?) {}
+        override suspend fun updateLocation(latitude: Double, longitude: Double, cityName: String, method: String?, zoneId: String?) {
+            state.value = state.value.copy(
+                latitude = latitude,
+                longitude = longitude,
+                cityName = cityName,
+                calculationMethodName = method ?: state.value.calculationMethodName,
+                zoneId = zoneId ?: state.value.zoneId
+            )
+        }
         override suspend fun setZoneId(zoneId: String) { state.value = state.value.copy(zoneId = zoneId) }
         override suspend fun setCalculationMethod(method: String) { state.value = state.value.copy(calculationMethodName = method) }
         override suspend fun setMadhab(madhab: String) { state.value = state.value.copy(madhab = madhab) }
@@ -82,10 +90,18 @@ class SalatSignLocalServerTest {
         override suspend fun setHijriChangeAtMidnight(atMidnight: Boolean) { state.value = state.value.copy(hijriChangeAtMidnight = atMidnight) }
         override suspend fun setPrePrayerReminder(enabled: Boolean) {}
         override suspend fun setPrayerTimeNotification(enabled: Boolean) {}
-        override suspend fun updatePrayerOffset(prayer: Prayer, offsetMinutes: Int) {}
-        override suspend fun setPrayerOffset(prayer: Prayer, offsetMinutes: Int) {}
-        override suspend fun updateSunriseOffset(offsetMinutes: Int) {}
-        override suspend fun setSunriseOffset(offsetMinutes: Int) {}
+        override suspend fun updatePrayerOffset(prayer: Prayer, offsetMinutes: Int) { setPrayerOffset(prayer, offsetMinutes) }
+        override suspend fun setPrayerOffset(prayer: Prayer, offsetMinutes: Int) {
+            state.value = when (prayer) {
+                Prayer.SUBUH -> state.value.copy(offsetSubuh = offsetMinutes)
+                Prayer.ZUHUR -> state.value.copy(offsetZuhur = offsetMinutes)
+                Prayer.ASHR -> state.value.copy(offsetAshr = offsetMinutes)
+                Prayer.MAGRIB -> state.value.copy(offsetMagrib = offsetMinutes)
+                Prayer.ISYA -> state.value.copy(offsetIsya = offsetMinutes)
+            }
+        }
+        override suspend fun updateSunriseOffset(offsetMinutes: Int) { setSunriseOffset(offsetMinutes) }
+        override suspend fun setSunriseOffset(offsetMinutes: Int) { state.value = state.value.copy(offsetSunrise = offsetMinutes) }
         override suspend fun updateIqamahOffset(prayer: Prayer, minutesAfter: Int) { setIqamahOffset(prayer, minutesAfter) }
         override suspend fun setIqamahOffset(prayer: Prayer, minutesAfter: Int) {
             state.value = when (prayer) {

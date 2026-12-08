@@ -347,29 +347,28 @@ fun MosqueActiveStrikeBanner(
             .background(panelBg, strikeShape)
             .pulsingGlow(shape = strikeShape, glowColor = accentSecondary)
     ) {
-        // Keep main prayer content in the exact same vertically-centered left/right position as MosqueNextPrayerBanner
+        // Fixed top-aligned geometry matching MosqueNextPrayerBanner so pill, prayer name, and time never jump vertically
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 32.dp, vertical = 18.dp),
+                .padding(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 18.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.Top
         ) {
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(end = 24.dp),
-                verticalArrangement = Arrangement.Center
+                    .padding(end = 24.dp)
             ) {
                 Box(
                     modifier = Modifier
                         .background(accentPrimary, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 14.dp, vertical = 5.dp)
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.mosque_strike_title),
                         style = TvTypography.BodyLabel.copy(
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
@@ -411,32 +410,52 @@ fun MosqueActiveStrikeBanner(
                 }
             }
 
-            Text(
-                text = prayer.formattedTime(is24HourFormat),
-                maxLines = 1,
-                softWrap = false,
-                style = TvTypography.ActivePrayerTime.copy(
-                    fontSize = if (is24HourFormat) 64.sp else 54.sp,
-                    color = accentPrimary
+            Column(
+                horizontalAlignment = Alignment.End,
+                modifier = Modifier.padding(top = 8.dp)
+            ) {
+                Text(
+                    text = prayer.formattedTime(is24HourFormat),
+                    maxLines = 1,
+                    softWrap = false,
+                    style = TvTypography.ActivePrayerTime.copy(
+                        fontSize = 58.sp,
+                        color = accentPrimary
+                    )
                 )
-            )
+            }
         }
 
-        // Centered Surah 4:103 verse anchored at bottom so the main row never shifts upward
-        Text(
-            text = stringResource(R.string.mosque_strike_admonition),
-            maxLines = 2,
-            textAlign = TextAlign.Center,
+        // Two-row centered Surah 4:103 verse anchored at bottom
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(horizontal = 32.dp, vertical = 14.dp),
-            style = TvTypography.Subtitle.copy(
-                fontSize = 17.sp,
-                lineHeight = 22.sp,
-                color = accentSecondary
+                .padding(horizontal = 32.dp, vertical = 12.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.mosque_strike_admonition),
+                maxLines = 1,
+                textAlign = TextAlign.Center,
+                style = TvTypography.Subtitle.copy(
+                    fontSize = 16.sp,
+                    lineHeight = 20.sp,
+                    color = accentSecondary
+                )
             )
-        )
+            Text(
+                text = stringResource(R.string.mosque_strike_admonition_ref),
+                maxLines = 1,
+                textAlign = TextAlign.Center,
+                style = TvTypography.BodyLabel.copy(
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = accentSecondary.copy(alpha = 0.88f)
+                )
+            )
+        }
     }
 }
 
@@ -477,15 +496,14 @@ fun MosqueNextPrayerBanner(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 32.dp, vertical = 18.dp),
+                .padding(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 18.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.Top
         ) {
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(end = 24.dp),
-                verticalArrangement = Arrangement.Center
+                    .padding(end = 24.dp)
             ) {
                 Box(
                     modifier = Modifier
@@ -569,7 +587,7 @@ fun MosqueNextPrayerBanner(
 
             Column(
                 horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.Center
+                modifier = Modifier.padding(top = 8.dp)
             ) {
                 Text(
                     text = countdown,

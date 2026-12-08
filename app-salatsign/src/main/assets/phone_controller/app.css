@@ -14,7 +14,7 @@
   --danger-soft: rgba(239, 68, 68, 0.16);
   --text: #F3F4F6;
   --muted: #A3ADA8;
-  --focus: #34D399;
+  --focus: rgba(243, 244, 246, 0.92);
   --msg-ok-bg: #0D3526;
   --msg-ok-ink: #A7F3D0;
   --msg-err-bg: #4C1717;
@@ -39,7 +39,7 @@
     --danger-soft: rgba(220, 38, 38, 0.11);
     --text: #0E1F18;
     --muted: #4C6057;
-    --focus: #059669;
+    --focus: rgba(14, 31, 24, 0.92);
     --msg-ok-bg: #D1FAE5;
     --msg-ok-ink: #064E3B;
     --msg-err-bg: #FEE2E2;
@@ -74,8 +74,14 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 2.5px solid var(--focus);
   outline-offset: 2px;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--focus);
 }
 
 .wrap {

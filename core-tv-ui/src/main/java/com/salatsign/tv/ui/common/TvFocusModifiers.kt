@@ -41,6 +41,10 @@ import androidx.tv.material3.MaterialTheme
 import com.salatsign.tv.ui.theme.AccentEmerald
 import com.salatsign.tv.ui.theme.AccentGold
 import com.salatsign.tv.ui.theme.CardFocusedBorder
+import com.salatsign.tv.ui.theme.LightFocusedSurface
+import com.salatsign.tv.ui.theme.LightSelectedBorder
+import com.salatsign.tv.ui.theme.LightSelectedSurface
+import com.salatsign.tv.ui.theme.LocalIsDarkTheme
 
 /**
  * Android TV 10-foot UI Overscan Padding:
@@ -74,14 +78,23 @@ fun Modifier.tvFocusable(
 fun tvSelectableCardBorder(
     selected: Boolean,
     shape: Shape = RoundedCornerShape(12.dp)
-): CardBorder = CardDefaults.border(
-    border = if (selected) {
-        Border(border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary), shape = shape)
-    } else {
-        Border.None
-    },
-    focusedBorder = Border(border = BorderStroke(2.5.dp, MaterialTheme.colorScheme.secondary), shape = shape)
-)
+): CardBorder {
+    val isDark = LocalIsDarkTheme.current
+    val selectedColor = if (isDark) MaterialTheme.colorScheme.primary else LightSelectedBorder
+    val focusWidth = if (isDark) 2.5.dp else 3.dp
+    val focusColor = if (isDark) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f) else MaterialTheme.colorScheme.onSurface
+    return CardDefaults.border(
+        border = if (selected) {
+            Border(border = BorderStroke(2.dp, selectedColor), shape = shape)
+        } else {
+            Border.None
+        },
+        focusedBorder = Border(
+            border = BorderStroke(focusWidth, focusColor),
+            shape = shape
+        )
+    )
+}
 
 /**
  * Unified single-border focus/selection styling for androidx.tv.material3.Surface.
@@ -90,14 +103,23 @@ fun tvSelectableCardBorder(
 fun tvSelectableSurfaceBorder(
     selected: Boolean = false,
     shape: Shape = RoundedCornerShape(10.dp)
-): ClickableSurfaceBorder = ClickableSurfaceDefaults.border(
-    border = if (selected) {
-        Border(border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary), shape = shape)
-    } else {
-        Border.None
-    },
-    focusedBorder = Border(border = BorderStroke(2.5.dp, MaterialTheme.colorScheme.secondary), shape = shape)
-)
+): ClickableSurfaceBorder {
+    val isDark = LocalIsDarkTheme.current
+    val selectedColor = if (isDark) MaterialTheme.colorScheme.primary else LightSelectedBorder
+    val focusWidth = if (isDark) 2.5.dp else 3.dp
+    val focusColor = if (isDark) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f) else MaterialTheme.colorScheme.onSurface
+    return ClickableSurfaceDefaults.border(
+        border = if (selected) {
+            Border(border = BorderStroke(2.dp, selectedColor), shape = shape)
+        } else {
+            Border.None
+        },
+        focusedBorder = Border(
+            border = BorderStroke(focusWidth, focusColor),
+            shape = shape
+        )
+    )
+}
 
 /**
  * Expands a horizontally scrollable row's clip bounds outward by [bleed] on both left and right
@@ -150,10 +172,15 @@ fun tvSelectableSurfaceColors(
     containerColor: Color? = null
 ): ClickableSurfaceColors {
     val scheme = MaterialTheme.colorScheme
-    val base = containerColor ?: if (selected) scheme.surfaceVariant else scheme.surface
+    val isDark = LocalIsDarkTheme.current
+    val base = containerColor ?: when {
+        selected -> if (isDark) scheme.surfaceVariant else LightSelectedSurface
+        else -> scheme.surface
+    }
+    val focusedBg = if (isDark) scheme.surfaceVariant else LightFocusedSurface
     return ClickableSurfaceDefaults.colors(
         containerColor = base,
-        focusedContainerColor = scheme.surfaceVariant,
+        focusedContainerColor = focusedBg,
         contentColor = scheme.onSurface,
         focusedContentColor = scheme.onSurface
     )
@@ -195,7 +222,10 @@ fun tvPrayerCardBorder(
 
     return CardDefaults.border(
         border = unfocusedBorder,
-        focusedBorder = Border(border = BorderStroke(2.5.dp, AccentGold), shape = shape)
+        focusedBorder = Border(
+            border = BorderStroke(2.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f)),
+            shape = shape
+        )
     )
 }
 

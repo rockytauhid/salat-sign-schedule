@@ -106,7 +106,7 @@ fun MosqueDefaultPinWarningBanner(onOpenChangePin: () -> Unit) {
         scale = tvCardScale(1.0f),
         border = CardDefaults.border(
             border = Border(border = BorderStroke(1.5.dp, warnRed.copy(alpha = 0.55f)), shape = warnShape),
-            focusedBorder = Border(border = BorderStroke(2.5.dp, colorScheme.secondary), shape = warnShape)
+            focusedBorder = Border(border = BorderStroke(2.5.dp, colorScheme.onSurface.copy(alpha = 0.92f)), shape = warnShape)
         ),
         modifier = Modifier.fillMaxWidth()
     ) {

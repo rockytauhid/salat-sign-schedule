@@ -229,7 +229,10 @@ fun TvEditableTextField(
                     border = BorderStroke(if (accentUnfocusedBorder) 1.5.dp else 1.dp, unfocusedBorderColor),
                     shape = shape
                 ),
-                focusedBorder = Border(border = BorderStroke(2.5.dp, colorScheme.secondary), shape = shape)
+                focusedBorder = Border(
+                    border = BorderStroke(2.5.dp, colorScheme.onSurface.copy(alpha = 0.92f)),
+                    shape = shape
+                )
             ),
             modifier = modifier
                 .fillMaxWidth()

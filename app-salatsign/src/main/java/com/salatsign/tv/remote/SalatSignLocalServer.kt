@@ -1043,13 +1043,28 @@ class SalatSignLocalServer(
             val cfg = settings.silentScreen.dailyPrayers[p] ?: PrayerSilentConfig()
             p.name to DailySilentPrayerDto(cfg.enabled, cfg.anchor.name, cfg.leadMinutes, cfg.durationMinutes)
         }
-        // Only group-syncable fields (D24): never include deviceName, roomGroup, themeMode, or phoneControllerAlwaysOn
+        // Group-syncable mosque fields: everything shared across linked mosque displays
+        // (excludes per-TV identity/local state: deviceName, roomGroup, Admin PIN, phoneControllerAlwaysOn)
         val groupPatch = SettingsPatchRequest(
             mosqueName = settings.mosqueName.takeIf { it.isNotBlank() },
             mosqueSubtitle = settings.mosqueSubtitle,
             mosqueIconPreset = settings.mosqueIconPreset.name,
             mosqueFontPreset = settings.mosqueFontPreset.name,
             appLanguage = settings.appLanguage.name,
+            cityName = settings.cityName,
+            latitude = settings.latitude,
+            longitude = settings.longitude,
+            zoneId = settings.zoneId,
+            calculationMethodName = settings.calculationMethodName,
+            madhab = settings.madhab,
+            highLatitudeRule = settings.highLatitudeRule ?: "NONE",
+            offsetSubuh = settings.offsetSubuh,
+            offsetSunrise = settings.offsetSunrise,
+            offsetZuhur = settings.offsetZuhur,
+            offsetAshr = settings.offsetAshr,
+            offsetMagrib = settings.offsetMagrib,
+            offsetIsya = settings.offsetIsya,
+            themeMode = settings.themeMode.name,
             scheduleDurationSeconds = settings.scheduleDurationSeconds,
             returnToScheduleAfterEachSlide = settings.returnToScheduleAfterEachSlide,
             slideRotationOrder = settings.slideRotationOrder,
@@ -2790,6 +2805,43 @@ class SalatSignLocalServer(
                 ?.takeIf { it in AppLanguage.ShippedLanguages }
                 ?.let { settingsRepository.setAppLanguage(it) }
         }
+        val validZoneId = patch.zoneId?.trim()?.takeIf { candidate ->
+            candidate.isNotEmpty() && runCatching { java.time.ZoneId.of(candidate) }.isSuccess
+        }
+        if (patch.latitude != null || patch.longitude != null || patch.cityName != null) {
+            val lat = (patch.latitude ?: current.latitude).coerceIn(-90.0, 90.0)
+            val lon = (patch.longitude ?: current.longitude).coerceIn(-180.0, 180.0)
+            val city = patch.cityName?.trim()?.takeIf { it.isNotEmpty() } ?: current.cityName
+            settingsRepository.updateLocation(
+                latitude = lat,
+                longitude = lon,
+                cityName = city,
+                method = patch.calculationMethodName?.trim()?.takeIf { it.isNotEmpty() },
+                zoneId = validZoneId
+            )
+        } else if (validZoneId != null) {
+            settingsRepository.setZoneId(validZoneId)
+        }
+        patch.calculationMethodName?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            settingsRepository.setCalculationMethod(it)
+        }
+        patch.madhab?.trim()?.takeIf { it == "SHAFI" || it == "HANAFI" }?.let {
+            settingsRepository.setMadhab(it)
+        }
+        patch.highLatitudeRule?.trim()?.let { raw ->
+            val normalized = when (raw.uppercase(Locale.ROOT)) {
+                "", "NONE" -> null
+                "MIDDLE_OF_THE_NIGHT", "SEVENTH_OF_THE_NIGHT", "TWILIGHT_ANGLE" -> raw.uppercase(Locale.ROOT)
+                else -> current.highLatitudeRule
+            }
+            settingsRepository.setHighLatitudeRule(normalized)
+        }
+        patch.offsetSubuh?.let { settingsRepository.setPrayerOffset(Prayer.SUBUH, it.coerceIn(-30, 30)) }
+        patch.offsetSunrise?.let { settingsRepository.setSunriseOffset(it.coerceIn(-30, 30)) }
+        patch.offsetZuhur?.let { settingsRepository.setPrayerOffset(Prayer.ZUHUR, it.coerceIn(-30, 30)) }
+        patch.offsetAshr?.let { settingsRepository.setPrayerOffset(Prayer.ASHR, it.coerceIn(-30, 30)) }
+        patch.offsetMagrib?.let { settingsRepository.setPrayerOffset(Prayer.MAGRIB, it.coerceIn(-30, 30)) }
+        patch.offsetIsya?.let { settingsRepository.setPrayerOffset(Prayer.ISYA, it.coerceIn(-30, 30)) }
         patch.mosqueIconPreset?.let { raw ->
             runCatching { MosqueIconPreset.valueOf(raw.uppercase(Locale.ROOT)) }.getOrNull()?.let {
                 settingsRepository.setMosqueIconPreset(it)
@@ -2841,7 +2893,7 @@ class SalatSignLocalServer(
         wantQuranEnabled?.let { settingsRepository.setQuranVerseEnabled(it) }
         patch.quranShowTranslation?.let { settingsRepository.setQuranShowTranslation(it) }
         patch.quranVerseDurationSeconds?.let {
-            settingsRepository.setQuranVerseDurationSeconds(if (it <= 0) 0 else it.coerceIn(15, 60))
+            settingsRepository.setQuranVerseDurationSeconds(if (it <= 0) 0 else it.coerceIn(10, 60))
         }
 
         patch.silentJumuahEnabled?.let { settingsRepository.setSilentJumuahEnabled(it) }

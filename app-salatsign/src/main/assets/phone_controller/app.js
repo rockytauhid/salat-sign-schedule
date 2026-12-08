@@ -134,7 +134,11 @@ async function api(path, opts = {}) {
   const headers = opts.headers || {};
   if (token) headers['Authorization'] = 'Bearer ' + token;
   const controller = new AbortController();
-  const timeoutMs = (path === '/api/v1/logo' || path.startsWith('/api/v1/slides/image')) ? 30000 : 8000;
+  const isLongOp = path === '/api/v1/logo' ||
+    path.startsWith('/api/v1/slides/image') ||
+    path.startsWith('/api/v1/peers') ||
+    path === '/api/v1/notice';
+  const timeoutMs = isLongOp ? 35000 : 10000;
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let res;
   try {
@@ -519,6 +523,7 @@ async function joinPeerGroup() {
     showMsg('Enter the other TV IP address and the 6-digit code from its Pair Phone screen (or paste its QR link).', false);
     return;
   }
+  showMsg('Linking and syncing TV…', true);
   const res = await api('/api/v1/peers/join', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

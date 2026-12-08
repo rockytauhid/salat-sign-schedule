@@ -469,7 +469,7 @@ private fun IslamicCalendarEventRow(
         scale = tvCardScale(1.0f),
         border = CardDefaults.border(
             border = unfocusedBorder,
-            focusedBorder = Border(border = BorderStroke(2.5.dp, colorScheme.secondary), shape = shape)
+            focusedBorder = Border(border = BorderStroke(2.5.dp, colorScheme.onSurface.copy(alpha = 0.92f)), shape = shape)
         ),
         modifier = Modifier.fillMaxWidth()
     ) {
