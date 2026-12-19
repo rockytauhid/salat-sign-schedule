@@ -1,0 +1,32 @@
+{
+  "name": "SalatSign",
+  "slug": "salatsign",
+  "aria_label": "SalatSign",
+  "description": "A pointed mosque dome around a mihrab niche holding three schedule bars, resting on two horizon lines.",
+  "story": "SalatSign is the notice board a mosque hangs on its wall. The mark draws that board as a building: a pointed dome for the mosque, a mihrab niche inside it for the direction of prayer, and three short bars in the niche for the day's prayer times. Two horizon lines beneath it ground the mark and echo the turning of the day at Maghrib. The master is monochrome and spare so it stays calm and dignified on a TV launcher, and a heavier small-size drawing keeps the dome, niche and base readable at 16 px.",
+  "source_svg": "salatsign-mark.svg",
+  "source_small_svg": "salatsign-mark-small.svg",
+  "palette": {
+    "ink": "#064E3B",
+    "paper": "#FBBF24",
+    "paper_bright": "#FDE68A",
+    "paper_shadow": "#F7BA24",
+    "background_top": "#047857",
+    "background_bottom": "#064E3B",
+    "accent": "#10B981"
+  },
+  "geometry": {
+    "tile_radius_ratio": 0.22,
+    "favicon_mark_scale": 0.78,
+    "favicon_small_mark_scale": 1.0,
+    "app_mark_scale": 0.78,
+    "avatar_mark_scale": 0.86,
+    "preview_margin_ratio": 0.098,
+    "preview_radius_ratio": 0.181
+  },
+  "material": "flat",
+  "license": {
+    "mode": "custom",
+    "text": "SalatSign brand assets - Terms of use\n\nCopyright (c) 2026 Rocky Adam Tauhid. All rights reserved except as stated below.\n\nThese are the logo, icon, favicon and related artwork for SalatSign. They are\nbrand assets and are not covered by the GPL-3.0-or-later licence that applies\nto the SalatSign source code.\n\nYou may:\n- Redistribute unmodified copies of the SalatSign app together with these\n  unmodified assets, provided the author's name (Rocky Adam Tauhid) and credit\n  are kept intact.\n\nYou may not:\n- Use the SalatSign name, logo or icon for a fork, a modified version or any\n  other product. A fork must use a different name and a different icon.\n- Sell a closed or rebranded copy of SalatSign using these assets.\n\nSalatSign is not a registered trademark, but the author does not permit others\nto use the name or these assets beyond the terms above.\n\nQuestions or permission requests: rockytauhid@gmail.com\n"
+  }
+}

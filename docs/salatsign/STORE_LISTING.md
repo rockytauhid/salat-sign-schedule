@@ -59,9 +59,9 @@ Built for 10-foot viewing with overscan-safe margins and full D-pad remote contr
 
 | Asset Type | Dimension | Format | Notes |
 | :--- | :--- | :--- | :--- |
-| **App Icon** | `512 x 512 px` | 32-bit PNG | Square, no rounded corners. |
-| **Feature Graphic** | `1024 x 500 px` | JPG / 24-bit PNG | Highlight SalatSign emerald mosque signage branding. |
-| **TV Banner** | `1280 x 720 px` | JPG / 24-bit PNG | **Mandatory for Android TV** (`16:9`). |
+| **App Icon** | `512 x 512 px` | 32-bit PNG | Square, no rounded corners (`docs/salatsign/assets/play-store-icon-512x512.png`). |
+| **Feature Graphic** | `1024 x 500 px` | JPG / 24-bit PNG | Highlight SalatSign emerald mosque signage branding (`docs/salatsign/assets/play-store-feature-graphic-1024x500.png`). |
+| **TV Banner** | `1280 x 720 px` | JPG / 24-bit PNG | **Mandatory for Android TV** (`16:9`, `docs/salatsign/assets/play-store-tv-banner-1280x720.png`). |
 | **TV Screenshots** | `1920 x 1080 px` | PNG / JPG | Reuse `docs/screenshots/salatsign/01-main-schedule.png` through `09-urgent-notice.png` (main schedule, PIN dialog, settings, Islamic calendar, Quran verse, donation QR image/text, announcement, urgent notice). |
 
 ---

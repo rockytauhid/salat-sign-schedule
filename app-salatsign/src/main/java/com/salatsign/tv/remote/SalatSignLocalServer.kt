@@ -578,6 +578,11 @@ class SalatSignLocalServer(
                 ?: return errorResponse(404, "Not Found", "not_found", "Asset not found")
             return HttpResponse(200, "OK", "application/javascript; charset=utf-8", bytes)
         }
+        if (method == "GET" && path == "/theme-init.js") {
+            val bytes = staticAssetProvider("theme-init.js")
+                ?: return errorResponse(404, "Not Found", "not_found", "Asset not found")
+            return HttpResponse(200, "OK", "application/javascript; charset=utf-8", bytes)
+        }
         if (method == "GET" && path == "/app.css") {
             val bytes = staticAssetProvider("app.css")
                 ?: return errorResponse(404, "Not Found", "not_found", "Asset not found")

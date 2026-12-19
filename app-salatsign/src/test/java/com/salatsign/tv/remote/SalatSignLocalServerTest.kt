@@ -1270,10 +1270,13 @@ class SalatSignLocalServerTest {
         val (server, _, _) = createServer()
         val authHeaders = authenticate(server)
 
-        // Review 4 L1: /app.js and /app.css served cleanly for strict CSP
+        // Review 4 L1: /app.js, /theme-init.js, and /app.css served cleanly for strict CSP
         val jsResp = server.handleRequest(HttpRequest("GET", "/app.js"))
         assertEquals(200, jsResp.statusCode)
         assertTrue(jsResp.contentType.contains("javascript"))
+        val themeInitResp = server.handleRequest(HttpRequest("GET", "/theme-init.js"))
+        assertEquals(200, themeInitResp.statusCode)
+        assertTrue(themeInitResp.contentType.contains("javascript"))
         val cssResp = server.handleRequest(HttpRequest("GET", "/app.css"))
         assertEquals(200, cssResp.statusCode)
         assertTrue(cssResp.contentType.contains("text/css"))

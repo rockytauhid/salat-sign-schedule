@@ -1,3 +1,70 @@
+const CONTROLLER_THEME_KEY = 'salatsign_controller_theme';
+const THEME_I18N = {
+  en: {
+    dark: 'Dark',
+    light: 'Light',
+    toLightLabel: 'Theme: Dark. Switch to Light theme',
+    toDarkLabel: 'Theme: Light. Switch to Dark theme'
+  },
+  id: {
+    dark: 'Gelap',
+    light: 'Terang',
+    toLightLabel: 'Tema: Gelap. Beralih ke tema Terang',
+    toDarkLabel: 'Tema: Terang. Beralih ke tema Gelap'
+  }
+};
+
+function getControllerLang() {
+  return document.documentElement.lang === 'id' ? 'id' : 'en';
+}
+
+function getStoredControllerTheme() {
+  try {
+    return localStorage.getItem(CONTROLLER_THEME_KEY) === 'light' ? 'light' : 'dark';
+  } catch (_) {
+    return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+  }
+}
+
+function updateThemeToggleUi(theme) {
+  const btn = document.getElementById('themeToggleBtn');
+  if (!btn) return;
+  const isLight = theme === 'light';
+  const copy = THEME_I18N[getControllerLang()];
+  const labelEl = document.getElementById('themeToggleLabel');
+  const darkIcon = document.getElementById('themeIconDark');
+  const lightIcon = document.getElementById('themeIconLight');
+  if (labelEl) labelEl.textContent = isLight ? copy.light : copy.dark;
+  if (darkIcon) darkIcon.classList.toggle('hidden', isLight);
+  if (lightIcon) lightIcon.classList.toggle('hidden', !isLight);
+  const aria = isLight ? copy.toDarkLabel : copy.toLightLabel;
+  btn.setAttribute('aria-label', aria);
+  btn.setAttribute('title', aria);
+}
+
+function applyControllerTheme(theme, persist) {
+  const resolved = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = resolved;
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  if (meta) meta.setAttribute('content', resolved);
+  if (persist) {
+    try {
+      localStorage.setItem(CONTROLLER_THEME_KEY, resolved);
+    } catch (_) {}
+  }
+  updateThemeToggleUi(resolved);
+}
+
+function toggleControllerTheme() {
+  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  applyControllerTheme(next, true);
+}
+
+function setThemeControlVisible(visible) {
+  const btn = document.getElementById('themeToggleBtn');
+  if (btn) btn.classList.toggle('hidden', !visible);
+}
+
 let token = localStorage.getItem('salatsign_token') || sessionStorage.getItem('salatsign_token') || '';
 if (token && !localStorage.getItem('salatsign_token')) {
   localStorage.setItem('salatsign_token', token);
@@ -162,6 +229,8 @@ async function api(path, opts = {}) {
     sessionStorage.removeItem('salatsign_token');
     document.getElementById('app').classList.add('hidden');
     document.getElementById('logoutBtn').classList.add('hidden');
+    setThemeControlVisible(false);
+    applyControllerTheme('dark', false);
     document.getElementById('loginCard').classList.remove('hidden');
     showMsg('Session expired or device revoked. Sign in or pair again from TV Settings.', false);
     loadStatus();
@@ -259,6 +328,8 @@ async function logout() {
   sessionStorage.removeItem('salatsign_token');
   document.getElementById('app').classList.add('hidden');
   document.getElementById('logoutBtn').classList.add('hidden');
+  setThemeControlVisible(false);
+  applyControllerTheme('dark', false);
   document.getElementById('loginCard').classList.remove('hidden');
   loadStatus();
   showMsg('Signed out.', true);
@@ -283,6 +354,7 @@ async function loadAll() {
     const appLang = (d.appLanguage === 'ID') ? 'ID' : 'EN';
     document.getElementById('appLanguage').value = appLang;
     document.documentElement.lang = (appLang === 'ID') ? 'id' : 'en';
+    updateThemeToggleUi(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
     document.getElementById('themeMode').value = d.themeMode || 'ALWAYS_DARK';
     document.getElementById('is24Hour').value = String(!!d.is24HourFormat);
     document.getElementById('showArabic').value = String(d.showArabicPrayerNames !== false);
@@ -1600,6 +1672,8 @@ async function loadAuthMe() {
   const hasPairedDevice = !!me.data.deviceId;
   document.getElementById('loginCard').classList.add('hidden');
   document.getElementById('logoutBtn').classList.remove('hidden');
+  setThemeControlVisible(true);
+  applyControllerTheme(getStoredControllerTheme(), false);
   document.getElementById('app').classList.remove('hidden');
 
   const sec = document.getElementById('pairedPhoneNameSection');
@@ -1672,9 +1746,12 @@ async function revokePairedDevice(deviceId, deviceName, isSelf) {
     currentAuth = null;
     localStorage.removeItem('salatsign_token');
     localStorage.removeItem('salatsign_last_device_id');
+    localStorage.removeItem(CONTROLLER_THEME_KEY);
     sessionStorage.removeItem('salatsign_token');
     document.getElementById('app').classList.add('hidden');
     document.getElementById('logoutBtn').classList.add('hidden');
+    setThemeControlVisible(false);
+    applyControllerTheme('dark', false);
     document.getElementById('loginCard').classList.remove('hidden');
     loadStatus();
     showMsg('This phone and its password have been revoked.', true);
@@ -1715,6 +1792,12 @@ async function renameThisPhone(inputId) {
 }
 
 renderTextRows();
+updateThemeToggleUi(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+window.addEventListener('storage', (e) => {
+  if (e.key === CONTROLLER_THEME_KEY && currentAuth) {
+    applyControllerTheme(e.newValue === 'light' ? 'light' : 'dark', false);
+  }
+});
 document.getElementById('deviceNameInput').placeholder = defaultDeviceName();
 loadStatus();
 // Pre-fill 6-digit pairing code from QR hash (#pair=123456) and clear hash; wait for user to set password before pairing
@@ -1749,6 +1832,7 @@ document.addEventListener('submit', (e) => {
 
 // Strict CSP event delegation (zero inline handlers, semantic action names)
 const CLICK_ACTIONS = {
+  toggleControllerTheme: () => { toggleControllerTheme(); },
   logout: () => { logout(); },
   tabSlides: () => { openTab('slides'); },
   tabSchedule: () => { openTab('schedule'); },

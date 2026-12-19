@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
 <title>SalatSign Remote Controller</title>
+<script src="/theme-init.js"></script>
 <link rel="stylesheet" href="/app.css" />
 </head>
 <body>
@@ -16,7 +18,14 @@
       </div>
       <div class="sub" id="statusLine">Local LAN Controller</div>
     </div>
-    <button id="logoutBtn" class="sm outline hidden" data-action="logout">Sign Out</button>
+    <div class="topbar-actions">
+      <button type="button" id="themeToggleBtn" class="sm outline theme-toggle hidden" data-action="toggleControllerTheme" aria-label="Theme: Dark. Switch to Light theme">
+        <svg id="themeIconDark" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg id="themeIconLight" class="hidden" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+        <span id="themeToggleLabel">Dark</span>
+      </button>
+      <button type="button" id="logoutBtn" class="sm outline hidden" data-action="logout">Sign Out</button>
+    </div>
   </div>
   <div id="msg" class="msg" role="status" aria-live="polite"></div>
 
