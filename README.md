@@ -63,15 +63,15 @@ A **strictly silent**, white-label digital signage kiosk engineered for mosques,
 
 | | |
 | :---: | :---: |
-| <img src="docs/screenshots/salatsign/01-main-schedule.png" width="420" alt="SalatSign white-label mosque prayer schedule"> | <img src="docs/screenshots/salatsign/02-admin-pin-dialog.png" width="420" alt="SalatSign Admin PIN dialog"> |
+| <img src="docs/screenshots/salatsign/dark/01-main-schedule.png" width="420" alt="SalatSign white-label mosque prayer schedule"> | <img src="docs/screenshots/salatsign/dark/02-admin-pin-dialog.png" width="420" alt="SalatSign Admin PIN dialog"> |
 | *White-Label Mosque Prayer Schedule* | *Admin PIN Protection* |
-| <img src="docs/screenshots/salatsign/03-settings.png" width="420" alt="SalatSign TV Settings screen"> | <img src="docs/screenshots/salatsign/04-islamic-calendar.png" width="420" alt="SalatSign built-in Islamic calendar slide"> |
+| <img src="docs/screenshots/salatsign/dark/03-settings.png" width="420" alt="SalatSign TV Settings screen"> | <img src="docs/screenshots/salatsign/dark/04-islamic-calendar.png" width="420" alt="SalatSign built-in Islamic calendar slide"> |
 | *Mosque Admin Settings* | *Built-In Islamic Calendar Slide* |
-| <img src="docs/screenshots/salatsign/05-quran-verse.png" width="420" alt="SalatSign offline Quran verse slide"> | <img src="docs/screenshots/salatsign/06-donation-qr-image.png" width="420" alt="SalatSign image announcement slide with demo donation QR code"> |
+| <img src="docs/screenshots/salatsign/dark/05-quran-verse.png" width="420" alt="SalatSign offline Quran verse slide"> | <img src="docs/screenshots/salatsign/dark/06-donation-qr-image.png" width="420" alt="SalatSign image announcement slide with demo donation QR code"> |
 | *Offline Quran Verse Slide* | *Donation QR Image Slide (Demo)* |
-| <img src="docs/screenshots/salatsign/07-donation-qr-text.png" width="420" alt="SalatSign text slide with inline qrc: QR code row"> | <img src="docs/screenshots/salatsign/08-announcement.png" width="420" alt="SalatSign formatted text announcement slide"> |
+| <img src="docs/screenshots/salatsign/dark/07-donation-qr-text.png" width="420" alt="SalatSign text slide with inline qrc: QR code row"> | <img src="docs/screenshots/salatsign/dark/08-announcement.png" width="420" alt="SalatSign formatted text announcement slide"> |
 | *Text Slide with Inline `qrc:` QR Code* | *Formatted Text Announcement Slide* |
-| <img src="docs/screenshots/salatsign/09-urgent-notice.png" width="420" alt="SalatSign full-screen Urgent Notice with Clears in countdown"> | <img src="docs/screenshots/salatsign/10-phone-controller.png" width="240" alt="SalatSign browser-based Phone Controller"> |
+| <img src="docs/screenshots/salatsign/dark/09-urgent-notice.png" width="420" alt="SalatSign full-screen Urgent Notice with Clears in countdown"> | <img src="docs/screenshots/salatsign/dark/10-phone-controller.png" width="240" alt="SalatSign browser-based Phone Controller"> |
 | *Full-Screen Urgent Notice* | *Browser-Based Phone Controller* |
 
 ---
