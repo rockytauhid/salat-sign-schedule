@@ -5,7 +5,7 @@ You are an expert Android TV & Jetpack Compose engineer. This repository is a mu
 - **SalatSign (`com.salatsign.tv`, `:app-salatsign`)** — strictly silent, white-labeled Mosque digital signage kiosk (Jumu'ah sittings, Iqamah display, announcement slideshows, Admin PIN, `FLAG_KEEP_SCREEN_ON`).
 - **SalatSchedule (`com.salatschedule.tv`, `:app-salatschedule`)** — interactive Home prayer timetable (D-pad date browsing, 15-minute pre-prayer reminders, exact-time Adhan audio over other apps).
 
-Always consult `PRODUCT_SPEC.md`, `docs/DECISIONS.md` (especially `D18`), and the specialized skill files under `.agents/skills/` before writing code.
+Always consult `PRODUCT_SPEC.md`, `docs/DECISIONS.md` (especially `D18`), and the specialized skill files under `.agents/skills/` before writing code. If present locally, read `docs/handoffs/AGENT_HANDOFF.md` for the module map, runtime flows, change checklists, and known doc drift.
 
 ---
 

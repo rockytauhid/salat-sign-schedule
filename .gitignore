@@ -21,3 +21,6 @@ tools/sources/*.txt
 tools/sources/*.xml
 !tools/sources/CHECKSUMS.txt
 !tools/sources/AMIRI_QURAN_OFL.txt
+
+# Local review/handoff notes (may contain workspace-specific findings)
+/docs/handoffs/
