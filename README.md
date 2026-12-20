@@ -39,6 +39,8 @@ An interactive, 100% offline Android TV prayer timetable and screensaver designe
 | *Screensaver Settings* | *Screensaver: Prayer Schedule* |
 | <img src="docs/screenshots/salatschedule/dark/07-screensaver-calendar.png" width="420" alt="SalatSchedule screensaver Islamic calendar slide"> | <img src="docs/screenshots/salatschedule/dark/08-screensaver-quran.png" width="420" alt="SalatSchedule screensaver Quran verse slide"> |
 | *Screensaver: Islamic Calendar* | *Screensaver: Offline Quran Verse* |
+| <img src="docs/screenshots/salatschedule/dark/09-setup-wizard.png" width="420" alt="SalatSchedule initial setup wizard"> | |
+| *Initial Setup Wizard (Step 1)* | |
 
 ---
 
@@ -73,6 +75,8 @@ A **strictly silent**, white-label digital signage kiosk engineered for mosques,
 | *Text Slide with Inline `qrc:` QR Code* | *Formatted Text Announcement Slide* |
 | <img src="docs/screenshots/salatsign/dark/09-urgent-notice.png" width="420" alt="SalatSign full-screen Urgent Notice with Clears in countdown"> | <img src="docs/screenshots/salatsign/dark/10-phone-controller.png" width="240" alt="SalatSign browser-based Phone Controller"> |
 | *Full-Screen Urgent Notice* | *Browser-Based Phone Controller* |
+| <img src="docs/screenshots/salatsign/dark/11-setup-wizard.png" width="420" alt="SalatSign initial setup wizard"> | |
+| *Initial Setup Wizard (Step 1)* | |
 
 ---
 
