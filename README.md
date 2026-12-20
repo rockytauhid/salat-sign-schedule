@@ -31,13 +31,13 @@ An interactive, 100% offline Android TV prayer timetable and screensaver designe
 
 | | |
 | :---: | :---: |
-| <img src="docs/screenshots/salatschedule/01-main-schedule.png" width="420" alt="SalatSchedule main prayer schedule with live countdown"> | <img src="docs/screenshots/salatschedule/02-islamic-calendar.png" width="420" alt="SalatSchedule Islamic calendar screen"> |
+| <img src="docs/screenshots/salatschedule/dark/01-main-schedule.png" width="420" alt="SalatSchedule main prayer schedule with live countdown"> | <img src="docs/screenshots/salatschedule/dark/02-islamic-calendar.png" width="420" alt="SalatSchedule Islamic calendar screen"> |
 | *Main Prayer Schedule & Countdown* | *Islamic Calendar* |
-| <img src="docs/screenshots/salatschedule/03-settings-main.png" width="420" alt="SalatSchedule main settings screen"> | <img src="docs/screenshots/salatschedule/04-settings-adhan.png" width="420" alt="SalatSchedule Adhan and reminder settings"> |
+| <img src="docs/screenshots/salatschedule/dark/03-settings-main.png" width="420" alt="SalatSchedule main settings screen"> | <img src="docs/screenshots/salatschedule/dark/04-settings-adhan.png" width="420" alt="SalatSchedule Adhan and reminder settings"> |
 | *Settings Overview* | *Adhan & 15-Min Reminder Settings* |
-| <img src="docs/screenshots/salatschedule/05-settings-screensaver.png" width="420" alt="SalatSchedule screensaver settings"> | <img src="docs/screenshots/salatschedule/06-screensaver-schedule.png" width="420" alt="SalatSchedule screensaver prayer schedule slide"> |
+| <img src="docs/screenshots/salatschedule/dark/05-settings-screensaver.png" width="420" alt="SalatSchedule screensaver settings"> | <img src="docs/screenshots/salatschedule/dark/06-screensaver-schedule.png" width="420" alt="SalatSchedule screensaver prayer schedule slide"> |
 | *Screensaver Settings* | *Screensaver: Prayer Schedule* |
-| <img src="docs/screenshots/salatschedule/07-screensaver-calendar.png" width="420" alt="SalatSchedule screensaver Islamic calendar slide"> | <img src="docs/screenshots/salatschedule/08-screensaver-quran.png" width="420" alt="SalatSchedule screensaver Quran verse slide"> |
+| <img src="docs/screenshots/salatschedule/dark/07-screensaver-calendar.png" width="420" alt="SalatSchedule screensaver Islamic calendar slide"> | <img src="docs/screenshots/salatschedule/dark/08-screensaver-quran.png" width="420" alt="SalatSchedule screensaver Quran verse slide"> |
 | *Screensaver: Islamic Calendar* | *Screensaver: Offline Quran Verse* |
 
 ---
