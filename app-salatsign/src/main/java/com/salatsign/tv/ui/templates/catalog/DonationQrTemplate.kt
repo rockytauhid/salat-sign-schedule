@@ -44,21 +44,15 @@ object DonationQrTemplate : SlideTemplate {
 
     override val fields: List<TemplateField> = listOf(
         TemplateField.Text(
-            key = "eyebrow",
-            label = LocalizedText("Small label above heading", "Label kecil di atas judul"),
-            defaultValue = "Support Your Mosque",
-            maxLength = 40
-        ),
-        TemplateField.Text(
             key = "heading",
-            label = LocalizedText("Heading", "Judul"),
+            label = LocalizedText("Title", "Judul"),
             defaultValue = "Mosque Upkeep & Community Appeal",
             maxLength = 60,
             required = true
         ),
         TemplateField.Text(
-            key = "message",
-            label = LocalizedText("Message", "Pesan"),
+            key = "subtitle",
+            label = LocalizedText("Subtitle", "Subjudul"),
             defaultValue = "Scan the QR code below to contribute towards mosque maintenance and educational programs.",
             maxLength = 160,
             multiline = true
@@ -99,8 +93,7 @@ object DonationQrTemplate : SlideTemplate {
             ) {
                 TemplateHeaderBlock(
                     heading = data.text("heading"),
-                    eyebrow = data.text("eyebrow"),
-                    subtitle = data.text("message"),
+                    subtitle = data.text("subtitle"),
                     compact = true
                 )
                 Column(
@@ -134,7 +127,7 @@ object DonationQrTemplate : SlideTemplate {
                     }
                 }
                 if (data.boolean("showMosqueFooter", true)) {
-                    TemplateMosqueFooter(context = context, modifier = Modifier.padding(top = 6.dp))
+                    TemplateMosqueFooter(context = context, modifier = Modifier.padding(top = 18.dp))
                 }
             }
         }

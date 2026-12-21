@@ -11,7 +11,12 @@ description: Interactively grills the developer to design a single-file auto-dis
    - Before writing any code, interview the developer with concise clarifying questions (using interactive multi-choice prompts when supported) and keep asking follow-ups until the template spec is clear — or the developer explicitly asks to proceed with your best defaults.
    - Clarify:
      - **Purpose & category** (`ANNOUNCEMENT`, `PROGRAMS`, `DONATION`, `EVENT`, `RAMADAN`, `COMMUNITY`), English/Indonesian name & description, and suggested duration (`10–60s`).
-     - **Layout & visual elements** (eyebrow/heading/subtitle, cards/table/columns/QR, dividers, pills/badges, footer). If an image is attached, confirm which elements to keep, adapt, or drop.
+     - **Layout & visual elements** (title/subtitle, cards/table/columns/QR, pills/badges, footer). Default to the clean solid `TemplateScaffold` background (no top accent bar, no geometric pattern, no eyebrow above the title, and no divider under the subtitle unless requested). If an image is attached, confirm which elements to keep, adapt, or drop.
+     - **Consistent field keys & labels** (reuse when present so every template feels cohesive in TV Settings and the Phone Controller):
+       - Main title: key `"heading"`, label `LocalizedText("Title", "Judul")`
+       - Text under the title: key `"subtitle"`, label `LocalizedText("Subtitle", "Subjudul")`
+       - Mosque footer toggle: key `"showMosqueFooter"`, label `LocalizedText("Show mosque name at the bottom", "Tampilkan nama masjid di bawah")`, with `Modifier.padding(top = if (compact) 10.dp else 18.dp)`
+       - Optional footer note: key `"footerNote"`, label `LocalizedText("Footer note (optional)", "Catatan kaki (opsional)")`
      - **Editable fields** (`Text`, `Toggle`, `Choice`, `QrCode`, `RowList` columns and `minRows`/`maxRows`).
      - **Conditional states & accents** (optional inline badges, highlight/alert text, optional `TemplateMosqueFooter`).
      - **Overflow behavior** (compact spacing for `>= 5` rows, `maxLines` + ellipsis) and **de-identified sample defaults**.

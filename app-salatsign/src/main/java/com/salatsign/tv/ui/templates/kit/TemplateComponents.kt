@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -61,15 +60,15 @@ import com.salatsign.tv.ui.theme.TvTypography
 @Composable
 fun TemplateScaffold(
     modifier: Modifier = Modifier,
-    showGeometricPattern: Boolean = true,
-    topAccentBar: Boolean = true,
+    showGeometricPattern: Boolean = false,
+    topAccentBar: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Brush.radialGradient(listOf(colorScheme.surfaceVariant, colorScheme.background)))
+            .background(colorScheme.background)
     ) {
         if (showGeometricPattern) IslamicGeometricPatternBackground()
         if (topAccentBar) {
@@ -135,12 +134,14 @@ fun TemplateHeaderBlock(
     modifier: Modifier = Modifier,
     eyebrow: String = "",
     subtitle: String = "",
-    showDivider: Boolean = true,
+    showDivider: Boolean = false,
     compact: Boolean = false
 ) {
     val colorScheme = MaterialTheme.colorScheme
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = if (compact) 8.dp else 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)
     ) {

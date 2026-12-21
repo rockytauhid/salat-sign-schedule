@@ -50,7 +50,7 @@ STEP 1 — GRILL THE DEVELOPER FIRST (DO NOT WRITE CODE YET):
 The developer may attach a reference image/photo (OPTIONAL), provide a short description, or both.
 Before writing any Kotlin code, interview the developer with concise, focused questions to clarify anything ambiguous or unstated, and keep asking follow-up questions in rounds until the design is unambiguous and the developer confirms they are ready to generate. Cover:
 - Purpose & category: What is this slide for (announcement, weekly programs, donation/QR, event, Ramadan, community)? What should its English & Bahasa Indonesia name and short description be?
-- Layout & visual hierarchy: Header/eyebrow/subtitle? Single card, two-column split, table/rows, badges/pills, icon accents, divider, or footer? (If an image was attached, confirm which elements to keep, adapt, or drop.)
+- Layout & visual hierarchy: Title/subtitle? Single card, two-column split, table/rows, badges/pills, icon accents, or footer? (Default to a clean solid background with no top accent bar, no pattern, no eyebrow, and no divider under the subtitle unless requested. If an image was attached, confirm which elements to keep, adapt, or drop.)
 - Editable fields & schema: Which pieces should a mosque admin be able to edit from TV Settings or Phone Controller? Map each to Text (single vs multiline, required, max length), Toggle, Choice (options), QrCode, or RowList (columns, minRows/maxRows).
 - Dynamic/conditional behavior: Should any badge, note, highlight state, or row accent toggle conditionally (e.g. "Ladies Only" pill, "On Break" alert style, optional mosque branding footer via `TemplateMosqueFooter(context)`)?
 - Overflow & readability: How should it adapt with maximum rows or long text (compact mode at >= 5 rows, maxLines/ellipsis)?
@@ -74,7 +74,14 @@ STEP 2 — GENERATE THE SINGLE FILE (STRICT RULES):
    - When the photo shows mosque identity at the bottom, add a `showMosqueFooter` Toggle field and render `TemplateMosqueFooter(context = context, extraNote = ...)`.
 6. BILINGUAL LABELS:
    - Provide `LocalizedText(en = "...", id = "...")` in English and Bahasa Indonesia for `name`, `description`, every field `label`, `placeholder`, and choice option label.
-7. API 26 & SPOTLESS:
+7. CONSISTENT FIELD KEYS & LABELS:
+   - Reuse these exact keys and bilingual labels whenever the element is present:
+     - Main title: key `"heading"`, label `LocalizedText("Title", "Judul")`
+     - Text directly under the title: key `"subtitle"`, label `LocalizedText("Subtitle", "Subjudul")`
+     - Mosque footer toggle: key `"showMosqueFooter"`, label `LocalizedText("Show mosque name at the bottom", "Tampilkan nama masjid di bawah")`, rendered with `Modifier.padding(top = if (compact) 10.dp else 18.dp)`
+     - Optional footer note: key `"footerNote"`, label `LocalizedText("Footer note (optional)", "Catatan kaki (opsional)")`
+   - Do not add a small label (eyebrow) above the title, and rely on `TemplateScaffold` / `TemplateHeaderBlock` defaults (clean solid background, no top accent bar, no geometric pattern, no diamond divider) unless explicitly requested.
+8. API 26 & SPOTLESS:
    - Use `androidx.tv.material3.{Icon, MaterialTheme, Text}` and standard `androidx.compose.*` APIs compatible with Android API 26.
    - Use 4-space indentation and end the file with a newline.
    - Stable `id` must match `^[a-z0-9_]{3,48}$` (e.g. "weekly_gatherings").
@@ -177,8 +184,8 @@ interface SlideTemplate {
 // Package: com.salatsign.tv.ui.templates.kit
 @Composable fun TemplateScaffold(
     modifier: Modifier = Modifier,
-    showGeometricPattern: Boolean = true,
-    topAccentBar: Boolean = true,
+    showGeometricPattern: Boolean = false,
+    topAccentBar: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 )
 @Composable fun IslamicGeometricPatternBackground(modifier: Modifier = Modifier, alpha: Float = 0.06f)
@@ -188,7 +195,7 @@ interface SlideTemplate {
     modifier: Modifier = Modifier,
     eyebrow: String = "",
     subtitle: String = "",
-    showDivider: Boolean = true,
+    showDivider: Boolean = false,
     compact: Boolean = false
 )
 @Composable fun TemplatePillBadge(
@@ -219,3 +226,4 @@ Return only the complete Kotlin source file (no extra prose needed unless you ar
 
 - [`TextAnnouncementTemplate.kt`](../app-salatsign/src/main/java/com/salatsign/tv/ui/templates/catalog/TextAnnouncementTemplate.kt) — multi-row text list with per-row alignment & size choices.
 - [`DonationQrTemplate.kt`](../app-salatsign/src/main/java/com/salatsign/tv/ui/templates/catalog/DonationQrTemplate.kt) — appeal layout with offline scannable QR code.
+- [`WeeklyGatheringsTemplate.kt`](../app-salatsign/src/main/java/com/salatsign/tv/ui/templates/catalog/WeeklyGatheringsTemplate.kt) — recurring programs table with day badges, audience pills, clock icons, and break alerts.

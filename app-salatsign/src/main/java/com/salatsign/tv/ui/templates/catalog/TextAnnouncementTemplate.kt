@@ -47,14 +47,8 @@ object TextAnnouncementTemplate : SlideTemplate {
 
     override val fields: List<TemplateField> = listOf(
         TemplateField.Text(
-            key = "eyebrow",
-            label = LocalizedText("Small label above heading", "Label kecil di atas judul"),
-            defaultValue = "Community Notice",
-            maxLength = 40
-        ),
-        TemplateField.Text(
             key = "heading",
-            label = LocalizedText("Heading", "Judul"),
+            label = LocalizedText("Title", "Judul"),
             defaultValue = "Weekly Community Programs",
             maxLength = 60,
             required = true
@@ -119,7 +113,6 @@ object TextAnnouncementTemplate : SlideTemplate {
             ) {
                 TemplateHeaderBlock(
                     heading = data.text("heading"),
-                    eyebrow = data.text("eyebrow"),
                     compact = compact
                 )
                 Column(
@@ -160,7 +153,7 @@ object TextAnnouncementTemplate : SlideTemplate {
                     }
                 }
                 if (data.boolean("showMosqueFooter", true)) {
-                    TemplateMosqueFooter(context = context, modifier = Modifier.padding(top = 8.dp))
+                    TemplateMosqueFooter(context = context, modifier = Modifier.padding(top = if (compact) 10.dp else 18.dp))
                 }
             }
         }
