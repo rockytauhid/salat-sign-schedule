@@ -109,6 +109,16 @@
     <string name="settings_text_slide_limit_note">Rotation is full (6/6) — this slide will be saved as disabled.</string>
     <string name="settings_text_slide_empty_error">Please enter a title or message before saving.</string>
     <string name="settings_text_slide_save">Save Slide</string>
+    <string name="settings_btn_add_template_slide">Add Template Slide</string>
+    <string name="settings_template_picker_title">Choose a Slide Template</string>
+    <string name="settings_template_picker_subtitle">Pick a layout, then fill in the details.</string>
+    <string name="settings_template_editor_add_title">Add Template Slide</string>
+    <string name="settings_template_editor_edit_title">Edit Template Slide</string>
+    <string name="settings_template_add_row">Add Row</string>
+    <string name="settings_template_row_item">Row %1$d</string>
+    <string name="settings_template_use_btn">Use Template</string>
+    <string name="settings_template_cancel">Cancel</string>
+    <string name="settings_template_default_duration">Suggested: %1$ds</string>
     <!-- Phase 1: Browser Pairing & Paired Devices -->
     <string name="pair_btn_open">Pair Phone (QR &amp; Code)</string>
     <string name="pair_btn_open_desc">Link a phone or laptop browser to control this TV without typing the PIN</string>

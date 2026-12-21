@@ -160,4 +160,43 @@ class MosqueSettingsViewModelTest {
 
         collectJob.cancel()
     }
+
+    @Test
+    fun addAndUpdateTemplateSlidePersistsSanitizedDataAndEnforcesBudget() = runTest {
+        val settingsRepo = FakeSettingsRepository(
+            AppSettings(islamicCalendarSlideEnabled = false, quranVerseEnabled = false)
+        )
+        val contentRepo = FakeContentRepository()
+        val viewModel = MosqueSettingsViewModel(
+            repository = settingsRepo,
+            contentRepository = contentRepo,
+            quranRepository = FakeQuranVerseRepository(),
+            phoneController = FakePhoneControllerBridge()
+        )
+
+        val collectJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.settings.collect()
+        }
+
+        val data = com.salatsign.tv.data.model.TemplateSlideData(
+            fields = mapOf("heading" to "Charity Drive", "qrPayload" to "https://example.org/give")
+        )
+        assertTrue(viewModel.addTemplateSlide("donation_qr", data, 25))
+        val created = contentRepo.slidesFlow.value.slides.single()
+        assertEquals(com.salatsign.tv.data.model.SlideType.TEMPLATE, created.type)
+        assertEquals("donation_qr", created.templateId)
+        assertEquals("Charity Drive", created.title)
+        assertEquals(25, created.durationSeconds)
+
+        viewModel.updateTemplateSlide(
+            created,
+            data.copy(fields = data.fields + ("heading" to "Updated Appeal")),
+            40
+        )
+        val updated = contentRepo.slidesFlow.value.slides.single()
+        assertEquals("Updated Appeal", updated.title)
+        assertEquals(40, updated.durationSeconds)
+
+        collectJob.cancel()
+    }
 }

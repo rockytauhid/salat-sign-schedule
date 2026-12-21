@@ -107,6 +107,16 @@
     <string name="settings_text_slide_limit_note">Rotasi penuh (6/6) — slide ini akan disimpan sebagai nonaktif.</string>
     <string name="settings_text_slide_empty_error">Harap masukkan judul atau pesan sebelum menyimpan.</string>
     <string name="settings_text_slide_save">Simpan Slide</string>
+    <string name="settings_btn_add_template_slide">Tambah Slide Templat</string>
+    <string name="settings_template_picker_title">Pilih Templat Slide</string>
+    <string name="settings_template_picker_subtitle">Pilih tata letak, lalu isi detailnya.</string>
+    <string name="settings_template_editor_add_title">Tambah Slide Templat</string>
+    <string name="settings_template_editor_edit_title">Edit Slide Templat</string>
+    <string name="settings_template_add_row">Tambah Baris</string>
+    <string name="settings_template_row_item">Baris %1$d</string>
+    <string name="settings_template_use_btn">Gunakan Templat</string>
+    <string name="settings_template_cancel">Batal</string>
+    <string name="settings_template_default_duration">Disarankan: %1$d dtk</string>
     <!-- Phase 1: Browser Pairing & Paired Devices -->
     <string name="pair_btn_open">Pasangkan HP (QR &amp; Kode)</string>
     <string name="pair_btn_open_desc">Hubungkan browser HP atau laptop untuk mengatur TV ini tanpa memasukkan PIN</string>

@@ -348,6 +348,8 @@ private fun SalatSignMainContent(
                 onUpdateSlideDuration = { id, secs -> settingsViewModel.updateSlideDuration(id, secs) },
                 onAddTextSlide = { title, body, dur, enabled, align, lines -> settingsViewModel.addTextSlide(title, body, dur, enabled, align, lines) },
                 onAddImageSlide = { title, imgFile, dur -> settingsViewModel.addImageSlide(title, imgFile, dur) },
+                onAddTemplateSlide = { tplId, tplData, dur, enabled -> settingsViewModel.addTemplateSlide(tplId, tplData, dur, enabled) },
+                onUpdateTemplateSlide = { existing, tplData, dur -> settingsViewModel.updateTemplateSlide(existing, tplData, dur) },
                 onUpdateSlide = { settingsViewModel.updateSlide(it) },
                 onToggleSlideEnabled = { settingsViewModel.toggleSlideEnabled(it) },
                 onDeleteSlide = { settingsViewModel.deleteSlide(it) },

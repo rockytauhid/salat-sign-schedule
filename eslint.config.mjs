@@ -29,6 +29,8 @@ export default [
         Number: 'readonly',
         Date: 'readonly',
         JSON: 'readonly',
+        Object: 'readonly',
+        Map: 'readonly',
         Uint8Array: 'readonly',
         SalatSignCrypto: 'readonly',
       },

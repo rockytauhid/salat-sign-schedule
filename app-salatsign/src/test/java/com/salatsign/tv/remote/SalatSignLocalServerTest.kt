@@ -1829,4 +1829,120 @@ class SalatSignLocalServerTest {
         }
         assertEquals(403, noPwLogin.statusCode)
     }
+
+    @Test
+    fun topLevelDocumentNav_allowsCrossSiteGet_whileBlockingIframeAndApi() = runBlocking {
+        val (server, _, _) = createServer()
+
+        val navResp = server.handleRequest(
+            HttpRequest(
+                method = "GET",
+                path = "/",
+                headers = mapOf(
+                    "host" to "127.0.0.1:8787",
+                    "sec-fetch-site" to "cross-site",
+                    "sec-fetch-mode" to "navigate",
+                    "sec-fetch-dest" to "document"
+                )
+            )
+        )
+        assertEquals(200, navResp.statusCode)
+
+        val iframeResp = server.handleRequest(
+            HttpRequest(
+                method = "GET",
+                path = "/",
+                headers = mapOf(
+                    "host" to "127.0.0.1:8787",
+                    "sec-fetch-site" to "cross-site",
+                    "sec-fetch-mode" to "navigate",
+                    "sec-fetch-dest" to "iframe"
+                )
+            )
+        )
+        assertEquals(403, iframeResp.statusCode)
+
+        val apiResp = server.handleRequest(
+            HttpRequest(
+                method = "GET",
+                path = "/api/v1/settings",
+                headers = mapOf(
+                    "host" to "127.0.0.1:8787",
+                    "sec-fetch-site" to "cross-site",
+                    "sec-fetch-mode" to "cors",
+                    "sec-fetch-dest" to "empty"
+                )
+            )
+        )
+        assertEquals(403, apiResp.statusCode)
+    }
+
+    @Test
+    fun locationPresetsAndExtendedSettingsFields_roundTrip() = runBlocking {
+        val (server, settingsRepo, _) = createServer()
+        val session = authenticate(server)
+
+        val presetsResp = server.handleRequest(signedReq(session, "GET", "/api/v1/location-presets"))
+        assertEquals(200, presetsResp.statusCode)
+        val presets = PhoneControllerJson.decode<com.salatsign.tv.data.api.LocationPresetsResponse>(
+            String(presetsResp.body, StandardCharsets.UTF_8)
+        )
+        assertTrue(presets.cities.any { it.name.contains("Brisbane") })
+
+        val patchBody = """{"cityName":"Brisbane, QLD, Australia","latitude":-27.4698,"longitude":153.0251,"zoneId":"Australia/Brisbane","calculationMethodName":"MUSLIM_WORLD_LEAGUE","madhab":"HANAFI","highLatitudeRule":"TWILIGHT_ANGLE","offsetSubuh":2,"offsetMagrib":-1}"""
+        val patchResp = server.handleRequest(signedReq(session, "PATCH", "/api/v1/settings", patchBody.toByteArray()))
+        assertEquals(200, patchResp.statusCode)
+        val s = PhoneControllerJson.decode<com.salatsign.tv.data.api.SettingsResponse>(
+            String(patchResp.body, StandardCharsets.UTF_8)
+        )
+        assertEquals("Brisbane, QLD, Australia", s.cityName)
+        assertEquals(-27.4698, s.latitude, 0.0001)
+        assertEquals(153.0251, s.longitude, 0.0001)
+        assertEquals("HANAFI", s.madhab)
+        assertEquals("TWILIGHT_ANGLE", s.highLatitudeRule)
+        assertEquals(2, s.offsetSubuh)
+        assertEquals(-1, s.offsetMagrib)
+        assertEquals("Australia/Brisbane", settingsRepo.current.zoneId)
+    }
+
+    @Test
+    fun slideTemplates_listsCreatesPatchesAndSyncsTemplateSlide() = runBlocking {
+        val (server, _, contentRepo) = createServer()
+        val session = authenticate(server)
+
+        // List auto-discovered templates
+        val listResp = server.handleRequest(signedReq(session, "GET", "/api/v1/slide-templates"))
+        assertEquals(200, listResp.statusCode)
+        val listed = PhoneControllerJson.decode<com.salatsign.tv.data.api.SlideTemplatesResponse>(
+            String(listResp.body, StandardCharsets.UTF_8)
+        )
+        assertTrue(listed.templates.any { it.id == "text_announcement" })
+        assertTrue(listed.templates.any { it.id == "donation_qr" })
+
+        // Unknown template rejected
+        val badResp = server.handleRequest(
+            signedReq(session, "POST", "/api/v1/slides/template", """{"templateId":"does_not_exist"}""".toByteArray())
+        )
+        assertEquals(400, badResp.statusCode)
+
+        // Create template slide
+        val createJson = """{"templateId":"donation_qr","durationSeconds":25,"templateData":{"fields":{"heading":"Ramadan Appeal","qrPayload":"https://example.org/ramadan"}}}"""
+        val createResp = server.handleRequest(signedReq(session, "POST", "/api/v1/slides/template", createJson.toByteArray()))
+        assertEquals(201, createResp.statusCode)
+        val createdId = PhoneControllerJson.decode<CreateSlideResponse>(String(createResp.body, StandardCharsets.UTF_8)).id
+        val stored = contentRepo.slidesFlow.value.slides.single { it.id == createdId }
+        assertEquals(com.salatsign.tv.data.model.SlideType.TEMPLATE, stored.type)
+        assertEquals("donation_qr", stored.templateId)
+        assertEquals("Ramadan Appeal", stored.title)
+        assertEquals(25, stored.durationSeconds)
+
+        // Patch template slide
+        val patchJson = """{"durationSeconds":35,"templateData":{"fields":{"heading":"Eid Appeal","qrPayload":"https://example.org/eid"}}}"""
+        val patchResp = server.handleRequest(signedReq(session, "PATCH", "/api/v1/slides/$createdId", patchJson.toByteArray()))
+        assertEquals(200, patchResp.statusCode)
+        val patched = contentRepo.slidesFlow.value.slides.single { it.id == createdId }
+        assertEquals("Eid Appeal", patched.title)
+        assertEquals(35, patched.durationSeconds)
+        assertEquals("https://example.org/eid", patched.templateData?.text("qrPayload"))
+    }
 }

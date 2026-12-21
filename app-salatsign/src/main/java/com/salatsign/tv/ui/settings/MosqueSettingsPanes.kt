@@ -675,6 +675,7 @@ fun MosqueSlideshowPane(
     onUpdateSlideDuration: (String, Int) -> Unit = { _, _ -> },
     onAddImageSlideClick: (canAddEnabled: Boolean) -> Unit,
     onAddTextSlideClick: (canAddEnabled: Boolean) -> Unit,
+    onAddTemplateSlideClick: (canAddEnabled: Boolean) -> Unit = {},
     onEditSlide: (AnnouncementSlide) -> Unit,
     onToggleSlideEnabled: (String) -> Unit,
     onDeleteSlide: (String) -> Unit,
@@ -840,7 +841,7 @@ fun MosqueSlideshowPane(
         }
 
         Surface(
-            onClick = { onAddTextSlideClick(canAddEnabledSlide) },
+            onClick = { onAddTemplateSlideClick(canAddEnabledSlide) },
             shape = ClickableSurfaceDefaults.shape(slideActionShape),
             scale = tvSurfaceScale(1.02f),
             colors = tvSelectableSurfaceColors(selected = false),
@@ -855,17 +856,14 @@ fun MosqueSlideshowPane(
                 horizontalArrangement = Arrangement.Center
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.NoteAdd,
+                    imageVector = Icons.Default.Tune,
                     contentDescription = null,
-                    tint = colorScheme.secondary,
+                    tint = colorScheme.primary,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = stringResource(
-                        if (canAddEnabledSlide) R.string.settings_btn_add_text_slide
-                        else AppR.string.settings_slides_add_disabled
-                    ),
+                    text = stringResource(AppR.string.settings_btn_add_template_slide),
                     maxLines = 1,
                     softWrap = false,
                     style = TvTypography.ButtonText.copy(fontSize = 14.sp, color = colorScheme.onSurface)
@@ -1094,7 +1092,11 @@ fun MosqueSlideshowPane(
             val canMoveUp = idx > 0
             val canMoveDown = idx < activeItems.lastIndex
             val tag = when (item) {
-                is RotationSlideItem.Announcement -> if (item.slide.type == SlideType.IMAGE) "IMG" else "TXT"
+                is RotationSlideItem.Announcement -> when (item.slide.type) {
+                    SlideType.IMAGE -> "IMG"
+                    SlideType.TEMPLATE -> "TPL"
+                    SlideType.TEXT -> "TXT"
+                }
 
                 is RotationSlideItem.BuiltIn -> when (item.id) {
                     BuiltInSlideId.ISLAMIC_CALENDAR -> "CAL"
@@ -1490,7 +1492,11 @@ fun MosqueSlideshowPane(
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         ) {
                             Text(
-                                text = if (slide.type == SlideType.IMAGE) "IMG" else "TXT",
+                                text = when (slide.type) {
+                                    SlideType.IMAGE -> "IMG"
+                                    SlideType.TEMPLATE -> "TPL"
+                                    SlideType.TEXT -> "TXT"
+                                },
                                 style = TvTypography.BodyLabel.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface.copy(alpha = 0.55f))
                             )
                         }

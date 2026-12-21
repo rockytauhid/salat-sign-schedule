@@ -37,6 +37,12 @@ class ContentRepository(
         const val MAX_BODY_LENGTH = 1000
         const val MIN_DURATION_SECONDS = 3
         const val MAX_DURATION_SECONDS = 120
+        const val MAX_TEMPLATE_FIELDS = 24
+        const val MAX_TEMPLATE_FIELD_VALUE_LENGTH = 300
+        const val MAX_TEMPLATE_ROW_LISTS = 4
+        const val MAX_TEMPLATE_ROWS = 12
+        const val MAX_TEMPLATE_COLS = 8
+        val TEMPLATE_ID_REGEX = Regex("^[a-z0-9_]{3,48}$")
     }
 
     val contentDir = File(baseDir, "content")
@@ -189,6 +195,19 @@ class ContentRepository(
         }
         require(slide.durationSeconds in MIN_DURATION_SECONDS..MAX_DURATION_SECONDS) {
             "Slide duration must be between $MIN_DURATION_SECONDS and $MAX_DURATION_SECONDS seconds (was ${slide.durationSeconds})"
+        }
+        if (slide.type == com.salatsign.tv.data.model.SlideType.TEMPLATE) {
+            val tid = slide.templateId
+            require(!tid.isNullOrBlank() && TEMPLATE_ID_REGEX.matches(tid)) { "Template slide requires a valid templateId" }
+            slide.templateData?.let { d ->
+                require(d.fields.size <= MAX_TEMPLATE_FIELDS) { "Too many template fields" }
+                require(d.fields.values.all { it.length <= MAX_TEMPLATE_FIELD_VALUE_LENGTH }) { "Template field value too long" }
+                require(d.rows.size <= MAX_TEMPLATE_ROW_LISTS) { "Too many template row lists" }
+                require(d.rows.values.all { it.size <= MAX_TEMPLATE_ROWS }) { "Too many template rows" }
+                require(d.rows.values.all { l -> l.all { r -> r.size <= MAX_TEMPLATE_COLS && r.values.all { it.length <= MAX_TEMPLATE_FIELD_VALUE_LENGTH } } }) {
+                    "Template row cell invalid"
+                }
+            }
         }
         slide.imageFile?.let { file ->
             require(!file.startsWith("http://") && !file.startsWith("https://")) {

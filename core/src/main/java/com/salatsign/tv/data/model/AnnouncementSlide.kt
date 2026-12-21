@@ -8,7 +8,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class SlideType {
     IMAGE,
-    TEXT
+    TEXT,
+    TEMPLATE
 }
 
 @Serializable
@@ -45,7 +46,9 @@ data class AnnouncementSlide(
     val textAlign: SlideTextAlign = SlideTextAlign.CENTER,
     val startDate: String? = null,
     val endDate: String? = null,
-    val sortOrder: Int = 0
+    val sortOrder: Int = 0,
+    val templateId: String? = null,
+    val templateData: TemplateSlideData? = null
 ) {
     /**
      * Returns per-row styled lines for rendering/editing, falling back cleanly

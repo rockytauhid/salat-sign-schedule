@@ -3,6 +3,9 @@
 
 package com.salatsign.tv.data.api
 
+import com.salatsign.tv.data.model.LocalizedText
+import com.salatsign.tv.data.model.TemplateField
+import com.salatsign.tv.data.model.TemplateSlideData
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -243,9 +246,18 @@ data class SettingsResponse(
     val mosqueFontPreset: String,
     val appLanguage: String,
     val cityName: String,
+    val latitude: Double = -35.2809,
+    val longitude: Double = 149.1300,
     val zoneId: String,
     val calculationMethodName: String,
     val madhab: String,
+    val highLatitudeRule: String? = null,
+    val offsetSubuh: Int = 0,
+    val offsetSunrise: Int = 0,
+    val offsetZuhur: Int = 0,
+    val offsetAshr: Int = 0,
+    val offsetMagrib: Int = 0,
+    val offsetIsya: Int = 0,
     val themeMode: String,
     val scheduleDurationSeconds: Int,
     val returnToScheduleAfterEachSlide: Boolean = false,
@@ -275,6 +287,20 @@ data class SettingsResponse(
     val manualSilentUntilEpochMillis: Long,
     val manualSilentActive: Boolean,
     val manualSilentRemainingMinutes: Long
+)
+
+@Serializable
+data class CityPresetDto(
+    val name: String,
+    val latitude: Double,
+    val longitude: Double,
+    val calculationMethod: String,
+    val zoneId: String
+)
+
+@Serializable
+data class LocationPresetsResponse(
+    val cities: List<CityPresetDto>
 )
 
 @Serializable
@@ -359,7 +385,9 @@ data class SlideDto(
     val durationSeconds: Int,
     val enabled: Boolean,
     val textAlign: String = "CENTER",
-    val sortOrder: Int = 0
+    val sortOrder: Int = 0,
+    val templateId: String? = null,
+    val templateData: TemplateSlideData? = null
 )
 
 @Serializable
@@ -398,7 +426,33 @@ data class PatchSlideRequest(
     val lines: List<SlideLineDto>? = null,
     val durationSeconds: Int? = null,
     val enabled: Boolean? = null,
-    val textAlign: String? = null
+    val textAlign: String? = null,
+    val templateData: TemplateSlideData? = null
+)
+
+@Serializable
+data class SlideTemplateSchemaDto(
+    val id: String,
+    val name: LocalizedText,
+    val description: LocalizedText,
+    val category: String,
+    val defaultDurationSeconds: Int,
+    val fields: List<TemplateField>,
+    val defaultData: TemplateSlideData
+)
+
+@Serializable
+data class SlideTemplatesResponse(
+    val templates: List<SlideTemplateSchemaDto>
+)
+
+@Serializable
+data class CreateTemplateSlideRequest(
+    val id: String? = null,
+    val templateId: String = "",
+    val templateData: TemplateSlideData? = null,
+    val durationSeconds: Int? = null,
+    val enabled: Boolean? = null
 )
 
 @Serializable

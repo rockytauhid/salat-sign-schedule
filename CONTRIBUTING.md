@@ -15,4 +15,8 @@ Please do not submit audio, images or fonts unless their license is clear and
 compatible (CC0, public domain, CC BY, OFL or similar), and add them to
 `docs/THIRD_PARTY.md` or `docs/AUDIO_SOURCES.md`.
 
+Want to contribute a new **SalatSign slide template**? You only need to add a single
+Kotlin file — see [docs/SLIDE_TEMPLATES.md](docs/SLIDE_TEMPLATES.md) (includes a
+copy-paste AI prompt for generating templates from a reference photo).
+
 Forks must follow `TRADEMARKS.md`.

@@ -107,6 +107,16 @@
     <string name="settings_text_slide_limit_note">الدورة ممتلئة (6/6) — سيتم حفظ هذه الشريحة كمعطلة.</string>
     <string name="settings_text_slide_empty_error">يرجى إدخال عنوان أو رسالة قبل الحفظ.</string>
     <string name="settings_text_slide_save">حفظ الشريحة</string>
+    <string name="settings_btn_add_template_slide">إضافة شريحة قالب</string>
+    <string name="settings_template_picker_title">اختر قالب شريحة</string>
+    <string name="settings_template_picker_subtitle">اختر التصميم ثم أدخل التفاصيل.</string>
+    <string name="settings_template_editor_add_title">إضافة شريحة من قالب</string>
+    <string name="settings_template_editor_edit_title">تعديل شريحة القالب</string>
+    <string name="settings_template_add_row">إضافة صف</string>
+    <string name="settings_template_row_item">الصف %1$d</string>
+    <string name="settings_template_use_btn">استخدام القالب</string>
+    <string name="settings_template_cancel">إلغاء</string>
+    <string name="settings_template_default_duration">المقترح: %1$d ثانية</string>
 
     <!-- Phase 1: Browser Pairing & Paired Devices -->
     <string name="pair_btn_open">ربط هاتف (QR ورمز)</string>

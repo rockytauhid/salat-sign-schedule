@@ -264,6 +264,62 @@ class MosqueSettingsViewModel(
         return true
     }
 
+    fun addTemplateSlide(
+        templateId: String,
+        templateData: com.salatsign.tv.data.model.TemplateSlideData,
+        durationSeconds: Int,
+        enabled: Boolean = true
+    ): Boolean {
+        val template = com.salatsign.tv.ui.templates.SlideTemplateRegistry.findById(templateId) ?: return false
+        val effectiveEnabled = if (enabled && !SlideBudget.canEnableOrAddAnnouncement(
+                enabledAnnouncements = currentEnabledAnnouncementCount(),
+                enabledBuiltIns = currentEnabledBuiltInCount()
+            )
+        ) {
+            _slideLimitError.value = true
+            false
+        } else {
+            _slideLimitError.value = false
+            enabled
+        }
+        viewModelScope.launch {
+            val nextOrder = (contentRepository.slidesFlow.value.slides.maxOfOrNull { it.sortOrder } ?: -1) + 1
+            contentRepository.addSlide(
+                com.salatsign.tv.ui.templates.SlideTemplateRegistry.buildAnnouncementSlide(
+                    slideId = "slide_${UUID.randomUUID()}",
+                    template = template,
+                    rawData = templateData,
+                    durationSeconds = durationSeconds,
+                    enabled = effectiveEnabled,
+                    sortOrder = nextOrder,
+                    language = settings.value.appLanguage.takeIf { it != AppLanguage.SYSTEM } ?: AppLanguage.EN
+                )
+            )
+        }
+        return effectiveEnabled
+    }
+
+    fun updateTemplateSlide(
+        existing: AnnouncementSlide,
+        templateData: com.salatsign.tv.data.model.TemplateSlideData,
+        durationSeconds: Int
+    ) {
+        val template = com.salatsign.tv.ui.templates.SlideTemplateRegistry.findById(existing.templateId) ?: return
+        viewModelScope.launch {
+            contentRepository.updateSlide(
+                com.salatsign.tv.ui.templates.SlideTemplateRegistry.buildAnnouncementSlide(
+                    slideId = existing.id,
+                    template = template,
+                    rawData = templateData,
+                    durationSeconds = durationSeconds,
+                    enabled = existing.enabled,
+                    sortOrder = existing.sortOrder,
+                    language = settings.value.appLanguage.takeIf { it != AppLanguage.SYSTEM } ?: AppLanguage.EN
+                )
+            )
+        }
+    }
+
     fun addImageSlide(title: String, imageFile: String, durationSeconds: Int, enabled: Boolean = true): Boolean {
         val effectiveEnabled = if (enabled && !SlideBudget.canEnableOrAddAnnouncement(
                 enabledAnnouncements = currentEnabledAnnouncementCount(),

@@ -95,6 +95,8 @@ fun MosqueSettingsScreen(
     onUpdateSlideDuration: (String, Int) -> Unit = { _, _ -> },
     onAddTextSlide: (String, String, Int, Boolean, SlideTextAlign, List<com.salatsign.tv.data.model.SlideTextLine>) -> Unit,
     onAddImageSlide: (String, String, Int) -> Unit,
+    onAddTemplateSlide: (String, com.salatsign.tv.data.model.TemplateSlideData, Int, Boolean) -> Unit = { _, _, _, _ -> },
+    onUpdateTemplateSlide: (AnnouncementSlide, com.salatsign.tv.data.model.TemplateSlideData, Int) -> Unit = { _, _, _ -> },
     onUpdateSlide: (AnnouncementSlide) -> Unit = {},
     onToggleSlideEnabled: (String) -> Unit = {},
     onDeleteSlide: (String) -> Unit,
@@ -138,6 +140,9 @@ fun MosqueSettingsScreen(
     var showPairPhoneDialog by remember { mutableStateOf(false) }
     var showAddTextSlideDialog by remember { mutableStateOf(false) }
     var editingTextSlide by remember { mutableStateOf<AnnouncementSlide?>(null) }
+    var showTemplatePickerDialog by remember { mutableStateOf(false) }
+    var creatingWithTemplate by remember { mutableStateOf<com.salatsign.tv.ui.templates.contract.SlideTemplate?>(null) }
+    var editingTemplateSlide by remember { mutableStateOf<Pair<AnnouncementSlide, com.salatsign.tv.ui.templates.contract.SlideTemplate>?>(null) }
     var pendingImageSlideFile by remember { mutableStateOf<String?>(null) }
     var editingImageSlide by remember { mutableStateOf<AnnouncementSlide?>(null) }
     var pickingReplacementForImageEdit by remember { mutableStateOf(false) }
@@ -148,6 +153,9 @@ fun MosqueSettingsScreen(
     val isModalOpen = activePickerKind != null ||
         showAddTextSlideDialog ||
         editingTextSlide != null ||
+        showTemplatePickerDialog ||
+        creatingWithTemplate != null ||
+        editingTemplateSlide != null ||
         pendingImageSlideFile != null ||
         editingImageSlide != null ||
         showChangePinDialog ||
@@ -308,13 +316,31 @@ fun MosqueSettingsScreen(
                             addSlideCanEnable = canEnable
                             showAddTextSlideDialog = true
                         },
+                        onAddTemplateSlideClick = { canEnable ->
+                            onClearSlideLimitError()
+                            addSlideCanEnable = canEnable
+                            showTemplatePickerDialog = true
+                        },
                         onEditSlide = { slide ->
                             recordInteraction()
                             onClearSlideLimitError()
-                            if (slide.type == SlideType.IMAGE) {
-                                editingImageSlide = slide
-                            } else {
-                                editingTextSlide = slide
+                            when (slide.type) {
+                                SlideType.IMAGE -> {
+                                    editingImageSlide = slide
+                                }
+
+                                SlideType.TEMPLATE -> {
+                                    val tpl = com.salatsign.tv.ui.templates.SlideTemplateRegistry.findById(slide.templateId)
+                                    if (tpl != null) {
+                                        editingTemplateSlide = slide to tpl
+                                    } else {
+                                        editingTextSlide = slide
+                                    }
+                                }
+
+                                SlideType.TEXT -> {
+                                    editingTextSlide = slide
+                                }
                             }
                         },
                         onToggleSlideEnabled = onToggleSlideEnabled,
@@ -506,6 +532,51 @@ fun MosqueSettingsScreen(
                     pendingImageSlideFile = null
                     editingImageSlide = null
                     pickingReplacementForImageEdit = false
+                },
+                onUserInteraction = recordInteraction
+            )
+        }
+
+        // Modal: Template Picker Dialog
+        if (showTemplatePickerDialog) {
+            TemplatePickerDialog(
+                settings = settings,
+                onPick = { picked ->
+                    recordInteraction()
+                    showTemplatePickerDialog = false
+                    creatingWithTemplate = picked
+                },
+                onDismiss = {
+                    recordInteraction()
+                    showTemplatePickerDialog = false
+                },
+                onUserInteraction = recordInteraction
+            )
+        }
+
+        // Modal: Add / Edit Template Slide Dialog
+        val activeTemplateEdit = editingTemplateSlide
+        val activeTemplate = activeTemplateEdit?.second ?: creatingWithTemplate
+        if (activeTemplate != null) {
+            TemplateSlideEditorDialog(
+                template = activeTemplate,
+                settings = settings,
+                canAddEnabledSlide = addSlideCanEnable,
+                existingSlide = activeTemplateEdit?.first,
+                onSave = { tplData, dur, enabled ->
+                    recordInteraction()
+                    if (activeTemplateEdit != null) {
+                        onUpdateTemplateSlide(activeTemplateEdit.first, tplData, dur)
+                    } else {
+                        onAddTemplateSlide(activeTemplate.id, tplData, dur, enabled)
+                    }
+                    creatingWithTemplate = null
+                    editingTemplateSlide = null
+                },
+                onDismiss = {
+                    recordInteraction()
+                    creatingWithTemplate = null
+                    editingTemplateSlide = null
                 },
                 onUserInteraction = recordInteraction
             )

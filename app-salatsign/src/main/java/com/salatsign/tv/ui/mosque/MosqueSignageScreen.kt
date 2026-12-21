@@ -633,6 +633,18 @@ fun MosqueAnnouncementView(
     slide: com.salatsign.tv.data.model.AnnouncementSlide,
     uiState: MosqueSignageUiState
 ) {
+    if (slide.type == com.salatsign.tv.data.model.SlideType.TEMPLATE) {
+        val template = com.salatsign.tv.ui.templates.SlideTemplateRegistry.findById(slide.templateId)
+        if (template != null) {
+            TemplateSlideView(
+                template = template,
+                rawData = slide.templateData,
+                uiState = uiState,
+                modifier = Modifier.fillMaxSize()
+            )
+            return
+        }
+    }
     val context = LocalContext.current
     val imageFile = if (slide.type == com.salatsign.tv.data.model.SlideType.IMAGE) {
         slide.imageFile?.let { java.io.File(context.filesDir, "content/images/$it") }

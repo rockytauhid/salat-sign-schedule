@@ -14,7 +14,9 @@ import com.salatsign.tv.data.api.AuthRequest
 import com.salatsign.tv.data.api.AuthResponse
 import com.salatsign.tv.data.api.BrowserPeerJoinRequest
 import com.salatsign.tv.data.api.BrowserRemovePeerRequest
+import com.salatsign.tv.data.api.CityPresetDto
 import com.salatsign.tv.data.api.CreateSlideResponse
+import com.salatsign.tv.data.api.CreateTemplateSlideRequest
 import com.salatsign.tv.data.api.CreateTextSlideRequest
 import com.salatsign.tv.data.api.DailySilentPrayerDto
 import com.salatsign.tv.data.api.EncryptedAuthEnvelope
@@ -23,6 +25,7 @@ import com.salatsign.tv.data.api.EncryptedSessionEnvelope
 import com.salatsign.tv.data.api.DeleteSlideResponse
 import com.salatsign.tv.data.api.FullConfigResponse
 import com.salatsign.tv.data.api.FullConfigWriteRequest
+import com.salatsign.tv.data.api.LocationPresetsResponse
 import com.salatsign.tv.data.api.LogoUploadResponse
 import com.salatsign.tv.data.api.LogoutResponse
 import com.salatsign.tv.data.api.ManualSilentResponse
@@ -57,12 +60,17 @@ import com.salatsign.tv.data.api.SettingsResponse
 import com.salatsign.tv.data.api.SlideDto
 import com.salatsign.tv.data.api.SlideLineDto
 import com.salatsign.tv.data.api.SlidesResponse
+import com.salatsign.tv.data.api.SlideTemplatesResponse
 import com.salatsign.tv.data.api.StatusResponse
 import com.salatsign.tv.data.api.UrgentNoticeRequest
 import com.salatsign.tv.data.api.UrgentNoticeResponse
 import com.salatsign.tv.data.importing.ImageImporter
 import com.salatsign.tv.data.importing.ImageTargetType
 import com.salatsign.tv.data.model.AnnouncementSlide
+import com.salatsign.tv.data.model.TemplateSchema
+import com.salatsign.tv.data.repository.ContentRepository
+import com.salatsign.tv.ui.templates.SlideTemplateRegistry
+import com.salatsign.tv.ui.templates.contract.SlideTemplate
 import com.salatsign.tv.data.model.AppLanguage
 import com.salatsign.tv.data.model.AppSettings
 import com.salatsign.tv.data.model.IslamicEventDefinitions
@@ -203,7 +211,8 @@ class SalatSignLocalServer(
     private val peerSyncClient: PeerSyncClient = PeerSyncClient(nowMillisProvider),
     private val slideImagesDir: File? = null,
     private val logoImagesDir: File? = null,
-    private val onDevicePaired: (PairedDeviceRecord) -> Unit = {}
+    private val onDevicePaired: (PairedDeviceRecord) -> Unit = {},
+    private val slideTemplatesProvider: () -> List<SlideTemplate> = { SlideTemplateRegistry.all }
 ) {
     companion object {
         private const val TAG = "SalatSignLocalServer"
@@ -588,7 +597,12 @@ class SalatSignLocalServer(
 
     internal fun validateOriginHeader(req: HttpRequest): HttpResponse? {
         val secFetchSite = req.headers["sec-fetch-site"]?.trim()?.lowercase(Locale.ROOT)
-        if (!secFetchSite.isNullOrEmpty() && secFetchSite != "same-origin" && secFetchSite != "none") {
+        val secFetchMode = req.headers["sec-fetch-mode"]?.trim()?.lowercase(Locale.ROOT)
+        val secFetchDest = req.headers["sec-fetch-dest"]?.trim()?.lowercase(Locale.ROOT)
+        val isTopLevelDocumentNav = (req.method.equals("GET", ignoreCase = true) || req.method.equals("HEAD", ignoreCase = true)) &&
+            (req.path == "/" || req.path == "/index.html") &&
+            (secFetchDest == "document" || (secFetchDest.isNullOrEmpty() && (secFetchMode == "navigate" || secFetchMode.isNullOrEmpty())))
+        if (!isTopLevelDocumentNav && !secFetchSite.isNullOrEmpty() && secFetchSite != "same-origin" && secFetchSite != "none") {
             return errorResponse(403, "Forbidden", "invalid_origin", "Cross-site request rejected")
         }
         val rawOrigin = req.headers["origin"]?.trim() ?: return null
@@ -958,8 +972,20 @@ class SalatSignLocalServer(
                     handleGetSlides()
                 }
 
+                method == "GET" && path == "/api/v1/slide-templates" -> {
+                    handleGetSlideTemplates()
+                }
+
+                method == "GET" && path == "/api/v1/location-presets" -> {
+                    handleGetLocationPresets()
+                }
+
                 method == "POST" && path == "/api/v1/slides/text" -> {
                     handleAddTextSlide(effectiveReq)
+                }
+
+                method == "POST" && path == "/api/v1/slides/template" -> {
+                    handleAddTemplateSlide(effectiveReq)
                 }
 
                 method == "POST" && path == "/api/v1/slides/image" -> {
@@ -1015,6 +1041,7 @@ class SalatSignLocalServer(
                     (
                         method == "POST" && (
                             path == "/api/v1/slides/text" ||
+                                path == "/api/v1/slides/template" ||
                                 path == "/api/v1/slides/image" ||
                                 path == "/api/v1/logo" ||
                                 path == "/api/v1/silent/start" ||
@@ -2015,8 +2042,24 @@ class SalatSignLocalServer(
                 ?: parsedLines.firstOrNull()?.align
                 ?: SlideTextAlign.CENTER
             val safeImageFile = dto.imageFile?.takeIf { PeerAssetValidator.isSafeFileName(it) }
+            val safeTemplateId = dto.templateId?.trim()?.takeIf { ContentRepository.TEMPLATE_ID_REGEX.matches(it) }
+            val effectiveType = if (slideType == SlideType.TEMPLATE && safeTemplateId == null) SlideType.TEXT else slideType
+            val matchedTemplate = if (effectiveType == SlideType.TEMPLATE) {
+                slideTemplatesProvider().firstOrNull { it.id == safeTemplateId }
+            } else {
+                null
+            }
+            val safeTemplateData = if (effectiveType == SlideType.TEMPLATE) {
+                if (matchedTemplate != null) {
+                    TemplateSchema.sanitizeAndMergeDefaults(dto.templateData, matchedTemplate.fields)
+                } else {
+                    TemplateSchema.sanitizeUntrustedBounded(dto.templateData)
+                }
+            } else {
+                null
+            }
             val targetSlideDir = slideImagesDir
-            if (slideType == SlideType.IMAGE && safeImageFile != null && targetSlideDir != null) {
+            if (effectiveType == SlideType.IMAGE && safeImageFile != null && targetSlideDir != null) {
                 val ok = ensureLocalSlideAsset(
                     targetSlideDir = targetSlideDir,
                     fileName = safeImageFile,
@@ -2029,15 +2072,17 @@ class SalatSignLocalServer(
             }
             AnnouncementSlide(
                 id = dto.id.trim().ifEmpty { "slide_${UUID.randomUUID()}" },
-                type = slideType,
+                type = effectiveType,
                 title = dto.title.trim(),
-                body = if (slideType == SlideType.TEXT) textBody else dto.body,
-                lines = if (slideType == SlideType.TEXT) parsedLines else emptyList(),
-                imageFile = if (slideType == SlideType.IMAGE) safeImageFile else null,
+                body = if (effectiveType == SlideType.TEXT || effectiveType == SlideType.TEMPLATE) textBody else dto.body,
+                lines = if (effectiveType == SlideType.TEXT || effectiveType == SlideType.TEMPLATE) parsedLines else emptyList(),
+                imageFile = if (effectiveType == SlideType.IMAGE) safeImageFile else null,
                 durationSeconds = dto.durationSeconds.coerceIn(3, 120),
                 enabled = dto.enabled,
                 textAlign = align,
-                sortOrder = idx
+                sortOrder = idx,
+                templateId = if (effectiveType == SlideType.TEMPLATE) safeTemplateId else null,
+                templateData = safeTemplateData
             )
         }
         val rev = contentRepository.slidesFlow.value.revision
@@ -2949,9 +2994,18 @@ class SalatSignLocalServer(
             mosqueFontPreset = s.mosqueFontPreset.name,
             appLanguage = s.appLanguage.name,
             cityName = s.cityName,
+            latitude = s.latitude,
+            longitude = s.longitude,
             zoneId = s.zoneId,
             calculationMethodName = s.calculationMethodName,
             madhab = s.madhab,
+            highLatitudeRule = s.highLatitudeRule,
+            offsetSubuh = s.offsetSubuh,
+            offsetSunrise = s.offsetSunrise,
+            offsetZuhur = s.offsetZuhur,
+            offsetAshr = s.offsetAshr,
+            offsetMagrib = s.offsetMagrib,
+            offsetIsya = s.offsetIsya,
             themeMode = s.themeMode.name,
             scheduleDurationSeconds = s.scheduleDurationSeconds,
             returnToScheduleAfterEachSlide = s.returnToScheduleAfterEachSlide,
@@ -3014,7 +3068,9 @@ class SalatSignLocalServer(
             durationSeconds = slide.durationSeconds,
             enabled = slide.enabled,
             textAlign = slide.textAlign.name,
-            sortOrder = slide.sortOrder
+            sortOrder = slide.sortOrder,
+            templateId = slide.templateId,
+            templateData = slide.templateData
         )
     }
 
@@ -3069,17 +3125,35 @@ class SalatSignLocalServer(
                 if (safeImageFile != null && !PeerAssetValidator.isSafeFileName(safeImageFile)) {
                     return errorResponse(400, "Bad Request", "invalid_image_file", "Invalid slide image filename")
                 }
+                val safeTemplateId = dto.templateId?.trim()?.takeIf { ContentRepository.TEMPLATE_ID_REGEX.matches(it) }
+                val effectiveType = if (slideType == SlideType.TEMPLATE && safeTemplateId == null) SlideType.TEXT else slideType
+                val matchedTemplate = if (effectiveType == SlideType.TEMPLATE) {
+                    slideTemplatesProvider().firstOrNull { it.id == safeTemplateId }
+                } else {
+                    null
+                }
+                val safeTemplateData = if (effectiveType == SlideType.TEMPLATE) {
+                    if (matchedTemplate != null) {
+                        TemplateSchema.sanitizeAndMergeDefaults(dto.templateData, matchedTemplate.fields)
+                    } else {
+                        TemplateSchema.sanitizeUntrustedBounded(dto.templateData)
+                    }
+                } else {
+                    null
+                }
                 AnnouncementSlide(
                     id = dto.id.trim().ifEmpty { "slide_${UUID.randomUUID()}" },
-                    type = slideType,
+                    type = effectiveType,
                     title = dto.title.trim(),
-                    body = if (slideType == SlideType.TEXT) textBody else dto.body,
-                    lines = if (slideType == SlideType.TEXT) parsedLines else emptyList(),
-                    imageFile = if (slideType == SlideType.IMAGE) safeImageFile else null,
+                    body = if (effectiveType == SlideType.TEXT || effectiveType == SlideType.TEMPLATE) textBody else dto.body,
+                    lines = if (effectiveType == SlideType.TEXT || effectiveType == SlideType.TEMPLATE) parsedLines else emptyList(),
+                    imageFile = if (effectiveType == SlideType.IMAGE) safeImageFile else null,
                     durationSeconds = dto.durationSeconds.coerceIn(3, 120),
                     enabled = dto.enabled,
                     textAlign = align,
-                    sortOrder = idx
+                    sortOrder = idx,
+                    templateId = if (effectiveType == SlideType.TEMPLATE) safeTemplateId else null,
+                    templateData = safeTemplateData
                 )
             }
             val rev = contentRepository.slidesFlow.value.revision
@@ -3327,6 +3401,125 @@ class SalatSignLocalServer(
             val align = runCatching { SlideTextAlign.valueOf(entry.align.uppercase(Locale.ROOT)) }.getOrDefault(SlideTextAlign.CENTER)
             val fontSize = runCatching { SlideFontSize.valueOf(entry.fontSize.uppercase(Locale.ROOT)) }.getOrDefault(SlideFontSize.MEDIUM)
             SlideTextLine(text = text, align = align, fontSize = fontSize)
+        }
+    }
+
+    private fun handleGetSlideTemplates(): HttpResponse {
+        val schemas = slideTemplatesProvider().map(SlideTemplateRegistry::toSchemaDto)
+        return typedJsonResponse(200, "OK", SlideTemplatesResponse(templates = schemas))
+    }
+
+    private fun handleGetLocationPresets(): HttpResponse {
+        val cities = com.salatsign.tv.data.model.PopularCityPresets.map {
+            CityPresetDto(
+                name = it.name,
+                latitude = it.latitude,
+                longitude = it.longitude,
+                calculationMethod = it.calculationMethod,
+                zoneId = it.zoneId
+            )
+        }
+        return typedJsonResponse(200, "OK", LocationPresetsResponse(cities = cities))
+    }
+
+    private suspend fun handleAddTemplateSlide(req: HttpRequest): HttpResponse {
+        val settings = settingsRepository.appSettingsFlow.first()
+        checkIfMatch(req, settings.configVersion)?.let { return it }
+
+        val body = PhoneControllerJson.decode<CreateTemplateSlideRequest>(req.body.toString(StandardCharsets.UTF_8))
+        val templateId = body.templateId.trim()
+        val template = slideTemplatesProvider().firstOrNull { it.id == templateId }
+            ?: return errorResponse(400, "Bad Request", "unknown_template", "Unknown slide template: $templateId")
+
+        val requestedId = body.id?.trim()?.takeIf { it.isNotEmpty() && it.length <= 80 }
+        val slideId = requestedId ?: "slide_${UUID.randomUUID()}"
+        val existingSlides = contentRepository.slidesFlow.value.slides
+        val existing = existingSlides.firstOrNull { it.id == slideId }
+        val enabled = body.enabled ?: existing?.enabled ?: true
+        val enabledBuiltIns = BuiltInSlideRegistry.registrationsFor(settings).count { it.enabled }
+        val enabledAnnouncements = existingSlides.count { it.enabled }
+        val duration = (body.durationSeconds ?: existing?.durationSeconds ?: template.defaultDurationSeconds).coerceIn(3, 120)
+        val sortOrder = existing?.sortOrder ?: ((existingSlides.maxOfOrNull { it.sortOrder } ?: -1) + 1)
+        val language = settings.appLanguage.takeIf { it != AppLanguage.SYSTEM } ?: AppLanguage.EN
+
+        if (existing != null) {
+            if (enabled && !existing.enabled && !SlideBudget.canEnableOrAddAnnouncement(enabledAnnouncements, enabledBuiltIns)) {
+                return errorResponse(
+                    409, "Conflict",
+                    "slide_limit_reached",
+                    "The slideshow is limited to 6 slides, including built-in slides. Disable or remove a slide first."
+                )
+            }
+            val updated = SlideTemplateRegistry.buildAnnouncementSlide(
+                slideId = slideId,
+                template = template,
+                rawData = body.templateData ?: existing.templateData,
+                durationSeconds = duration,
+                enabled = enabled,
+                sortOrder = sortOrder,
+                language = language
+            )
+            if (updated == existing) {
+                return typedJsonResponse(
+                    200, "OK",
+                    CreateSlideResponse(
+                        id = existing.id,
+                        enabled = existing.enabled,
+                        slideCount = existingSlides.size,
+                        configVersion = settings.configVersion
+                    ),
+                    etag = "\"${settings.configVersion}\""
+                )
+            }
+            val res = contentRepository.updateSlide(updated)
+            return if (res.isSuccess) {
+                val nextVersion = settingsRepository.bumpConfigVersion()
+                typedJsonResponse(
+                    200, "OK",
+                    CreateSlideResponse(
+                        id = updated.id,
+                        enabled = updated.enabled,
+                        slideCount = res.getOrThrow().slides.size,
+                        configVersion = nextVersion
+                    ),
+                    etag = "\"$nextVersion\""
+                )
+            } else {
+                errorResponse(400, "Bad Request", "update_failed", res.exceptionOrNull()?.message ?: "Failed to update slide")
+            }
+        }
+
+        if (enabled && !SlideBudget.canEnableOrAddAnnouncement(enabledAnnouncements, enabledBuiltIns)) {
+            return errorResponse(
+                409, "Conflict",
+                "slide_limit_reached",
+                "The slideshow is limited to 6 slides, including built-in slides. Disable or remove a slide first."
+            )
+        }
+        val slide = SlideTemplateRegistry.buildAnnouncementSlide(
+            slideId = slideId,
+            template = template,
+            rawData = body.templateData,
+            durationSeconds = duration,
+            enabled = enabled,
+            sortOrder = sortOrder,
+            language = language
+        )
+        val result = contentRepository.addSlide(slide)
+        return if (result.isSuccess) {
+            val nextVersion = settingsRepository.bumpConfigVersion()
+            typedJsonResponse(
+                201, "Created",
+                CreateSlideResponse(
+                    id = slide.id,
+                    enabled = slide.enabled,
+                    slideCount = result.getOrThrow().slides.size,
+                    configVersion = nextVersion
+                ),
+                etag = "\"$nextVersion\""
+            )
+        } else {
+            errorResponse(400, "Bad Request", "add_failed", result.exceptionOrNull()?.message ?: "Failed to add slide")
         }
     }
 
@@ -3615,14 +3808,38 @@ class SalatSignLocalServer(
         val targetAlign = patch.textAlign?.let { raw ->
             runCatching { SlideTextAlign.valueOf(raw.uppercase(Locale.ROOT)) }.getOrNull()
         } ?: targetLines.firstOrNull()?.align ?: current.textAlign
-        val updated = current.copy(
-            title = targetTitle,
-            body = if (current.type == SlideType.TEXT) targetBody else current.body,
-            lines = if (current.type == SlideType.TEXT) targetLines else current.lines,
-            durationSeconds = targetDuration,
-            enabled = targetEnabled,
-            textAlign = targetAlign
-        )
+        val updated = if (current.type == SlideType.TEMPLATE) {
+            val tpl = slideTemplatesProvider().firstOrNull { it.id == current.templateId }
+            val safeData = if (tpl != null) {
+                TemplateSchema.sanitizeAndMergeDefaults(patch.templateData ?: current.templateData, tpl.fields)
+            } else {
+                TemplateSchema.sanitizeUntrustedBounded(patch.templateData ?: current.templateData)
+            }
+            val lang = settings.appLanguage.takeIf { it != AppLanguage.SYSTEM } ?: AppLanguage.EN
+            val summary = if (tpl != null) {
+                TemplateSchema.buildFallbackSummary(tpl.name.resolve(lang), tpl.fields, safeData)
+            } else {
+                current.title to current.lines
+            }
+            val resolvedTitle = patch.title?.trim()?.takeIf { it.isNotEmpty() } ?: summary.first
+            current.copy(
+                title = resolvedTitle,
+                body = summary.second.joinToString("\n") { it.text }.take(1000),
+                lines = summary.second,
+                durationSeconds = targetDuration,
+                enabled = targetEnabled,
+                templateData = safeData
+            )
+        } else {
+            current.copy(
+                title = targetTitle,
+                body = if (current.type == SlideType.TEXT) targetBody else current.body,
+                lines = if (current.type == SlideType.TEXT) targetLines else current.lines,
+                durationSeconds = targetDuration,
+                enabled = targetEnabled,
+                textAlign = targetAlign
+            )
+        }
         val res = contentRepository.updateSlide(updated)
         return if (res.isSuccess) {
             val nextVersion = settingsRepository.bumpConfigVersion()

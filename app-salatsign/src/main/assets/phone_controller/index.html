@@ -117,7 +117,7 @@
         </div>
 
         <div id="slideSheetModeToggle" class="seg-ctrl u-s1" role="tablist">
-          <button type="button" id="sheetModeTextBtn" role="tab" aria-selected="true" class="chip sel" data-action="sheetModeText">Text slide</button>
+          <button type="button" id="sheetModeTemplateBtn" role="tab" aria-selected="true" class="chip sel" data-action="sheetModeTemplate">Template slide</button>
           <button type="button" id="sheetModeImageBtn" role="tab" aria-selected="false" class="chip" data-action="sheetModeImage">Image slide</button>
         </div>
 
@@ -166,6 +166,27 @@
             <input id="slideImageFile" type="file" accept="image/*" />
           </div>
           <button type="button" id="saveImgSlideBtn" class="u-s5" data-action="uploadImageSlide">Upload image slide</button>
+        </div>
+
+        <div id="templateSlideForm" class="hidden">
+          <input id="editingTplSlideId" type="hidden" value="" />
+          <label for="tplSelect">Template</label>
+          <select id="tplSelect" data-change="tplSelectChange"></select>
+          <p id="tplDescription" class="sub u-s1"></p>
+          <div id="tplFieldsContainer" class="u-s5"></div>
+          <label for="tplSlideDuration">Display duration</label>
+          <select id="tplSlideDuration">
+            <option value="10">10s</option>
+            <option value="15" selected>15s</option>
+            <option value="20">20s</option>
+            <option value="30">30s</option>
+            <option value="45">45s</option>
+            <option value="60">60s</option>
+          </select>
+          <div class="row u-s5">
+            <button type="button" id="saveTplSlideBtn" data-action="saveTemplateSlide">Add template slide</button>
+            <button type="button" id="cancelTplEditBtn" class="secondary hidden" data-action="cancelEditSlide">Cancel</button>
+          </div>
         </div>
       </div>
     </div>
@@ -283,6 +304,58 @@
     <!-- TAB 2 (SCHEDULE): FRIDAY JUMU'AH, IQAMAH, HIJRI & SCHEDULED SILENT SCREEN (Phase 5 Quiet Console) -->
     <div id="pane-schedule" class="hidden">
       <div class="sec-head">
+        <h2>Location &amp; calculation</h2>
+      </div>
+      <div class="inset-group inset-pad">
+        <label for="cityPresetSelect" class="u-s3">City preset</label>
+        <select id="cityPresetSelect" data-change="cityPresetChange">
+          <option value="">Custom location</option>
+        </select>
+        <label for="locCityName">City / location label</label>
+        <input id="locCityName" type="text" maxlength="80" placeholder="e.g. Canberra, ACT, Australia" />
+        <div class="grid2">
+          <div>
+            <label for="locLatitude">Latitude</label>
+            <input id="locLatitude" type="number" step="0.0001" min="-90" max="90" />
+          </div>
+          <div>
+            <label for="locLongitude">Longitude</label>
+            <input id="locLongitude" type="number" step="0.0001" min="-180" max="180" />
+          </div>
+        </div>
+        <label for="locZoneId">Timezone (IANA)</label>
+        <input id="locZoneId" type="text" maxlength="64" placeholder="e.g. Australia/Sydney" />
+        <label for="locCalcMethod">Calculation method</label>
+        <select id="locCalcMethod">
+          <option value="SINGAPORE">Singapura / MABIMS</option>
+          <option value="MUSLIM_WORLD_LEAGUE">Muslim World League (MWL)</option>
+          <option value="UMM_AL_QURA">Umm al-Qura (Makkah)</option>
+          <option value="EGYPTIAN">Egyptian Authority</option>
+          <option value="KARACHI">Univ. of Karachi</option>
+          <option value="NORTH_AMERICA">ISNA</option>
+          <option value="DUBAI">Dubai (UAE)</option>
+        </select>
+        <div class="grid2">
+          <div>
+            <label for="locMadhab">Asr madhab</label>
+            <select id="locMadhab">
+              <option value="SHAFI">Shafi'i / Standard</option>
+              <option value="HANAFI">Hanafi</option>
+            </select>
+          </div>
+          <div>
+            <label for="locHighLatRule">High-latitude rule</label>
+            <select id="locHighLatRule">
+              <option value="NONE">None</option>
+              <option value="MIDDLE_OF_THE_NIGHT">Middle of the night</option>
+              <option value="SEVENTH_OF_THE_NIGHT">Seventh of the night</option>
+              <option value="TWILIGHT_ANGLE">Twilight angle</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-head u-s2-head">
         <h2>Friday Jumu'ah sittings</h2>
       </div>
       <div class="inset-group inset-pad">
@@ -301,6 +374,14 @@
       <p class="sub u-s1">Minutes after Adhan (0 = disabled).</p>
       <div class="inset-group inset-pad">
         <div id="iqamahContainer"></div>
+      </div>
+
+      <div class="sec-head u-s2-head">
+        <h2>Prayer time adjustments (offsets)</h2>
+      </div>
+      <p class="sub u-s1">Fine-tune calculated times by -30 to +30 minutes.</p>
+      <div class="inset-group inset-pad">
+        <div id="prayerOffsetsContainer"></div>
       </div>
 
       <div class="sec-head u-s2-head">

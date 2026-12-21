@@ -373,7 +373,10 @@ function setOnlineStatus(isOnline) {
 function updateStickySaveBar() {
   const bar = document.getElementById('stickySaveBar');
   if (!bar) return;
-  bar.classList.toggle('hidden', !dirtyPanes.has(activeTabName));
+  const hasDirty = activeTabName === 'schedule'
+    ? (dirtyPanes.has('schedule') || dirtyPanes.has('silentSchedule'))
+    : dirtyPanes.has(activeTabName);
+  bar.classList.toggle('hidden', !hasDirty);
 }
 function markPaneDirty(paneName) {
   dirtyPanes.add(paneName);
@@ -386,8 +389,19 @@ function clearPaneDirty(paneName) {
 async function saveActiveDirtyPane() {
   if (activeTabName === 'slides') await saveBuiltInSlides();
   else if (activeTabName === 'schedule') {
-    await saveSchedule();
-    await saveSilentSettings();
+    const needSchedule = dirtyPanes.has('schedule');
+    const needSilent = dirtyPanes.has('silentSchedule');
+    if (needSchedule && needSilent) {
+      const ok1 = await saveSchedule(true);
+      const ok2 = await saveSilentSettings(true);
+      if (ok1 && ok2) showMsg('Location, schedule & silent screen saved.', true);
+      else if (ok1) showMsg('Location & schedule saved; silent screen failed.', false);
+      else if (ok2) showMsg('Silent screen saved; location & schedule failed.', false);
+    } else if (needSchedule) {
+      await saveSchedule();
+    } else if (needSilent) {
+      await saveSilentSettings();
+    }
   }
   else if (activeTabName === 'branding') await saveBranding();
   else if (activeTabName === 'notice') await saveTvIdentity();
@@ -705,6 +719,32 @@ async function loadAll() {
     };
     renderIqamah();
 
+    const cityNameEl = document.getElementById('locCityName');
+    const latEl = document.getElementById('locLatitude');
+    const lonEl = document.getElementById('locLongitude');
+    const zoneEl = document.getElementById('locZoneId');
+    const calcEl = document.getElementById('locCalcMethod');
+    const madhabEl = document.getElementById('locMadhab');
+    const highLatEl = document.getElementById('locHighLatRule');
+    if (cityNameEl) cityNameEl.value = d.cityName || '';
+    if (latEl) latEl.value = d.latitude != null ? String(d.latitude) : '';
+    if (lonEl) lonEl.value = d.longitude != null ? String(d.longitude) : '';
+    if (zoneEl) zoneEl.value = d.zoneId || '';
+    if (calcEl) calcEl.value = d.calculationMethodName || 'MUSLIM_WORLD_LEAGUE';
+    if (madhabEl) madhabEl.value = d.madhab || 'SHAFI';
+    if (highLatEl) highLatEl.value = d.highLatitudeRule || 'NONE';
+
+    prayerOffsetValues = {
+      SUBUH: d.offsetSubuh || 0,
+      SUNRISE: d.offsetSunrise || 0,
+      ZUHUR: d.offsetZuhur || 0,
+      ASHR: d.offsetAshr || 0,
+      MAGRIB: d.offsetMagrib || 0,
+      ISYA: d.offsetIsya || 0
+    };
+    renderPrayerOffsets();
+    syncCityPresetSelection();
+
     document.getElementById('hijriOffset').value = String(d.hijriOffsetDays || 0);
     document.getElementById('hijriMidnight').value = String(!!d.hijriChangeAtMidnight);
 
@@ -737,6 +777,18 @@ async function loadAll() {
     b.className = 'pill ' + (used >= max ? 'warn' : 'idle');
     renderSlides(cachedSlides);
     renderRotationOrder(cachedSlides, window.__cachedSettings || {});
+  }
+  const tplRes = await api('/api/v1/slide-templates');
+  if (tplRes.ok && Array.isArray(tplRes.data.templates)) {
+    slideTemplates = tplRes.data.templates;
+    const tplTabBtn = document.getElementById('sheetModeTemplateBtn');
+    if (tplTabBtn) tplTabBtn.classList.toggle('hidden', slideTemplates.length === 0);
+    populateTemplateSelect();
+  }
+  const locRes = await api('/api/v1/location-presets');
+  if (locRes.ok && Array.isArray(locRes.data.cities)) {
+    locationPresets = locRes.data.cities;
+    populateCityPresets();
   }
   await loadNoticeAndPeers();
 }
@@ -1111,7 +1163,7 @@ function renderRotationOrder(slides, settings) {
     titleEl.textContent = item.title;
     const metaEl = document.createElement('div');
     metaEl.className = 'row-meta';
-    const typeLabel = isBuiltIn ? 'Built-in' : (slideObj && slideObj.type === 'IMAGE' ? 'Image' : 'Text');
+    const typeLabel = isBuiltIn ? 'Built-in' : (slideObj && slideObj.type === 'IMAGE' ? 'Image' : (slideObj && slideObj.type === 'TEMPLATE' ? 'Template' : 'Text'));
     metaEl.textContent = typeLabel + ' · ' + item.durationText;
     main.appendChild(titleEl);
     main.appendChild(metaEl);
@@ -1162,7 +1214,7 @@ function renderRotationOrder(slides, settings) {
     titleEl.textContent = s.title || '(Untitled)';
     const metaEl = document.createElement('div');
     metaEl.className = 'row-meta';
-    metaEl.textContent = (s.type === 'IMAGE' ? 'Image' : 'Text') + ' · ' + (s.durationSeconds || 15) + 's · Disabled';
+    metaEl.textContent = (s.type === 'IMAGE' ? 'Image' : (s.type === 'TEMPLATE' ? 'Template' : 'Text')) + ' · ' + (s.durationSeconds || 15) + 's · Disabled';
     main.appendChild(titleEl);
     main.appendChild(metaEl);
 
@@ -1312,16 +1364,329 @@ function renderSlides(slides) {
   if (list) list.innerHTML = '';
 }
 
+let slideTemplates = [];
+let activeTplId = '';
+let activeTplData = { fields: {}, rows: {} };
+
+function resolveLocalized(lt) {
+  if (!lt) return '';
+  if (typeof lt === 'string') return lt;
+  return (getControllerLang() === 'id' && lt.id) ? lt.id : (lt.en || '');
+}
+
+function cloneDefaultTplData(tpl) {
+  const def = tpl && tpl.defaultData ? tpl.defaultData : { fields: {}, rows: {} };
+  const fields = Object.assign({}, def.fields || {});
+  const rows = {};
+  Object.keys(def.rows || {}).forEach(k => {
+    rows[k] = (def.rows[k] || []).map(r => Object.assign({}, r));
+  });
+  return { fields, rows };
+}
+
+function populateTemplateSelect() {
+  const sel = document.getElementById('tplSelect');
+  if (!sel) return;
+  sel.innerHTML = '';
+  slideTemplates.forEach(t => {
+    const opt = document.createElement('option');
+    opt.value = t.id;
+    opt.textContent = resolveLocalized(t.name) || t.id;
+    sel.appendChild(opt);
+  });
+  if (activeTplId && slideTemplates.some(t => t.id === activeTplId)) {
+    sel.value = activeTplId;
+  } else if (slideTemplates.length) {
+    activeTplId = slideTemplates[0].id;
+    sel.value = activeTplId;
+  }
+}
+
+function findTemplate(id) {
+  return slideTemplates.find(t => t.id === id) || null;
+}
+
+function onTemplateSelectChange() {
+  const sel = document.getElementById('tplSelect');
+  const tpl = sel ? findTemplate(sel.value) : null;
+  if (!tpl) return;
+  activeTplId = tpl.id;
+  activeTplData = cloneDefaultTplData(tpl);
+  const durEl = document.getElementById('tplSlideDuration');
+  if (durEl && [10, 15, 20, 30, 45, 60].includes(tpl.defaultDurationSeconds)) {
+    durEl.value = String(tpl.defaultDurationSeconds);
+  }
+  renderTemplateForm(tpl, activeTplData);
+}
+
+function renderTemplateForm(tpl, data) {
+  const descEl = document.getElementById('tplDescription');
+  const container = document.getElementById('tplFieldsContainer');
+  if (!container) return;
+  if (descEl) descEl.textContent = tpl ? resolveLocalized(tpl.description) : '';
+  container.innerHTML = '';
+  if (!tpl || !Array.isArray(tpl.fields)) return;
+
+  tpl.fields.forEach(field => {
+    const fieldType = field.type;
+    const labelText = resolveLocalized(field.label) || field.key;
+
+    if (fieldType === 'text' || fieldType === 'qr') {
+      const wrap = document.createElement('div');
+      wrap.className = 'tpl-field';
+      const lbl = document.createElement('label');
+      lbl.textContent = labelText;
+      const input = field.multiline ? document.createElement('textarea') : document.createElement('input');
+      if (!field.multiline) input.type = 'text';
+      if (field.maxLength) input.maxLength = field.maxLength;
+      if (field.placeholder) input.placeholder = resolveLocalized(field.placeholder);
+      input.value = data.fields[field.key] != null ? data.fields[field.key] : (field.defaultValue || '');
+      input.oninput = (e) => { data.fields[field.key] = e.target.value; };
+      wrap.appendChild(lbl);
+      wrap.appendChild(input);
+      container.appendChild(wrap);
+      return;
+    }
+
+    if (fieldType === 'toggle') {
+      const wrap = document.createElement('div');
+      wrap.className = 'tpl-field tpl-field-toggle';
+      const main = document.createElement('div');
+      const lbl = document.createElement('label');
+      lbl.textContent = labelText;
+      main.appendChild(lbl);
+      const desc = resolveLocalized(field.description);
+      if (desc) {
+        const meta = document.createElement('div');
+        meta.className = 'row-meta';
+        meta.textContent = desc;
+        main.appendChild(meta);
+      }
+      const checked = String(data.fields[field.key] != null ? data.fields[field.key] : field.defaultValue).toLowerCase() === 'true';
+      const sw = document.createElement('button');
+      sw.type = 'button';
+      sw.className = 'switch-btn';
+      sw.setAttribute('role', 'switch');
+      sw.setAttribute('aria-checked', String(checked));
+      sw.setAttribute('aria-label', labelText);
+      sw.onclick = () => {
+        const next = sw.getAttribute('aria-checked') !== 'true';
+        data.fields[field.key] = String(next);
+        sw.setAttribute('aria-checked', String(next));
+      };
+      wrap.appendChild(main);
+      wrap.appendChild(sw);
+      container.appendChild(wrap);
+      return;
+    }
+
+    if (fieldType === 'choice') {
+      const wrap = document.createElement('div');
+      wrap.className = 'tpl-field';
+      const lbl = document.createElement('label');
+      lbl.textContent = labelText;
+      const sel = document.createElement('select');
+      (field.options || []).forEach(o => {
+        const opt = document.createElement('option');
+        opt.value = o.value;
+        opt.textContent = resolveLocalized(o.label) || o.value;
+        sel.appendChild(opt);
+      });
+      sel.value = data.fields[field.key] != null ? data.fields[field.key] : (field.defaultValue || '');
+      sel.onchange = (e) => { data.fields[field.key] = e.target.value; };
+      wrap.appendChild(lbl);
+      wrap.appendChild(sel);
+      container.appendChild(wrap);
+      return;
+    }
+
+    if (fieldType === 'row_list') {
+      const wrap = document.createElement('div');
+      wrap.className = 'tpl-field';
+      const rows = Array.isArray(data.rows[field.key]) ? data.rows[field.key] : [];
+      data.rows[field.key] = rows;
+      const minRows = field.minRows || 1;
+      const maxRows = field.maxRows || 8;
+
+      const header = document.createElement('div');
+      header.className = 'tpl-row-header';
+      const lbl = document.createElement('label');
+      lbl.textContent = labelText + ' (' + rows.length + '/' + maxRows + ')';
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'sm secondary';
+      addBtn.textContent = '+ Add row';
+      addBtn.disabled = rows.length >= maxRows;
+      addBtn.onclick = () => {
+        if (rows.length >= maxRows) return;
+        const blank = {};
+        (field.columns || []).forEach(col => { blank[col.key] = col.defaultValue || ''; });
+        rows.push(blank);
+        renderTemplateForm(tpl, data);
+      };
+      header.appendChild(lbl);
+      header.appendChild(addBtn);
+      wrap.appendChild(header);
+
+      rows.forEach((rowObj, rIdx) => {
+        const card = document.createElement('div');
+        card.className = 'tpl-row-card';
+        const rHead = document.createElement('div');
+        rHead.className = 'tpl-row-head';
+        const rTitle = document.createElement('span');
+        rTitle.className = 'tpl-row-title';
+        rTitle.textContent = 'Row ' + (rIdx + 1);
+        const rActions = document.createElement('div');
+        rActions.className = 'tpl-row-actions';
+
+        if (rows.length > 1) {
+          const up = document.createElement('button');
+          up.type = 'button';
+          up.className = 'order-mini';
+          up.setAttribute('aria-label', 'Move row up');
+          up.innerHTML = UP_SVG;
+          up.disabled = rIdx === 0;
+          up.onclick = () => {
+            if (rIdx === 0) return;
+            const moved = rows.splice(rIdx, 1)[0];
+            rows.splice(rIdx - 1, 0, moved);
+            renderTemplateForm(tpl, data);
+          };
+          const dn = document.createElement('button');
+          dn.type = 'button';
+          dn.className = 'order-mini';
+          dn.setAttribute('aria-label', 'Move row down');
+          dn.innerHTML = DOWN_SVG;
+          dn.disabled = rIdx === rows.length - 1;
+          dn.onclick = () => {
+            if (rIdx >= rows.length - 1) return;
+            const moved = rows.splice(rIdx, 1)[0];
+            rows.splice(rIdx + 1, 0, moved);
+            renderTemplateForm(tpl, data);
+          };
+          rActions.appendChild(up);
+          rActions.appendChild(dn);
+        }
+
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'row-del-btn';
+        del.innerHTML = TRASH_SVG;
+        del.title = 'Delete row';
+        del.disabled = rows.length <= minRows;
+        del.onclick = () => {
+          if (rows.length <= minRows) return;
+          rows.splice(rIdx, 1);
+          renderTemplateForm(tpl, data);
+        };
+        rActions.appendChild(del);
+        rHead.appendChild(rTitle);
+        rHead.appendChild(rActions);
+        card.appendChild(rHead);
+
+        (field.columns || []).forEach(col => {
+          const colWrap = document.createElement('div');
+          colWrap.className = 'tpl-col-field';
+          const cLbl = document.createElement('label');
+          cLbl.textContent = resolveLocalized(col.label) || col.key;
+          colWrap.appendChild(cLbl);
+
+          if (col.kind === 'CHOICE') {
+            const sel = document.createElement('select');
+            (col.options || []).forEach(o => {
+              const opt = document.createElement('option');
+              opt.value = o.value;
+              opt.textContent = resolveLocalized(o.label) || o.value;
+              sel.appendChild(opt);
+            });
+            sel.value = rowObj[col.key] != null ? rowObj[col.key] : (col.defaultValue || '');
+            sel.onchange = (e) => { rowObj[col.key] = e.target.value; };
+            colWrap.appendChild(sel);
+          } else if (col.kind === 'TOGGLE') {
+            const checked = String(rowObj[col.key] != null ? rowObj[col.key] : col.defaultValue).toLowerCase() === 'true';
+            const sw = document.createElement('button');
+            sw.type = 'button';
+            sw.className = 'switch-btn';
+            sw.setAttribute('role', 'switch');
+            sw.setAttribute('aria-checked', String(checked));
+            sw.setAttribute('aria-label', resolveLocalized(col.label) || col.key);
+            sw.onclick = () => {
+              const next = sw.getAttribute('aria-checked') !== 'true';
+              rowObj[col.key] = String(next);
+              sw.setAttribute('aria-checked', String(next));
+            };
+            colWrap.appendChild(sw);
+          } else {
+            const inp = document.createElement('input');
+            inp.type = 'text';
+            if (col.maxLength) inp.maxLength = col.maxLength;
+            if (col.placeholder) inp.placeholder = resolveLocalized(col.placeholder);
+            inp.value = rowObj[col.key] != null ? rowObj[col.key] : (col.defaultValue || '');
+            inp.oninput = (e) => { rowObj[col.key] = e.target.value; };
+            colWrap.appendChild(inp);
+          }
+          card.appendChild(colWrap);
+        });
+
+        wrap.appendChild(card);
+      });
+      container.appendChild(wrap);
+    }
+  });
+}
+
+async function saveTemplateSlide() {
+  const editId = document.getElementById('editingTplSlideId').value;
+  const sel = document.getElementById('tplSelect');
+  const templateId = activeTplId || (sel ? sel.value : '');
+  const durationSeconds = parseInt(document.getElementById('tplSlideDuration').value, 10) || 20;
+  if (!templateId) {
+    showMsg('Select a template first.', false);
+    return;
+  }
+  if (editId) {
+    await patchSlide(editId, { templateData: activeTplData, durationSeconds });
+    cancelEditSlide();
+    return;
+  }
+  const res = await api('/api/v1/slides/template', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ templateId, templateData: activeTplData, durationSeconds })
+  });
+  showMsg(res.ok ? 'Template slide added.' : (res.data.message || 'Failed to add slide.'), res.ok);
+  if (res.ok) { cancelEditSlide(); await loadAll(); }
+}
+
 function setSlideSheetMode(mode) {
   const isImg = mode === 'image';
-  document.getElementById('textSlideForm').classList.toggle('hidden', isImg);
+  const isTpl = mode === 'template';
+  document.getElementById('textSlideForm').classList.toggle('hidden', isImg || isTpl);
   document.getElementById('imageSlideForm').classList.toggle('hidden', !isImg);
+  const tplForm = document.getElementById('templateSlideForm');
+  if (tplForm) tplForm.classList.toggle('hidden', !isTpl);
   const textBtn = document.getElementById('sheetModeTextBtn');
   const imgBtn = document.getElementById('sheetModeImageBtn');
-  textBtn.classList.toggle('sel', !isImg);
+  const tplBtn = document.getElementById('sheetModeTemplateBtn');
+  if (textBtn) {
+    textBtn.classList.toggle('sel', !isImg && !isTpl);
+    textBtn.setAttribute('aria-selected', String(!isImg && !isTpl));
+  }
   imgBtn.classList.toggle('sel', isImg);
-  textBtn.setAttribute('aria-selected', String(!isImg));
+  if (tplBtn) tplBtn.classList.toggle('sel', isTpl);
   imgBtn.setAttribute('aria-selected', String(isImg));
+  if (tplBtn) tplBtn.setAttribute('aria-selected', String(isTpl));
+  if (isTpl && !document.getElementById('editingTplSlideId').value && slideTemplates.length) {
+    populateTemplateSelect();
+    const tpl = findTemplate(activeTplId) || slideTemplates[0];
+    if (tpl) {
+      activeTplId = tpl.id;
+      if (!Object.keys(activeTplData.fields || {}).length && !Object.keys(activeTplData.rows || {}).length) {
+        activeTplData = cloneDefaultTplData(tpl);
+      }
+      renderTemplateForm(tpl, activeTplData);
+    }
+  }
 }
 
 let lastSheetOpener = null;
@@ -1361,7 +1726,7 @@ function openAddSlideSheet(mode) {
   document.getElementById('saveImgSlideBtn').textContent = 'Upload image slide';
   document.getElementById('slideSheetModeToggle').classList.remove('hidden');
   document.getElementById('textFormHeading').textContent = 'Add slide';
-  setSlideSheetMode(mode === 'image' ? 'image' : 'text');
+  setSlideSheetMode(mode === 'image' ? 'image' : (slideTemplates.length > 0 ? 'template' : 'image'));
   showSheetBackdrop('slideSheetBackdrop');
 }
 
@@ -1603,7 +1968,43 @@ function startEditSlide(s) {
     showSheetBackdrop('slideSheetBackdrop');
     return;
   }
+  if (s.type === 'TEMPLATE') {
+    const tpl = findTemplate(s.templateId);
+    if (tpl) {
+      document.getElementById('editingSlideId').value = '';
+      document.getElementById('editingImgSlideId').value = '';
+      document.getElementById('editingTplSlideId').value = s.id;
+      document.getElementById('textFormHeading').textContent = 'Edit template slide';
+      const sel = document.getElementById('tplSelect');
+      populateTemplateSelect();
+      if (sel) { sel.value = tpl.id; sel.disabled = true; }
+      activeTplId = tpl.id;
+      const incoming = s.templateData || {};
+      activeTplData = {
+        fields: Object.assign({}, (tpl.defaultData && tpl.defaultData.fields) || {}, incoming.fields || {}),
+        rows: {}
+      };
+      const baseRows = (tpl.defaultData && tpl.defaultData.rows) || {};
+      Object.keys(baseRows).forEach(k => {
+        const src = (incoming.rows && Array.isArray(incoming.rows[k])) ? incoming.rows[k] : baseRows[k];
+        activeTplData.rows[k] = src.map(r => Object.assign({}, r));
+      });
+      Object.keys(incoming.rows || {}).forEach(k => {
+        if (!activeTplData.rows[k] && Array.isArray(incoming.rows[k])) {
+          activeTplData.rows[k] = incoming.rows[k].map(r => Object.assign({}, r));
+        }
+      });
+      renderTemplateForm(tpl, activeTplData);
+      document.getElementById('tplSlideDuration').value = String([10,15,20,30,45,60].includes(s.durationSeconds) ? s.durationSeconds : tpl.defaultDurationSeconds || 20);
+      document.getElementById('saveTplSlideBtn').textContent = 'Save changes';
+      document.getElementById('cancelTplEditBtn').classList.remove('hidden');
+      setSlideSheetMode('template');
+      showSheetBackdrop('slideSheetBackdrop');
+      return;
+    }
+  }
   document.getElementById('editingImgSlideId').value = '';
+  document.getElementById('editingTplSlideId').value = '';
   document.getElementById('editingSlideId').value = s.id;
   document.getElementById('textFormHeading').textContent = 'Edit text slide';
   document.getElementById('saveTextSlideBtn').textContent = 'Save changes';
@@ -1624,6 +2025,14 @@ function startEditSlide(s) {
 
 function cancelEditSlide() {
   document.getElementById('editingSlideId').value = '';
+  document.getElementById('editingTplSlideId').value = '';
+  const tplSel = document.getElementById('tplSelect');
+  if (tplSel) tplSel.disabled = false;
+  const tplSaveBtn = document.getElementById('saveTplSlideBtn');
+  if (tplSaveBtn) tplSaveBtn.textContent = 'Add template slide';
+  const tplCancelBtn = document.getElementById('cancelTplEditBtn');
+  if (tplCancelBtn) tplCancelBtn.classList.add('hidden');
+  activeTplData = { fields: {}, rows: {} };
   document.getElementById('textFormHeading').textContent = 'Add slide';
   document.getElementById('saveTextSlideBtn').textContent = 'Add text slide';
   document.getElementById('cancelEditBtn').classList.add('hidden');
@@ -1837,24 +2246,136 @@ function renderIqamah() {
   });
 }
 
-async function saveSchedule() {
+let locationPresets = [];
+let prayerOffsetValues = { SUBUH: 0, SUNRISE: 0, ZUHUR: 0, ASHR: 0, MAGRIB: 0, ISYA: 0 };
+const OFFSET_PRAYERS = [
+  { key: 'SUBUH', label: 'Subuh / Fajr' },
+  { key: 'SUNRISE', label: 'Sunrise' },
+  { key: 'ZUHUR', label: 'Zuhur / Dhuhr' },
+  { key: 'ASHR', label: 'Ashr / Asr' },
+  { key: 'MAGRIB', label: 'Magrib / Maghrib' },
+  { key: 'ISYA', label: 'Isya / Isha' }
+];
+
+function populateCityPresets() {
+  const sel = document.getElementById('cityPresetSelect');
+  if (!sel) return;
+  sel.innerHTML = '';
+  const customOpt = document.createElement('option');
+  customOpt.value = '';
+  customOpt.textContent = 'Custom location';
+  sel.appendChild(customOpt);
+  locationPresets.forEach((c, idx) => {
+    const opt = document.createElement('option');
+    opt.value = String(idx);
+    opt.textContent = c.name;
+    sel.appendChild(opt);
+  });
+  syncCityPresetSelection();
+}
+
+function syncCityPresetSelection() {
+  const sel = document.getElementById('cityPresetSelect');
+  const cityName = (document.getElementById('locCityName') || {}).value || '';
+  if (!sel) return;
+  const idx = locationPresets.findIndex(c => c.name === cityName);
+  sel.value = idx >= 0 ? String(idx) : '';
+}
+
+function onCityPresetChange() {
+  const sel = document.getElementById('cityPresetSelect');
+  if (!sel || sel.value === '') return;
+  const preset = locationPresets[parseInt(sel.value, 10)];
+  if (!preset) return;
+  document.getElementById('locCityName').value = preset.name;
+  document.getElementById('locLatitude').value = String(preset.latitude);
+  document.getElementById('locLongitude').value = String(preset.longitude);
+  document.getElementById('locZoneId').value = preset.zoneId;
+  document.getElementById('locCalcMethod').value = preset.calculationMethod;
+  markPaneDirty('schedule');
+}
+
+function renderPrayerOffsets() {
+  const container = document.getElementById('prayerOffsetsContainer');
+  if (!container) return;
+  container.innerHTML = '';
+  OFFSET_PRAYERS.forEach(p => {
+    const val = Math.max(-30, Math.min(30, prayerOffsetValues[p.key] || 0));
+    const row = document.createElement('div');
+    row.className = 'iq-row';
+    const left = document.createElement('div');
+    const leftStrong = document.createElement('strong');
+    leftStrong.textContent = p.label;
+    left.appendChild(leftStrong);
+    const controls = document.createElement('div');
+    controls.className = 'iq-chips';
+    const minus = document.createElement('button');
+    minus.type = 'button';
+    minus.className = 'chip';
+    minus.textContent = '-1';
+    minus.onclick = () => {
+      prayerOffsetValues[p.key] = Math.max(-30, (prayerOffsetValues[p.key] || 0) - 1);
+      markPaneDirty('schedule');
+      renderPrayerOffsets();
+    };
+    const valLabel = document.createElement('span');
+    valLabel.className = 'iq-val' + (val !== 0 ? ' active' : '');
+    valLabel.textContent = (val > 0 ? '+' : '') + val + ' min';
+    const plus = document.createElement('button');
+    plus.type = 'button';
+    plus.className = 'chip';
+    plus.textContent = '+1';
+    plus.onclick = () => {
+      prayerOffsetValues[p.key] = Math.min(30, (prayerOffsetValues[p.key] || 0) + 1);
+      markPaneDirty('schedule');
+      renderPrayerOffsets();
+    };
+    controls.appendChild(minus);
+    controls.appendChild(valLabel);
+    controls.appendChild(plus);
+    row.appendChild(left);
+    row.appendChild(controls);
+    container.appendChild(row);
+  });
+}
+
+async function saveSchedule(suppressToast) {
+  const latRaw = Number(document.getElementById('locLatitude').value);
+  const lonRaw = Number(document.getElementById('locLongitude').value);
+  const payload = {
+    cityName: document.getElementById('locCityName').value.trim(),
+    zoneId: document.getElementById('locZoneId').value.trim(),
+    calculationMethodName: document.getElementById('locCalcMethod').value,
+    madhab: document.getElementById('locMadhab').value,
+    highLatitudeRule: document.getElementById('locHighLatRule').value,
+    offsetSubuh: prayerOffsetValues.SUBUH || 0,
+    offsetSunrise: prayerOffsetValues.SUNRISE || 0,
+    offsetZuhur: prayerOffsetValues.ZUHUR || 0,
+    offsetAshr: prayerOffsetValues.ASHR || 0,
+    offsetMagrib: prayerOffsetValues.MAGRIB || 0,
+    offsetIsya: prayerOffsetValues.ISYA || 0,
+    jumuahMode: document.getElementById('jumuahMode').value,
+    jumuahTimes: jumuahSittings,
+    iqamahSubuh: iqamahValues.SUBUH,
+    iqamahZuhur: iqamahValues.ZUHUR,
+    iqamahAshr: iqamahValues.ASHR,
+    iqamahMagrib: iqamahValues.MAGRIB,
+    iqamahIsya: iqamahValues.ISYA,
+    hijriOffsetDays: parseInt(document.getElementById('hijriOffset').value, 10) || 0,
+    hijriChangeAtMidnight: document.getElementById('hijriMidnight').value === 'true'
+  };
+  if (Number.isFinite(latRaw) && latRaw >= -90 && latRaw <= 90) payload.latitude = latRaw;
+  if (Number.isFinite(lonRaw) && lonRaw >= -180 && lonRaw <= 180) payload.longitude = lonRaw;
   const res = await api('/api/v1/settings', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      jumuahMode: document.getElementById('jumuahMode').value,
-      jumuahTimes: jumuahSittings,
-      iqamahSubuh: iqamahValues.SUBUH,
-      iqamahZuhur: iqamahValues.ZUHUR,
-      iqamahAshr: iqamahValues.ASHR,
-      iqamahMagrib: iqamahValues.MAGRIB,
-      iqamahIsya: iqamahValues.ISYA,
-      hijriOffsetDays: parseInt(document.getElementById('hijriOffset').value, 10) || 0,
-      hijriChangeAtMidnight: document.getElementById('hijriMidnight').value === 'true'
-    })
+    body: JSON.stringify(payload)
   });
-  showMsg(res.ok ? 'Jumu\'ah, Iqamah & Hijri saved.' : (res.data.message || 'Save failed.'), res.ok);
+  if (!suppressToast || !res.ok) {
+    showMsg(res.ok ? 'Location & schedule saved.' : (res.data.message || 'Save failed.'), res.ok);
+  }
   if (res.ok) clearPaneDirty('schedule');
+  return res.ok;
 }
 
 // --- SILENT SCREEN ---
@@ -1895,14 +2416,14 @@ function renderDailySilent() {
     const toggle = document.createElement('button');
     toggle.className = 'chip' + (cfg.enabled ? ' sel' : '');
     toggle.textContent = cfg.enabled ? 'On' : 'Off';
-    toggle.onclick = () => { cfg.enabled = !cfg.enabled; markPaneDirty('schedule'); renderDailySilent(); };
+    toggle.onclick = () => { cfg.enabled = !cfg.enabled; markPaneDirty('silentSchedule'); renderDailySilent(); };
     ctrls.appendChild(toggle);
 
     if (cfg.enabled) {
       const anc = document.createElement('button');
       anc.className = 'chip';
       anc.textContent = cfg.anchor === 'IQAMAH' ? 'Iqamah' : 'Adhan';
-      anc.onclick = () => { cfg.anchor = cfg.anchor === 'IQAMAH' ? 'ADHAN' : 'IQAMAH'; markPaneDirty('schedule'); renderDailySilent(); };
+      anc.onclick = () => { cfg.anchor = cfg.anchor === 'IQAMAH' ? 'ADHAN' : 'IQAMAH'; markPaneDirty('silentSchedule'); renderDailySilent(); };
       const dur = document.createElement('button');
       dur.className = 'chip';
       dur.textContent = cfg.durationMinutes + 'm';
@@ -1910,7 +2431,7 @@ function renderDailySilent() {
         const opts = [10, 15, 20, 30];
         const i = opts.indexOf(cfg.durationMinutes);
         cfg.durationMinutes = opts[(i + 1) % opts.length];
-        markPaneDirty('schedule');
+        markPaneDirty('silentSchedule');
         renderDailySilent();
       };
       ctrls.appendChild(anc);
@@ -1943,7 +2464,7 @@ async function stopSilent() {
     showMsg(res.data.message || 'Failed to stop silent screen.', false);
   }
 }
-async function saveSilentSettings() {
+async function saveSilentSettings(suppressToast) {
   const res = await api('/api/v1/settings', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -1954,8 +2475,11 @@ async function saveSilentSettings() {
       silentDailyPrayers: dailySilent
     })
   });
-  showMsg(res.ok ? 'Silent screen schedule saved.' : (res.data.message || 'Save failed.'), res.ok);
-  if (res.ok) clearPaneDirty('schedule');
+  if (!suppressToast || !res.ok) {
+    showMsg(res.ok ? 'Silent screen schedule saved.' : (res.data.message || 'Save failed.'), res.ok);
+  }
+  if (res.ok) clearPaneDirty('silentSchedule');
+  return res.ok;
 }
 
 // --- BRANDING & DISPLAY ---
@@ -2208,9 +2732,11 @@ const CLICK_ACTIONS = {
   saveTvIdentity: () => { saveTvIdentity(); },
   renamePhone: () => { renameThisPhone('pairedPhoneNameInput'); },
   saveDirtyPane: () => { saveActiveDirtyPane(); },
-  openAddSlide: () => { openAddSlideSheet('text'); },
+  openAddSlide: () => { openAddSlideSheet('template'); },
   sheetModeText: () => { setSlideSheetMode('text'); },
   sheetModeImage: () => { setSlideSheetMode('image'); },
+  sheetModeTemplate: () => { setSlideSheetMode('template'); },
+  saveTemplateSlide: () => { saveTemplateSlide(); },
   closeSlideSheet: () => { closeSlideSheet(); },
   editMenuSlide: () => { const s = menuSlideTarget; closeSlideMenu(); if (s) startEditSlide(s); },
   deleteMenuSlide: () => { const s = menuSlideTarget; closeSlideMenu(); if (s) deleteSlide(s.id); },
@@ -2218,6 +2744,8 @@ const CLICK_ACTIONS = {
 };
 const CHANGE_ACTIONS = {
   jumuahMode: () => { onJumuahModeChange(); markPaneDirty('schedule'); },
+  tplSelectChange: () => { onTemplateSelectChange(); },
+  cityPresetChange: () => { onCityPresetChange(); },
 };
 document.addEventListener('click', (e) => {
   const sw = e.target.closest('[data-switch-for]');
@@ -2233,6 +2761,8 @@ document.addEventListener('click', (e) => {
         onReturnToScheduleChange();
       } else if (sw.closest('#builtInSlidesCard')) {
         markPaneDirty('slides');
+      } else if (sw.closest('#scheduledSilentCard')) {
+        markPaneDirty('silentSchedule');
       } else if (sw.closest('#pane-schedule')) {
         markPaneDirty('schedule');
       } else if (sw.closest('#pane-branding')) {
@@ -2256,6 +2786,7 @@ document.addEventListener('change', (e) => {
   }
   const target = e.target;
   if (target.closest('#builtInSlidesCard')) markPaneDirty('slides');
+  else if (target.closest('#scheduledSilentCard')) markPaneDirty('silentSchedule');
   else if (target.closest('#pane-schedule')) markPaneDirty('schedule');
   else if (target.closest('#pane-branding') && target.id !== 'logoFile') markPaneDirty('branding');
   else if (target.closest('#tvIdentityCard') && (target.id === 'tvDeviceName' || target.id === 'tvRoomGroup')) markPaneDirty('notice');
@@ -2301,5 +2832,7 @@ document.addEventListener('input', (e) => {
     return;
   }
   if (target.closest('#pane-branding') && target.id !== 'logoFile') markPaneDirty('branding');
+  else if (target.closest('#scheduledSilentCard')) markPaneDirty('silentSchedule');
+  else if (target.closest('#pane-schedule')) markPaneDirty('schedule');
   else if (target.closest('#tvIdentityCard') && (target.id === 'tvDeviceName' || target.id === 'tvRoomGroup')) markPaneDirty('notice');
 });

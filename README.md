@@ -50,7 +50,7 @@ A **strictly silent**, white-label digital signage kiosk engineered for mosques,
 
 - **Complete White-Label Branding:** Displays only your custom **Mosque Name**, **Subtitle/Tagline**, and **Mosque Logo** (imported from USB/TV storage or uploaded from a phone) with zero app branding on the live display.
 - **Jumu'ah Sittings & Iqamah Display:** Configure 1 to 3 Friday Jumu'ah sittings (fixed clock time or minutes after Dhuhr, validated across 53 Fridays including DST transitions) and per-prayer Iqamah offsets.
-- **Announcement, QR Code & Built-In Slideshow:** Rotates smoothly between the pinned Main Prayer Schedule (`T_schedule`, default 60s) and up to 6 active slides in any custom order: formatted multi-row text announcements (with per-row alignment, font size, and offline `qrc:` QR code rows), image posters, built-in **Islamic Calendar**, and **63 Offline Quran Verses** — with an optional **Return to Prayer Schedule After Each Slide** mode and a unified Rotation Table in both TV Settings and the Phone Controller.
+- **Announcement, QR Code, Template & Built-In Slideshow:** Rotates smoothly between the pinned Main Prayer Schedule (`T_schedule`, default 60s) and up to 6 active slides in any custom order: formatted multi-row text announcements (with per-row alignment, font size, and offline `qrc:` QR code rows), image posters, **single-file customizable Slide Templates** (auto-discovered across TV Settings and the Phone Controller — see [docs/SLIDE_TEMPLATES.md](docs/SLIDE_TEMPLATES.md)), built-in **Islamic Calendar**, and **63 Offline Quran Verses** — with an optional **Return to Prayer Schedule After Each Slide** mode and a unified Rotation Table in both TV Settings and the Phone Controller.
 - **Strictly Silent Visual Alerts, Silent Screen & Urgent Notice:**
   - **Prayer-Time Alert Banner:** Pauses slides for 5 minutes when prayer time arrives with a glowing visual banner featuring Surah An-Nisa' 4:103 and **zero sound**.
   - **Silent Screen:** Calm near-black display (`"Jumu'ah in progress"` / `"Prayer in progress"`) with minute-by-minute burn-in pixel shift during scheduled prayer windows or manual 15/30/45-minute overrides.
@@ -122,6 +122,7 @@ salat-sign-schedule/
     ├── PHONE_CONTROLLER_PLAN.md             # Web Phone Controller & Multi-TV Sync plan
     ├── SCREENSAVER.md                       # SalatSchedule Android TV screensaver guide
     ├── QURAN_DATA.md                        # Offline 63-verse Quran data & attribution
+    ├── SLIDE_TEMPLATES.md                   # Single-file slide template guide & AI prompt
     ├── salatsign/STORE_LISTING.md           # SalatSign Google Play TV listing
     └── salatschedule/STORE_LISTING.md       # SalatSchedule Google Play TV listing
 ```
