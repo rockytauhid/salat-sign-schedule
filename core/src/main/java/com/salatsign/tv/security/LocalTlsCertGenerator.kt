@@ -320,16 +320,21 @@ object LocalTlsCertGenerator {
         out.write(tag)
         val len = content.size
         when {
-            len < 128 -> out.write(len)
+            len < 128 -> {
+                out.write(len)
+            }
+
             len < 256 -> {
                 out.write(0x81)
                 out.write(len)
             }
+
             len < 65536 -> {
                 out.write(0x82)
                 out.write((len ushr 8) and 0xFF)
                 out.write(len and 0xFF)
             }
+
             else -> {
                 out.write(0x83)
                 out.write((len ushr 16) and 0xFF)

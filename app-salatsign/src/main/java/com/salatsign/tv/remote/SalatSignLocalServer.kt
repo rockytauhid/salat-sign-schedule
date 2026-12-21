@@ -1121,18 +1121,22 @@ class SalatSignLocalServer(
         )
         val verifiedCode = when (verifyResult) {
             is PairCodeVerifyResult.Valid -> verifyResult.normalizedCode
+
             is PairCodeVerifyResult.NoActivePairing -> return errorResponse(
                 400, "Bad Request", "pairing_inactive",
                 "Open Settings → PIN & Remote → Pair Phone on the TV first."
             )
+
             is PairCodeVerifyResult.Expired -> return errorResponse(
                 400, "Bad Request", "pairing_expired",
                 "Pairing code expired. Generate a new code on the TV."
             )
+
             is PairCodeVerifyResult.InvalidCode -> return errorResponse(
                 401, "Unauthorized", "invalid_pairing_code",
                 "Incorrect pairing code."
             )
+
             is PairCodeVerifyResult.RateLimited -> return typedJsonResponse(
                 429, "Too Many Requests",
                 ApiErrorResponse(
@@ -1177,22 +1181,29 @@ class SalatSignLocalServer(
                     )
                 }
 
-                is PairRedeemResult.NoActivePairing -> errorResponse(
+                is PairRedeemResult.NoActivePairing -> {
+                    errorResponse(
                     400, "Bad Request", "pairing_inactive",
                     "Open Settings → PIN & Remote → Pair Phone on the TV first."
                 )
+                }
 
-                is PairRedeemResult.Expired -> errorResponse(
+                is PairRedeemResult.Expired -> {
+                    errorResponse(
                     400, "Bad Request", "pairing_expired",
                     "Pairing code expired. Generate a new code on the TV."
                 )
+                }
 
-                is PairRedeemResult.InvalidCode -> errorResponse(
+                is PairRedeemResult.InvalidCode -> {
+                    errorResponse(
                     401, "Unauthorized", "invalid_pairing_code",
                     "Incorrect pairing code."
                 )
+                }
 
-                is PairRedeemResult.RateLimited -> typedJsonResponse(
+                is PairRedeemResult.RateLimited -> {
+                    typedJsonResponse(
                     429, "Too Many Requests",
                     ApiErrorResponse(
                         error = "rate_limited",
@@ -1200,6 +1211,7 @@ class SalatSignLocalServer(
                         remainingSeconds = res.remainingSeconds
                     )
                 )
+                }
             }
         }
     }

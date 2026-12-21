@@ -41,9 +41,13 @@ class PairingManagerTest {
                 remoteIp = remoteIp,
                 hashedPassword = PinHasher.createHashedWebPassword(password)
             )
+
             is PairCodeVerifyResult.NoActivePairing -> PairRedeemResult.NoActivePairing
+
             is PairCodeVerifyResult.Expired -> PairRedeemResult.Expired
+
             is PairCodeVerifyResult.InvalidCode -> PairRedeemResult.InvalidCode
+
             is PairCodeVerifyResult.RateLimited -> PairRedeemResult.RateLimited(verify.remainingSeconds)
         }
     }

@@ -401,7 +401,10 @@ class SettingsRepository(
                 groupSecretHex = run {
                     val raw = preferences[PreferencesKeys.GROUP_SECRET_HEX] ?: ""
                     if (raw.isBlank()) "" else when (val res = secretCipher.decrypt(raw)) {
-                        is com.salatsign.tv.security.SecretStorageCipher.DecryptResult.Success -> res.plaintext
+                        is com.salatsign.tv.security.SecretStorageCipher.DecryptResult.Success -> {
+                            res.plaintext
+                        }
+
                         is com.salatsign.tv.security.SecretStorageCipher.DecryptResult.KeyLost -> {
                             _secretStorageKeyLost.value = true
                             ""
@@ -422,7 +425,10 @@ class SettingsRepository(
                 deviceEcPrivateKeyBase64 = run {
                     val raw = preferences[PreferencesKeys.DEVICE_EC_PRIVATE_KEY] ?: ""
                     if (raw.isBlank()) "" else when (val res = secretCipher.decrypt(raw)) {
-                        is com.salatsign.tv.security.SecretStorageCipher.DecryptResult.Success -> res.plaintext
+                        is com.salatsign.tv.security.SecretStorageCipher.DecryptResult.Success -> {
+                            res.plaintext
+                        }
+
                         is com.salatsign.tv.security.SecretStorageCipher.DecryptResult.KeyLost -> {
                             _secretStorageKeyLost.value = true
                             ""
@@ -946,6 +952,7 @@ class SettingsRepository(
                         pub = existingPub
                         priv = dec.plaintext
                     }
+
                     is com.salatsign.tv.security.SecretStorageCipher.DecryptResult.KeyLost -> {
                         _secretStorageKeyLost.value = true
                     }

@@ -70,6 +70,7 @@ class AdhanPlaybackService : Service() {
         super.onCreate()
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+
         // Hold a screen wake lock while Adhan/beep plays in the background: PARTIAL_WAKE_LOCK only
         // keeps the CPU awake, so when AUDIOFOCUS_GAIN_TRANSIENT pauses a foreground video app
         // on Fire TV / Android TV, the TV otherwise goes idle and enters screensaver mode.
