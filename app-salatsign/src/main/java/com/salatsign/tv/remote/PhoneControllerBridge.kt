@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 interface PhoneControllerBridge {
     val isRunning: StateFlow<Boolean>
     val controllerUrl: StateFlow<String?>
+    val tvFingerprintV2: String? get() = null
     fun setEnabled(enabled: Boolean)
     fun generatePairingCode(role: RemoteRole): ActivePairingCode
     fun cancelPairingCode()

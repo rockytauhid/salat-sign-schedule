@@ -97,6 +97,8 @@
     <string name="mosque_default_subtitle">Luruskan dan Rapatkan Shaf</string>
     <string name="mosque_hold_ok_toast">Tahan OK selama 3 detik atau tekan Menu untuk Pengaturan Admin</string>
     <string name="mosque_hold_back_exit_toast">Tahan Kembali selama 3 detik untuk keluar</string>
+    <string name="mosque_hold_ok_countdown">Membuka Pengaturan Admin dalam %1$dd…</string>
+    <string name="mosque_hold_back_countdown">Keluar dalam %1$dd…</string>
 
     <!-- Notifications & Services -->
     <string name="notif_channel_adhan_name">Pemutaran Adhan</string>

@@ -329,6 +329,29 @@ class FakeSettingsRepository(
         return pub to priv
     }
 
+    private var persistedTlsCertBase64: String = ""
+
+    override suspend fun getPersistedTlsCertBase64(): String = persistedTlsCertBase64
+
+    override suspend fun savePersistedTlsCertBase64(certDerBase64: String) {
+        persistedTlsCertBase64 = certDerBase64.trim()
+    }
+
+    override suspend fun resetCorruptedSecrets(): Pair<String, String> {
+        val kp = PeerJoinCrypto.generateEphemeralKeyPair()
+        val pub = PeerJoinCrypto.encodePublicKey(kp)
+        val priv = PeerJoinCrypto.encodePrivateKey(kp)
+        persistedTlsCertBase64 = ""
+        state.value = state.value.copy(
+            deviceEcPublicKeyBase64 = pub,
+            deviceEcPrivateKeyBase64 = priv,
+            groupSecretHex = "",
+            peerTvs = emptyList(),
+            secretStorageKeyLost = false
+        )
+        return pub to priv
+    }
+
     override suspend fun setDeviceIdentity(name: String, roomGroup: String) {
         state.value = state.value.copy(deviceName = name.trim(), roomGroup = roomGroup.trim())
     }

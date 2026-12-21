@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,13 +64,27 @@ class MainActivity : ComponentActivity() {
     private val isPinDialogOpen = mutableStateOf(false)
     private val adminHintTrigger = mutableLongStateOf(0L)
     private val exitHintTrigger = mutableLongStateOf(0L)
+    private val okHoldSecondsRemaining = mutableIntStateOf(0)
+    private val backHoldSecondsRemaining = mutableIntStateOf(0)
 
     override fun attachBaseContext(newBase: Context) {
         val language = LanguageSyncCache.getLanguage(newBase)
         super.attachBaseContext(LocaleHelper.wrap(newBase, language))
     }
 
+    private fun clearHoldAndHintState() {
+        dpadCenterHoldJob?.cancel()
+        dpadCenterHoldJob = null
+        backHoldJob?.cancel()
+        backHoldJob = null
+        okHoldSecondsRemaining.intValue = 0
+        backHoldSecondsRemaining.intValue = 0
+        adminHintTrigger.longValue = 0L
+        exitHintTrigger.longValue = 0L
+    }
+
     private fun requestOpenSettings() {
+        clearHoldAndHintState()
         isPinDialogOpen.value = true
     }
 
@@ -110,10 +125,21 @@ class MainActivity : ComponentActivity() {
                     isPinDialogOpen = isPinDialogOpen.value,
                     adminHintTrigger = adminHintTrigger.longValue,
                     exitHintTrigger = exitHintTrigger.longValue,
+                    okHoldSecondsRemaining = okHoldSecondsRemaining.intValue,
+                    backHoldSecondsRemaining = backHoldSecondsRemaining.intValue,
                     onRequestOpenSettings = { requestOpenSettings() },
-                    onOpenSettingsDirect = { isSettingsOpen.value = true },
-                    onCloseSettings = { isSettingsOpen.value = false },
-                    onClosePinDialog = { isPinDialogOpen.value = false },
+                    onOpenSettingsDirect = {
+                        clearHoldAndHintState()
+                        isSettingsOpen.value = true
+                    },
+                    onCloseSettings = {
+                        clearHoldAndHintState()
+                        isSettingsOpen.value = false
+                    },
+                    onClosePinDialog = {
+                        clearHoldAndHintState()
+                        isPinDialogOpen.value = false
+                    },
                     onTriggerExitHint = { exitHintTrigger.longValue = System.currentTimeMillis() }
                 )
             }
@@ -149,8 +175,14 @@ class MainActivity : ComponentActivity() {
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER) {
                 if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                     dpadCenterHoldJob?.cancel()
+                    backHoldJob?.cancel()
+                    backHoldSecondsRemaining.intValue = 0
                     dpadCenterHoldJob = lifecycleScope.launch {
-                        delay(3000)
+                        for (sec in 3 downTo 1) {
+                            okHoldSecondsRemaining.intValue = sec
+                            delay(1000)
+                        }
+                        okHoldSecondsRemaining.intValue = 0
                         dpadCenterHoldJob = null
                         ignoreNextConfirmKeyUp = true
                         requestOpenSettings()
@@ -160,6 +192,7 @@ class MainActivity : ComponentActivity() {
                     val wasStillPending = dpadCenterHoldJob?.isActive == true
                     dpadCenterHoldJob?.cancel()
                     dpadCenterHoldJob = null
+                    okHoldSecondsRemaining.intValue = 0
                     if (wasStillPending) {
                         adminHintTrigger.longValue = System.currentTimeMillis()
                     }
@@ -170,8 +203,14 @@ class MainActivity : ComponentActivity() {
             if (event.keyCode == KeyEvent.KEYCODE_BACK) {
                 if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                     backHoldJob?.cancel()
+                    dpadCenterHoldJob?.cancel()
+                    okHoldSecondsRemaining.intValue = 0
                     backHoldJob = lifecycleScope.launch {
-                        delay(3000)
+                        for (sec in 3 downTo 1) {
+                            backHoldSecondsRemaining.intValue = sec
+                            delay(1000)
+                        }
+                        backHoldSecondsRemaining.intValue = 0
                         backHoldJob = null
                         finish()
                     }
@@ -182,6 +221,7 @@ class MainActivity : ComponentActivity() {
                     val wasStillPending = backHoldJob?.isActive == true
                     backHoldJob?.cancel()
                     backHoldJob = null
+                    backHoldSecondsRemaining.intValue = 0
                     if (wasStillPending) {
                         exitHintTrigger.longValue = System.currentTimeMillis()
                     }
@@ -219,6 +259,8 @@ private fun SalatSignMainContent(
     isPinDialogOpen: Boolean,
     adminHintTrigger: Long,
     exitHintTrigger: Long,
+    okHoldSecondsRemaining: Int,
+    backHoldSecondsRemaining: Int,
     onRequestOpenSettings: () -> Unit,
     onOpenSettingsDirect: () -> Unit,
     onCloseSettings: () -> Unit,
@@ -359,6 +401,8 @@ private fun SalatSignMainContent(
                 uiState = mosqueUiState,
                 adminHintTrigger = adminHintTrigger,
                 exitHintTrigger = exitHintTrigger,
+                okHoldSecondsRemaining = okHoldSecondsRemaining,
+                backHoldSecondsRemaining = backHoldSecondsRemaining,
                 onSkipOverflowQuranVerse = { mosqueViewModel.skipCurrentQuranVerse() },
                 onOpenSettings = onRequestOpenSettings
             )

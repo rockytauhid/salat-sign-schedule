@@ -102,10 +102,49 @@ data class StatusResponse(
 )
 
 @Serializable
+data class AuthHandshakeRequest(
+    val protocolVersion: Int = 2,
+    val clientPublicKeyBase64: String = "",
+    val clientNonceHex: String = ""
+)
+
+@Serializable
+data class AuthHandshakeResponse(
+    val protocolVersion: Int = 2,
+    val challengeId: String,
+    val serverPublicKeyBase64: String,
+    val serverNonceHex: String,
+    val identityPublicKeyBase64: String = "",
+    val identityFingerprint: String = "",
+    val identityFingerprintV2: String = "",
+    val identityDisplayFingerprint: String = "",
+    val handshakeSignatureBase64: String = ""
+)
+
+@Serializable
+data class EncryptedAuthEnvelope(
+    val challengeId: String = "",
+    val ivBase64: String = "",
+    val ciphertextBase64: String = ""
+)
+
+@Serializable
+data class EncryptedSessionEnvelope(
+    val ivBase64: String = "",
+    val ciphertextBase64: String = ""
+)
+
+@Serializable
+data class ResumeSessionRequest(
+    val token: String = ""
+)
+
+@Serializable
 data class PairExchangeRequest(
     val code: String = "",
     val deviceName: String = "",
-    val password: String = ""
+    val password: String = "",
+    val codeProofHex: String = ""
 )
 
 @Serializable
@@ -113,7 +152,10 @@ data class PairExchangeResponse(
     val deviceId: String,
     val deviceName: String,
     val role: String,
-    val token: String
+    val token: String = "",
+    val sessionId: String = "",
+    val sessionKeyBase64: String = "",
+    val expiresInSeconds: Long = 0L
 )
 
 @Serializable
@@ -167,8 +209,12 @@ data class SetWebPasswordResponse(
 
 @Serializable
 data class AuthResponse(
-    val token: String,
-    val expiresInSeconds: Long
+    val token: String = "",
+    val deviceId: String = "",
+    val deviceName: String = "",
+    val expiresInSeconds: Long,
+    val sessionId: String = "",
+    val sessionKeyBase64: String = ""
 )
 
 @Serializable

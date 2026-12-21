@@ -65,10 +65,219 @@ function setThemeControlVisible(visible) {
   if (btn) btn.classList.toggle('hidden', !visible);
 }
 
-let token = localStorage.getItem('salatsign_token') || sessionStorage.getItem('salatsign_token') || '';
-if (token && !localStorage.getItem('salatsign_token')) {
-  localStorage.setItem('salatsign_token', token);
-  sessionStorage.removeItem('salatsign_token');
+const TRUSTED_TV_FP_KEY = 'salatsign_trusted_tv_fp';
+const LAST_DEVICE_ID_KEY = 'salatsign_last_device_id';
+const LEGACY_TOKEN_KEY = 'salatsign_token';
+
+function normalizeStoredFingerprint(raw) {
+  const clean = String(raw || '').trim();
+  if (!clean) return '';
+  if (clean.indexOf('v2:') === 0) return clean;
+  return clean.toUpperCase();
+}
+
+function parseTvFingerprintFromHash() {
+  const rawHash = (location && location.hash) || '';
+  const v2Match = rawHash.match(/tvfp=(v2:[A-Za-z0-9_-]{43})/);
+  const legacyMatch = !v2Match
+    ? rawHash.match(/tvfp=([0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4})/)
+    : null;
+  return v2Match ? v2Match[1] : (legacyMatch ? legacyMatch[1].toUpperCase() : '');
+}
+
+const secState = {
+  sessionId: '',
+  sessionKeys: null,
+  deviceId: localStorage.getItem(LAST_DEVICE_ID_KEY) || '',
+  legacyToken: localStorage.getItem(LEGACY_TOKEN_KEY) || sessionStorage.getItem(LEGACY_TOKEN_KEY) || '',
+  trustedTvFingerprint: normalizeStoredFingerprint(localStorage.getItem(TRUSTED_TV_FP_KEY) || ''),
+  bootstrapTvFingerprint: parseTvFingerprintFromHash(),
+  pendingTvSwitchFingerprint: '',
+  resumeInFlight: null
+};
+
+function clearLegacyTokenSecrets() {
+  secState.legacyToken = '';
+  localStorage.removeItem(LEGACY_TOKEN_KEY);
+  sessionStorage.removeItem(LEGACY_TOKEN_KEY);
+}
+
+async function saveActiveSession(sessionId, sessionKeyBase64, deviceId) {
+  if (deviceId) {
+    secState.deviceId = deviceId;
+    localStorage.setItem(LAST_DEVICE_ID_KEY, deviceId);
+  }
+  if (!sessionId || !sessionKeyBase64) {
+    secState.sessionId = '';
+    secState.sessionKeys = null;
+    return;
+  }
+  const rawKeyBytes = SalatSignCrypto.base64ToBytes(sessionKeyBase64);
+  const derivedKeys = await SalatSignCrypto.deriveSessionKeys(rawKeyBytes, sessionId);
+  rawKeyBytes.fill(0);
+  secState.sessionId = sessionId;
+  secState.sessionKeys = derivedKeys;
+  clearLegacyTokenSecrets();
+}
+
+function clearActiveSession() {
+  secState.sessionId = '';
+  secState.sessionKeys = null;
+}
+
+function showTvSwitchPrompt(oldFp, newFp) {
+  secState.pendingTvSwitchFingerprint = normalizeStoredFingerprint(newFp);
+  const banner = document.getElementById('tvSwitchBanner');
+  const oldEl = document.getElementById('tvSwitchOldFp');
+  const newEl = document.getElementById('tvSwitchNewFp');
+  if (oldEl) oldEl.textContent = oldFp || '(none)';
+  if (newEl) newEl.textContent = secState.pendingTvSwitchFingerprint || '(unknown)';
+  if (banner) banner.classList.remove('hidden');
+}
+
+function hideTvSwitchPrompt() {
+  secState.pendingTvSwitchFingerprint = '';
+  const banner = document.getElementById('tvSwitchBanner');
+  if (banner) banner.classList.add('hidden');
+}
+
+function pinTrustedTvFingerprint(fpV2, legacyFp) {
+  const cleanV2 = normalizeStoredFingerprint(fpV2);
+  if (!cleanV2) return;
+  if (secState.trustedTvFingerprint && secState.trustedTvFingerprint !== cleanV2) {
+    const isLegacyUpgrade = secState.trustedTvFingerprint.indexOf('v2:') !== 0 &&
+      legacyFp && secState.trustedTvFingerprint === legacyFp.toUpperCase();
+    if (!isLegacyUpgrade) return;
+  }
+  secState.trustedTvFingerprint = cleanV2;
+  secState.bootstrapTvFingerprint = '';
+  localStorage.setItem(TRUSTED_TV_FP_KEY, cleanV2);
+}
+
+async function encryptedAuthCall(endpoint, payloadObj) {
+  if (secState.pendingTvSwitchFingerprint) {
+    throw new Error('Confirm "Switch to New TV" or "Keep Saved TV" before connecting.');
+  }
+  const clientNonceHex = SalatSignCrypto.bytesToHex(SalatSignCrypto.randomBytes(16));
+  const kp = await SalatSignCrypto.generateKeyPair();
+  const clientPubB64 = kp.publicKeySpkiBase64;
+  const hsRes = await fetch('/api/v1/auth/handshake', {
+    method: 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      protocolVersion: 2,
+      clientPublicKeyBase64: clientPubB64,
+      clientNonceHex
+    })
+  });
+  const hs = await hsRes.json().catch(() => null);
+  if (!hsRes.ok || !hs || !hs.challengeId) {
+    throw new Error((hs && hs.message) || ('Secure handshake failed (' + hsRes.status + ')'));
+  }
+  if (!hs.identityPublicKeyBase64 || !hs.handshakeSignatureBase64) {
+    throw new Error('TV did not provide an authenticated identity signature');
+  }
+  const [computedFpV2, computedFpLegacy] = await Promise.all([
+    SalatSignCrypto.keyFingerprintV2(hs.identityPublicKeyBase64),
+    SalatSignCrypto.keyFingerprintLegacy(hs.identityPublicKeyBase64)
+  ]);
+  if (!computedFpV2 || (hs.identityFingerprintV2 && computedFpV2 !== hs.identityFingerprintV2)) {
+    throw new Error('TV identity fingerprint mismatch');
+  }
+  const expectedFp = secState.trustedTvFingerprint || secState.bootstrapTvFingerprint;
+  if (expectedFp) {
+    const matchesPin = expectedFp.indexOf('v2:') === 0
+      ? computedFpV2 === expectedFp
+      : computedFpLegacy === expectedFp.toUpperCase();
+    if (!matchesPin) {
+      if (secState.trustedTvFingerprint) {
+        showTvSwitchPrompt(secState.trustedTvFingerprint, computedFpV2);
+      }
+      throw new Error('TV identity key changed. Confirm switching TVs if you intentionally reset or changed TVs.');
+    }
+  }
+  const transcript = SalatSignCrypto.buildHandshakeTranscript(
+    hs.challengeId,
+    clientPubB64,
+    clientNonceHex,
+    hs.serverPublicKeyBase64,
+    hs.serverNonceHex,
+    hs.identityPublicKeyBase64
+  );
+  const validSig = await SalatSignCrypto.verifyHandshakeSignature(
+    hs.identityPublicKeyBase64,
+    transcript,
+    hs.handshakeSignatureBase64
+  );
+  if (!validSig) {
+    throw new Error('TV handshake signature verification failed — connection aborted');
+  }
+  const shared = await SalatSignCrypto.computeSharedSecret(kp.privateKey, hs.serverPublicKeyBase64);
+  const keys = await SalatSignCrypto.deriveHandshakeKeys(shared, transcript);
+  shared.fill(0);
+
+  const bodyToSeal = Object.assign({}, payloadObj);
+  if (endpoint === '/api/v1/pair') {
+    const normalizedCode = String(bodyToSeal.code || '').replace(/\D+/g, '');
+    delete bodyToSeal.code;
+    bodyToSeal.codeProofHex = await SalatSignCrypto.computePairCodeProof(
+      normalizedCode,
+      hs.challengeId,
+      clientPubB64,
+      hs.serverPublicKeyBase64,
+      hs.identityPublicKeyBase64
+    );
+  }
+  const aadReq = 'POST:' + endpoint + ':' + hs.challengeId;
+  const sealed = await SalatSignCrypto.seal(
+    keys.reqEncKey,
+    aadReq,
+    SalatSignCrypto.utf8Encode(JSON.stringify(bodyToSeal))
+  );
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      challengeId: hs.challengeId,
+      ivBase64: sealed.ivBase64,
+      ciphertextBase64: sealed.ciphertextBase64
+    })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error((data && data.message) || ('Request failed (' + res.status + ')'));
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+  const aadResp = 'RESP:' + endpoint + ':' + hs.challengeId;
+  const plainBytes = await SalatSignCrypto.open(
+    keys.respEncKey,
+    aadResp,
+    data.ivBase64,
+    data.ciphertextBase64
+  );
+  pinTrustedTvFingerprint(computedFpV2, computedFpLegacy);
+  return JSON.parse(SalatSignCrypto.utf8Decode(plainBytes));
+}
+
+function resumeSessionIfPossible() {
+  if (secState.resumeInFlight) return secState.resumeInFlight;
+  const payload = secState.legacyToken ? { token: secState.legacyToken } : {};
+  secState.resumeInFlight = encryptedAuthCall('/api/v1/auth/resume', payload)
+    .then(async (res) => {
+      await saveActiveSession(res.sessionId, res.sessionKeyBase64, res.deviceId);
+      return true;
+    })
+    .catch(() => false)
+    .finally(() => {
+      secState.resumeInFlight = null;
+    });
+  return secState.resumeInFlight;
 }
 function defaultDeviceName() {
   const ua = navigator.userAgent || '';
@@ -198,8 +407,8 @@ function openTab(name) {
   updateStickySaveBar();
 }
 async function api(path, opts = {}) {
-  const headers = opts.headers || {};
-  if (token) headers['Authorization'] = 'Bearer ' + token;
+  const method = (opts.method || 'GET').toUpperCase();
+  const baseHeaders = Object.assign({}, opts.headers || {});
   const controller = new AbortController();
   const isLongOp = path === '/api/v1/logo' ||
     path.startsWith('/api/v1/slides/image') ||
@@ -207,9 +416,105 @@ async function api(path, opts = {}) {
     path === '/api/v1/notice';
   const timeoutMs = isLongOp ? 35000 : 10000;
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  const handleUnauthorized = () => {
+    clearActiveSession();
+    currentAuth = null;
+    document.getElementById('app').classList.add('hidden');
+    document.getElementById('logoutBtn').classList.add('hidden');
+    setThemeControlVisible(false);
+    applyControllerTheme('dark', false);
+    document.getElementById('loginCard').classList.remove('hidden');
+    showMsg('Session expired or device revoked. Sign in or pair again from TV Settings.', false);
+    loadStatus();
+  };
+
+  if (path === '/api/v1/status') {
+    let res;
+    try {
+      res = await fetch(path, {
+        ...opts,
+        method,
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: baseHeaders,
+        signal: controller.signal
+      });
+    } catch (err) {
+      clearTimeout(timer);
+      setOnlineStatus(false);
+      const offlineMsg = (err && err.name === 'AbortError')
+        ? 'Request timed out. Check that the TV is awake on the same Wi-Fi.'
+        : "Can't reach the TV. Check Wi-Fi and try again.";
+      showMsg(offlineMsg, false);
+      return { ok: false, status: 0, data: { error: 'network_error', message: offlineMsg } };
+    }
+    clearTimeout(timer);
+    setOnlineStatus(true);
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
+  }
+
+  if (!secState.sessionId || !secState.sessionKeys) {
+    await resumeSessionIfPossible();
+  }
+  if (!secState.sessionId || !secState.sessionKeys) {
+    clearTimeout(timer);
+    if (!opts._silentAuth) handleUnauthorized();
+    return { ok: false, status: 401, data: { error: 'unauthorized', message: 'Valid authenticated session required' } };
+  }
+
+  const ts = String(Date.now());
+  const nonce = SalatSignCrypto.bytesToHex(SalatSignCrypto.randomBytes(16));
+  const isBinaryBody = opts.body !== undefined && typeof opts.body !== 'string';
+  let wireBodyBytes = new Uint8Array(0);
+  let encryptSession = false;
+
+  if (isBinaryBody) {
+    if (opts.body instanceof Uint8Array) {
+      wireBodyBytes = opts.body;
+    } else if (typeof opts.body.arrayBuffer === 'function') {
+      wireBodyBytes = new Uint8Array(await opts.body.arrayBuffer());
+    }
+  } else {
+    encryptSession = true;
+    baseHeaders['X-SalatSign-Encrypted'] = '1';
+    if (typeof opts.body === 'string' && opts.body.length > 0) {
+      const aadReq = method + ':' + path + ':' + secState.sessionId + ':' + ts + ':' + nonce;
+      const sealed = await SalatSignCrypto.seal(
+        secState.sessionKeys.reqEncKey,
+        aadReq,
+        SalatSignCrypto.utf8Encode(opts.body)
+      );
+      wireBodyBytes = SalatSignCrypto.utf8Encode(JSON.stringify(sealed));
+      baseHeaders['Content-Type'] = 'application/json';
+    }
+  }
+
+  const bodyHash = await SalatSignCrypto.sha256Hex(wireBodyBytes);
+  const sig = await SalatSignCrypto.computeRequestSignature(
+    secState.sessionKeys.sigMacKey,
+    method,
+    path,
+    ts,
+    nonce,
+    bodyHash
+  );
+  baseHeaders['X-SalatSign-Session'] = secState.sessionId;
+  baseHeaders['X-SalatSign-Ts'] = ts;
+  baseHeaders['X-SalatSign-Nonce'] = nonce;
+  baseHeaders['X-SalatSign-Sig'] = sig;
+
   let res;
   try {
-    res = await fetch(path, { ...opts, headers, signal: controller.signal });
+    res = await fetch(path, {
+      method,
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: baseHeaders,
+      body: wireBodyBytes.length > 0 ? wireBodyBytes : undefined,
+      signal: controller.signal
+    });
   } catch (err) {
     clearTimeout(timer);
     setOnlineStatus(false);
@@ -220,20 +525,33 @@ async function api(path, opts = {}) {
     return { ok: false, status: 0, data: { error: 'network_error', message: offlineMsg } };
   }
   clearTimeout(timer);
+
+  if (res.status === 401 && !opts._retried) {
+    const resumed = await resumeSessionIfPossible();
+    if (resumed) {
+      return api(path, { ...opts, _retried: true });
+    }
+  }
+
   setOnlineStatus(true);
-  const data = await res.json().catch(() => ({}));
-  if (res.status === 401 && path !== '/api/v1/auth' && path !== '/api/v1/pair' && path !== '/api/v1/auth/password') {
-    token = '';
-    currentAuth = null;
-    localStorage.removeItem('salatsign_token');
-    sessionStorage.removeItem('salatsign_token');
-    document.getElementById('app').classList.add('hidden');
-    document.getElementById('logoutBtn').classList.add('hidden');
-    setThemeControlVisible(false);
-    applyControllerTheme('dark', false);
-    document.getElementById('loginCard').classList.remove('hidden');
-    showMsg('Session expired or device revoked. Sign in or pair again from TV Settings.', false);
-    loadStatus();
+  let data = await res.json().catch(() => ({}));
+  if (encryptSession && res.headers.get('X-SalatSign-Encrypted') === '1' && data && data.ivBase64 && data.ciphertextBase64) {
+    try {
+      const aadResp = 'RESP:' + method + ':' + path + ':' + secState.sessionId + ':' + ts + ':' + nonce;
+      const plainBytes = await SalatSignCrypto.open(
+        secState.sessionKeys.respEncKey,
+        aadResp,
+        data.ivBase64,
+        data.ciphertextBase64
+      );
+      data = JSON.parse(SalatSignCrypto.utf8Decode(plainBytes));
+    } catch (_) {
+      return { ok: false, status: 401, data: { error: 'decryption_failed', message: 'Encrypted response failed authentication' } };
+    }
+  }
+
+  if (res.status === 401) {
+    handleUnauthorized();
   }
   return { ok: res.ok, status: res.status, data };
 }
@@ -251,6 +569,23 @@ async function loadStatus() {
     if (pairBtn) pairBtn.classList.toggle('secondary', hasWebPw);
   }
 }
+function setAuthButtonLoading(formId, btnId, busy, busyLabel, idleLabel) {
+  const form = document.getElementById(formId);
+  const btn = document.getElementById(btnId);
+  if (form) {
+    form.setAttribute('aria-busy', busy ? 'true' : 'false');
+    form.querySelectorAll('input').forEach((inp) => { inp.disabled = busy; });
+  }
+  if (btn) {
+    btn.disabled = busy;
+    btn.classList.toggle('is-loading', busy);
+    const spinner = btn.querySelector('.spinner');
+    const label = btn.querySelector('.btn-label');
+    if (spinner) spinner.classList.toggle('hidden', !busy);
+    if (label) label.textContent = busy ? busyLabel : idleLabel;
+  }
+}
+
 async function pairWithCode() {
   const raw = (document.getElementById('pairCodeInput').value || '').replace(/\D+/g, '');
   if (raw.length !== 6) { showMsg('Enter the 6-digit pairing code shown on the TV.', false); return; }
@@ -259,44 +594,40 @@ async function pairWithCode() {
   if (pw.length < 8) { showMsg('Create an 8+ character password before pairing.', false); return; }
   if (pw !== confirmPw) { showMsg('Passwords do not match.', false); return; }
   const devName = (document.getElementById('deviceNameInput').value || '').trim() || defaultDeviceName();
-  const res = await api('/api/v1/pair', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code: raw, deviceName: devName, password: pw })
-  });
-  if (res.ok && res.data.token) {
-    token = res.data.token;
-    localStorage.setItem('salatsign_token', token);
+  setAuthButtonLoading('pairForm', 'pairBtn', true, 'Pairing with TV…', 'Set Password & Pair');
+  try {
+    const res = await encryptedAuthCall('/api/v1/pair', { code: raw, deviceName: devName, password: pw });
+    await saveActiveSession(res.sessionId, res.sessionKeyBase64, res.deviceId);
     document.getElementById('pairCodeInput').value = '';
     document.getElementById('pairPasswordInput').value = '';
     document.getElementById('pairConfirmPasswordInput').value = '';
-    const pairedName = res.data.deviceName || devName;
+    const pairedName = res.deviceName || devName;
     showMsg('Paired as ' + pairedName + '.', true);
     const ready = await loadAuthMe();
     if (ready) await loadAll();
-  } else {
-    showMsg(res.data.message || 'Pairing failed.', false);
+  } catch (err) {
+    showMsg((err && err.message) || 'Pairing failed.', false);
+  } finally {
+    setAuthButtonLoading('pairForm', 'pairBtn', false, 'Pairing with TV…', 'Set Password & Pair');
   }
 }
 async function loginWithPassword() {
   const pwInp = document.getElementById('webPasswordInput');
   const password = pwInp ? pwInp.value : '';
   if (password.length < 8) { showMsg('Enter your 8+ character password.', false); return; }
-  const preferredDeviceId = localStorage.getItem('salatsign_last_device_id') || '';
-  const res = await api('/api/v1/auth', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password, deviceId: preferredDeviceId })
-  });
-  if (res.ok && res.data.token) {
-    token = res.data.token;
-    localStorage.setItem('salatsign_token', token);
+  const preferredDeviceId = secState.deviceId || localStorage.getItem(LAST_DEVICE_ID_KEY) || '';
+  setAuthButtonLoading('webPasswordLoginForm', 'loginBtn', true, 'Signing in…', 'Sign In');
+  try {
+    const res = await encryptedAuthCall('/api/v1/auth', { password, deviceId: preferredDeviceId });
+    await saveActiveSession(res.sessionId, res.sessionKeyBase64, res.deviceId);
     if (pwInp) pwInp.value = '';
     showMsg('Signed in to SalatSign TV.', true);
     const ready = await loadAuthMe();
     if (ready) await loadAll();
-  } else {
-    showMsg(res.data.message || 'Sign in failed.', false);
+  } catch (err) {
+    showMsg((err && err.message) || 'Sign in failed.', false);
+  } finally {
+    setAuthButtonLoading('webPasswordLoginForm', 'loginBtn', false, 'Signing in…', 'Sign In');
   }
 }
 async function submitChangeWebPassword() {
@@ -321,11 +652,10 @@ async function submitChangeWebPassword() {
   }
 }
 async function logout() {
-  await api('/api/v1/logout', { method: 'POST' });
-  token = '';
+  await api('/api/v1/logout', { method: 'POST', _silentAuth: true });
+  clearActiveSession();
+  clearLegacyTokenSecrets();
   currentAuth = null;
-  localStorage.removeItem('salatsign_token');
-  sessionStorage.removeItem('salatsign_token');
   document.getElementById('app').classList.add('hidden');
   document.getElementById('logoutBtn').classList.add('hidden');
   setThemeControlVisible(false);
@@ -1742,12 +2072,11 @@ async function revokePairedDevice(deviceId, deviceName, isSelf) {
     return;
   }
   if (isSelf) {
-    token = '';
+    clearActiveSession();
+    clearLegacyTokenSecrets();
     currentAuth = null;
-    localStorage.removeItem('salatsign_token');
-    localStorage.removeItem('salatsign_last_device_id');
+    localStorage.removeItem(LAST_DEVICE_ID_KEY);
     localStorage.removeItem(CONTROLLER_THEME_KEY);
-    sessionStorage.removeItem('salatsign_token');
     document.getElementById('app').classList.add('hidden');
     document.getElementById('logoutBtn').classList.add('hidden');
     setThemeControlVisible(false);
@@ -1800,22 +2129,15 @@ window.addEventListener('storage', (e) => {
 });
 document.getElementById('deviceNameInput').placeholder = defaultDeviceName();
 loadStatus();
-// Pre-fill 6-digit pairing code from QR hash (#pair=123456) and clear hash; wait for user to set password before pairing
-const hashMatch = (location.hash || '').match(/pair=(\d{6})/);
-if (hashMatch) {
-  const qrCode = hashMatch[1];
-  try { history.replaceState(null, '', location.pathname); } catch (_) {}
-  document.getElementById('pairCodeInput').value = qrCode;
-  const pwSec = document.getElementById('webPasswordLoginSection');
-  if (pwSec) pwSec.classList.add('hidden');
-  const pairBtn = document.getElementById('pairBtn');
-  if (pairBtn) pairBtn.classList.remove('secondary');
-  showMsg('QR code scanned! Set an 8+ character password below to finish pairing.', true);
-  const pwInput = document.getElementById('pairPasswordInput');
-  if (pwInput) pwInput.focus();
-} else if (token) {
-  loadAuthMe().then((ready) => { if (ready) loadAll(); });
+// Clear QR hash fragment (#tvfp=...) after parsing; pairing code is entered manually from the TV screen
+if (location.hash && typeof history.replaceState === 'function') {
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
 }
+resumeSessionIfPossible().then((ok) => {
+  if (ok) {
+    loadAuthMe().then((ready) => { if (ready) loadAll(); });
+  }
+});
 
 document.addEventListener('submit', (e) => {
   if (e.target && e.target.id === 'pairForm') {
@@ -1832,6 +2154,21 @@ document.addEventListener('submit', (e) => {
 
 // Strict CSP event delegation (zero inline handlers, semantic action names)
 const CLICK_ACTIONS = {
+  confirmTvSwitch: () => {
+    if (secState.pendingTvSwitchFingerprint) {
+      secState.trustedTvFingerprint = secState.pendingTvSwitchFingerprint;
+      localStorage.setItem(TRUSTED_TV_FP_KEY, secState.trustedTvFingerprint);
+      clearActiveSession();
+      clearLegacyTokenSecrets();
+      localStorage.removeItem(LAST_DEVICE_ID_KEY);
+      secState.deviceId = '';
+    }
+    hideTvSwitchPrompt();
+    showMsg('Switched to new TV identity. Please pair or sign in.', true);
+  },
+  cancelTvSwitch: () => {
+    hideTvSwitchPrompt();
+  },
   toggleControllerTheme: () => { toggleControllerTheme(); },
   logout: () => { logout(); },
   tabSlides: () => { openTab('slides'); },

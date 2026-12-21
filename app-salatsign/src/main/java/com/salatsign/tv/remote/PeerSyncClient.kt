@@ -31,6 +31,15 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.security.cert.CertificateException
+import java.security.cert.X509Certificate
+import java.util.Base64
+import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLContext
+import javax.net.ssl.X509TrustManager
 
 /**
  * Pure-JVM HTTP client for HMAC-signed TV-to-TV group sync, ECDH-encrypted join,
@@ -113,7 +122,7 @@ class PeerSyncClient(
                 identityPublicKeyBase64 = selfPeer.publicKeyBase64
             )
             val body = PhoneControllerJson.encode(req).toByteArray(StandardCharsets.UTF_8)
-            val conn = (URL("http://$targetHost:$targetPort/api/v1/peer/join").openConnection() as HttpURLConnection).apply {
+            val conn = openBootstrapPeerHttpsConnection("https://$targetHost:$targetPort/api/v1/peer/join").apply {
                 requestMethod = "POST"
                 connectTimeout = connectTimeoutMs
                 readTimeout = readTimeoutMs
@@ -157,9 +166,12 @@ class PeerSyncClient(
         candidateHost: String,
         candidatePort: Int,
         groupSecretHex: String,
-        selfDeviceId: String
+        selfDeviceId: String,
+        expectedPeerPublicKeyBase64: String
     ): Boolean = withContext(Dispatchers.IO) {
-        if (groupSecretHex.isBlank() || expectedPeerId.isBlank() || candidateHost.isBlank()) return@withContext false
+        if (groupSecretHex.isBlank() || expectedPeerId.isBlank() || candidateHost.isBlank() || expectedPeerPublicKeyBase64.isBlank()) {
+            return@withContext false
+        }
         runCatching {
             val path = "/api/v1/peer/ping"
             val ts = nowMillisProvider()
@@ -174,7 +186,10 @@ class PeerSyncClient(
                 nonce = nonce,
                 body = ByteArray(0)
             )
-            val conn = (URL("http://$candidateHost:$candidatePort$path").openConnection() as HttpURLConnection).apply {
+            val conn = openPinnedPeerHttpsConnection(
+                urlString = "https://$candidateHost:$candidatePort$path",
+                requiredPeerPublicKeyBase64 = expectedPeerPublicKeyBase64
+            ).apply {
                 requestMethod = "GET"
                 connectTimeout = connectTimeoutMs
                 readTimeout = readTimeoutMs
@@ -320,7 +335,10 @@ class PeerSyncClient(
                 nonce = nonce,
                 body = ByteArray(0)
             )
-            val conn = (URL("http://${peer.lastKnownHost}:${peer.port}$path").openConnection() as HttpURLConnection).apply {
+            val conn = openPinnedPeerHttpsConnection(
+                urlString = "https://${peer.lastKnownHost}:${peer.port}$path",
+                requiredPeerPublicKeyBase64 = peer.publicKeyBase64
+            ).apply {
                 requestMethod = "GET"
                 connectTimeout = connectTimeoutMs
                 readTimeout = readTimeoutMs
@@ -381,7 +399,10 @@ class PeerSyncClient(
                 nonce = nonce,
                 body = ByteArray(0)
             )
-            val conn = (URL("http://${peer.lastKnownHost}:${peer.port}$path").openConnection() as HttpURLConnection).apply {
+            val conn = openPinnedPeerHttpsConnection(
+                urlString = "https://${peer.lastKnownHost}:${peer.port}$path",
+                requiredPeerPublicKeyBase64 = peer.publicKeyBase64
+            ).apply {
                 requestMethod = "GET"
                 connectTimeout = connectTimeoutMs
                 readTimeout = 15_000
@@ -435,7 +456,10 @@ class PeerSyncClient(
                 nonce = nonce,
                 body = body
             )
-            val conn = (URL("http://${peer.lastKnownHost}:${peer.port}$path").openConnection() as HttpURLConnection).apply {
+            val conn = openPinnedPeerHttpsConnection(
+                urlString = "https://${peer.lastKnownHost}:${peer.port}$path",
+                requiredPeerPublicKeyBase64 = peer.publicKeyBase64
+            ).apply {
                 requestMethod = "POST"
                 connectTimeout = connectTimeoutMs
                 readTimeout = readTimeoutMs
@@ -502,6 +526,56 @@ class PeerSyncClient(
                 message = e.message ?: "Unreachable"
             )
         }
+    }
+
+    internal fun openPinnedPeerHttpsConnection(
+        urlString: String,
+        requiredPeerPublicKeyBase64: String
+    ): HttpURLConnection {
+        val cleanKey = requiredPeerPublicKeyBase64.trim()
+        if (cleanKey.isEmpty()) {
+            throw CertificateException("Pinned peer public key is missing — refusing unpinned TLS connection")
+        }
+        val expectedPubBytes = runCatching { Base64.getDecoder().decode(cleanKey) }.getOrNull()
+            ?.takeIf { it.isNotEmpty() }
+            ?: throw CertificateException("Pinned peer public key is malformed Base64")
+        val trustManager = object : X509TrustManager {
+            override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
+            override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
+                val leaf = chain?.firstOrNull() ?: throw CertificateException("Missing peer TLS certificate")
+                leaf.checkValidity()
+                val actualPubBytes = leaf.publicKey.encoded
+                if (!MessageDigest.isEqual(expectedPubBytes, actualPubBytes)) {
+                    throw CertificateException("Peer TLS certificate public key does not match pinned TV identity")
+                }
+            }
+            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+        }
+        val sslContext = SSLContext.getInstance("TLS").apply {
+            init(null, arrayOf(trustManager), SecureRandom())
+        }
+        val conn = URL(urlString).openConnection() as HttpsURLConnection
+        conn.sslSocketFactory = sslContext.socketFactory
+        conn.hostnameVerifier = HostnameVerifier { _, _ -> true }
+        return conn
+    }
+
+    private fun openBootstrapPeerHttpsConnection(urlString: String): HttpURLConnection {
+        val trustManager = object : X509TrustManager {
+            override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
+            override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
+                val leaf = chain?.firstOrNull() ?: throw CertificateException("Missing peer TLS certificate")
+                leaf.checkValidity()
+            }
+            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+        }
+        val sslContext = SSLContext.getInstance("TLS").apply {
+            init(null, arrayOf(trustManager), SecureRandom())
+        }
+        val conn = URL(urlString).openConnection() as HttpsURLConnection
+        conn.sslSocketFactory = sslContext.socketFactory
+        conn.hostnameVerifier = HostnameVerifier { _, _ -> true }
+        return conn
     }
 
     private fun verifySignedResponse(

@@ -7,6 +7,8 @@ import android.util.Log
 import com.salatsign.tv.data.api.AcceptPeerKeyRequest
 import com.salatsign.tv.data.api.ApiConstants
 import com.salatsign.tv.data.api.ApiErrorResponse
+import com.salatsign.tv.data.api.AuthHandshakeRequest
+import com.salatsign.tv.data.api.AuthHandshakeResponse
 import com.salatsign.tv.data.api.AuthMeResponse
 import com.salatsign.tv.data.api.AuthRequest
 import com.salatsign.tv.data.api.AuthResponse
@@ -15,7 +17,9 @@ import com.salatsign.tv.data.api.BrowserRemovePeerRequest
 import com.salatsign.tv.data.api.CreateSlideResponse
 import com.salatsign.tv.data.api.CreateTextSlideRequest
 import com.salatsign.tv.data.api.DailySilentPrayerDto
+import com.salatsign.tv.data.api.EncryptedAuthEnvelope
 import com.salatsign.tv.data.api.EncryptedPeerSyncEnvelope
+import com.salatsign.tv.data.api.EncryptedSessionEnvelope
 import com.salatsign.tv.data.api.DeleteSlideResponse
 import com.salatsign.tv.data.api.FullConfigResponse
 import com.salatsign.tv.data.api.FullConfigWriteRequest
@@ -45,6 +49,7 @@ import com.salatsign.tv.data.api.PeerSyncPayload
 import com.salatsign.tv.data.api.PeerSyncPushResultResponse
 import com.salatsign.tv.data.api.PhoneControllerJson
 import com.salatsign.tv.data.api.RenamePairedDeviceRequest
+import com.salatsign.tv.data.api.ResumeSessionRequest
 import com.salatsign.tv.data.api.SetWebPasswordRequest
 import com.salatsign.tv.data.api.SetWebPasswordResponse
 import com.salatsign.tv.data.api.SettingsPatchRequest
@@ -77,6 +82,8 @@ import com.salatsign.tv.data.repository.ISettingsRepository
 import com.salatsign.tv.engine.SlideBudget
 import com.salatsign.tv.security.GroupSyncConflictResolver
 import com.salatsign.tv.security.JoinCodeRedeemResult
+import com.salatsign.tv.security.LocalTlsCertGenerator
+import com.salatsign.tv.security.PairCodeVerifyResult
 import com.salatsign.tv.security.PairRedeemResult
 import com.salatsign.tv.security.PairedDeviceRecord
 import com.salatsign.tv.security.PairingManager
@@ -84,11 +91,13 @@ import com.salatsign.tv.security.PeerAssetValidator
 import com.salatsign.tv.security.PeerHmacAuth
 import com.salatsign.tv.security.PeerJoinCrypto
 import com.salatsign.tv.security.PeerTvRecord
+import com.salatsign.tv.security.PhoneSessionCrypto
 import com.salatsign.tv.security.PinHasher
 import com.salatsign.tv.security.PinVerifyResult
 import com.salatsign.tv.security.RemoteRole
 import com.salatsign.tv.security.UrgentNoticeRecord
 import com.salatsign.tv.ui.mosque.BuiltInSlideRegistry
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -99,24 +108,33 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.Base64
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLServerSocket
 
 data class HttpRequest(
     val method: String,
@@ -124,7 +142,8 @@ data class HttpRequest(
     val queryParams: Map<String, String> = emptyMap(),
     val headers: Map<String, String> = emptyMap(),
     val body: ByteArray = ByteArray(0),
-    val remoteAddress: String = "127.0.0.1"
+    val remoteAddress: String = "127.0.0.1",
+    val pathWithQuery: String = path
 )
 
 data class HttpResponse(
@@ -199,14 +218,19 @@ class SalatSignLocalServer(
         private const val HEADER_DEADLINE_MILLIS = 10_000L
         private const val JSON_BODY_DEADLINE_MILLIS = 30_000L
         private const val UPLOAD_BODY_DEADLINE_MILLIS = 120_000L
-        private const val SESSION_TTL_MILLIS = 30 * 60 * 1000L
         private const val PASSWORD_SESSION_TTL_MILLIS = 7L * 24 * 60 * 60 * 1000L
+        private const val HANDSHAKE_TTL_MILLIS = 60_000L
+        private const val MAX_PENDING_HANDSHAKES = 32
+        private const val MAX_ACTIVE_SESSIONS = 32
+        private const val SESSION_TIMESTAMP_SKEW_MILLIS = 5 * 60 * 1000L
+        private const val SESSION_NONCE_TTL_MILLIS = 10 * 60 * 1000L
+        private const val MAX_SEEN_NONCES_PER_SESSION = 2048
+        private const val PAIR_COOKIE_NAME = "salatsign_pair"
         private const val RATE_LIMIT_WINDOW_MILLIS = 60_000L
         private const val RATE_LIMIT_MAX_AUTH_PER_IP = 15
         private const val LOCKOUT_STALE_PRUNE_MILLIS = 60 * 60 * 1000L
         private const val GLOBAL_PIN_LOCKOUT_THRESHOLD = 30
         private const val GLOBAL_PIN_LOCKOUT_MILLIS = 5 * 60 * 1000L
-        private const val MAX_PASSWORD_FALLBACK_CANDIDATES = 3
         internal const val MAX_ROTATION_RETRY_ATTEMPTS = 6
 
         private val defaultJvmWebAssetProvider: () -> ByteArray = {
@@ -234,11 +258,29 @@ class SalatSignLocalServer(
     private val autoPushMutex = Mutex()
     private val connectionSemaphore = Semaphore(maxConcurrentConnections)
     private val uploadSemaphore = Semaphore(1)
+    private data class PendingHandshake(
+        val challengeId: String,
+        val keys: PhoneSessionCrypto.HandshakeKeys,
+        val clientPublicKeyBase64: String,
+        val serverPublicKeyBase64: String,
+        val identityPublicKeyBase64: String,
+        val expiresAtEpochMillis: Long
+    )
+
+    private data class ActiveSession(
+        val sessionId: String,
+        val sessionKey: ByteArray,
+        val sessionKeys: PhoneSessionCrypto.SessionKeys,
+        val deviceId: String,
+        val authType: String,
+        val expiresAtEpochMillis: Long
+    )
+
     private val activeConnectionsByIp = ConcurrentHashMap<String, Int>()
-    private val sessions = ConcurrentHashMap<String, Long>()
-    private val passwordSessions = ConcurrentHashMap<String, Pair<String, Long>>()
+    private val pendingHandshakes = ConcurrentHashMap<String, PendingHandshake>()
+    private val activeSessions = ConcurrentHashMap<String, ActiveSession>()
+    private val seenNoncesBySession = ConcurrentHashMap<String, ConcurrentHashMap<String, Long>>()
     private val authAttemptsByIp = ConcurrentHashMap<String, MutableList<Long>>()
-    private val cachedActivePairedHashes = ConcurrentHashMap.newKeySet<String>()
     private val lastTouchByDeviceId = ConcurrentHashMap<String, Long>()
     private val peerHealthById = ConcurrentHashMap<String, PeerHealthDto>()
 
@@ -259,17 +301,14 @@ class SalatSignLocalServer(
     // Review 7 R7-1: Track mismatched peer EC keys so a MANAGE admin can explicitly accept a reset TV's new key
     private val pendingKeyMismatchesByPeerId = ConcurrentHashMap<String, PeerKeyMismatchDto>()
 
-    private sealed interface AuthContext {
-        val role: RemoteRole
-        data class Paired(val device: PairedDeviceRecord) : AuthContext {
-            override val role: RemoteRole get() = device.role
-        }
-        data class PinSession(val token: String) : AuthContext {
-            override val role: RemoteRole get() = RemoteRole.MANAGE
-        }
-        data class PasswordSession(val token: String, val device: PairedDeviceRecord) : AuthContext {
-            override val role: RemoteRole get() = device.role
-        }
+    private data class AuthContext(
+        val session: ActiveSession,
+        val device: PairedDeviceRecord,
+        val requestTs: String,
+        val requestNonce: String
+    ) {
+        val role: RemoteRole get() = device.role
+        val authType: String get() = session.authType
     }
 
     // Per-IP isolated remote lockout state (with a high global ceiling) so a single LAN device
@@ -295,22 +334,74 @@ class SalatSignLocalServer(
     private var serverSocket: ServerSocket? = null
     private var acceptJob: Job? = null
 
+    @Volatile
+    var tlsMaterial: LocalTlsCertGenerator.TlsServerMaterial? = null
+        private set
+
     private val _isRunning = MutableStateFlow(false)
     val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
+
+    private fun isPrivateOrLoopbackIp(rawIp: String): Boolean {
+        val clean = rawIp.trim().removePrefix("/")
+        if (clean.isEmpty() || clean == "unknown") return false
+        return runCatching {
+            val addr = InetAddress.getByName(clean)
+            addr.isLoopbackAddress || addr.isSiteLocalAddress || addr.isLinkLocalAddress ||
+                (addr is Inet6Address && ((addr.address[0].toInt() and 0xFE) == 0xFC))
+        }.getOrDefault(false)
+    }
 
     @Synchronized
     fun start(): Boolean {
         if (_isRunning.value) return true
         return try {
-            val socket = ServerSocket(port)
-            serverSocket = socket
+            val (identityPub, identityPriv) = runBlocking { settingsRepository.ensureDeviceEcKeyPair() }
+            if (identityPub.isBlank() || identityPriv.isBlank()) {
+                Log.e(TAG, "Cannot start HTTPS SalatSignLocalServer: TV identity keys unavailable")
+                _isRunning.value = false
+                return false
+            }
+            val existingCertB64 = runBlocking { settingsRepository.getPersistedTlsCertBase64() }
+            val localIps = LocalNetworkUtils.getAllLocalIpv4Addresses().toSet()
+            val material = LocalTlsCertGenerator.buildServerTlsMaterial(
+                identityPrivateKeyBase64 = identityPriv,
+                identityPublicKeyBase64 = identityPub,
+                sanIpv4Addresses = localIps,
+                existingCertDerBase64 = existingCertB64,
+                nowEpochMillis = nowMillisProvider()
+            )
+            if (material.certDerBase64 != existingCertB64) {
+                runBlocking { settingsRepository.savePersistedTlsCertBase64(material.certDerBase64) }
+            }
+            tlsMaterial = material
+            val sslServer = (material.sslContext.serverSocketFactory.createServerSocket(port) as SSLServerSocket).apply {
+                val supported = supportedProtocols.toSet()
+                val preferred = listOf("TLSv1.3", "TLSv1.2").filter { it in supported }
+                if (preferred.isNotEmpty()) {
+                    enabledProtocols = preferred.toTypedArray()
+                }
+                val strongCiphers = supportedCipherSuites.filter { cipher ->
+                    cipher.startsWith("TLS_AES_") ||
+                        cipher.startsWith("TLS_CHACHA20_") ||
+                        (cipher.startsWith("TLS_ECDHE_ECDSA_WITH_") && (cipher.contains("_GCM_") || cipher.contains("_CHACHA20_")))
+                }
+                if (strongCiphers.isNotEmpty()) {
+                    enabledCipherSuites = strongCiphers.toTypedArray()
+                }
+            }
+            serverSocket = sslServer
             _isRunning.value = true
             acceptJob = scope.launch {
-                Log.d(TAG, "SalatSign Local Phone Controller started on port $port")
-                while (isActive && !socket.isClosed) {
+                Log.d(TAG, "SalatSign HTTPS Phone Controller listening on port ${sslServer.localPort} (TV Key: ${material.identityDisplayFingerprint})")
+                while (isActive && !sslServer.isClosed) {
                     try {
-                        val client = socket.accept()
+                        val client = sslServer.accept()
                         val remoteIp = client.inetAddress?.hostAddress ?: "unknown"
+                        if (!isPrivateOrLoopbackIp(remoteIp)) {
+                            Log.w(TAG, "Rejected non-LAN client connection from $remoteIp")
+                            runCatching { client.close() }
+                            continue
+                        }
                         if (!connectionSemaphore.tryAcquire()) {
                             rejectBusyOffAcceptLoop(client, "too_many_connections", "Server busy")
                             continue
@@ -329,18 +420,33 @@ class SalatSignLocalServer(
                             }
                         }
                     } catch (e: Exception) {
-                        if (!socket.isClosed) {
-                            Log.w(TAG, "Error accepting LAN client", e)
+                        if (!sslServer.isClosed) {
+                            Log.w(TAG, "Error accepting LAN TLS client", e)
                         }
                     }
                 }
             }
             true
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to start local server on port $port", e)
+            Log.e(TAG, "Failed to start HTTPS local server on port $port", e)
             _isRunning.value = false
             false
         }
+    }
+
+    @Synchronized
+    fun refreshTlsCertificateIfNetworkChanged() {
+        if (!_isRunning.value) return
+        val current = tlsMaterial ?: return
+        val localIps = LocalNetworkUtils.getAllLocalIpv4Addresses().toSet()
+        val existingSans = current.certificate.subjectAlternativeNames
+            ?.mapNotNull { it.getOrNull(1)?.toString()?.trim() }
+            ?.toSet()
+            .orEmpty()
+        if (localIps.all { it in existingSans }) return
+        Log.i(TAG, "LAN IP addresses changed; rotating TLS certificate SANs and restarting listener")
+        stop()
+        start()
     }
 
     private fun tryAcquireIpSlot(ip: String): Boolean {
@@ -385,7 +491,9 @@ class SalatSignLocalServer(
         acceptJob = null
         runCatching { serverSocket?.close() }
         serverSocket = null
-        sessions.clear()
+        pendingHandshakes.clear()
+        activeSessions.clear()
+        seenNoncesBySession.clear()
         authAttemptsByIp.clear()
         remoteLockoutByIp.clear()
         globalRemoteFailedAttempts = 0
@@ -448,6 +556,14 @@ class SalatSignLocalServer(
                 }
                 runCatching { writeHttpResponse(socket.getOutputStream(), response) }
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SSLException) {
+            Log.d(TAG, "TLS handshake/connection closed by $remoteIp: ${e.message}")
+        } catch (e: IOException) {
+            Log.d(TAG, "Client connection closed by $remoteIp: ${e.message}")
+        } catch (e: Exception) {
+            Log.w(TAG, "Unexpected error handling client $remoteIp", e)
         } finally {
             if (acquiredUploadSlot) {
                 uploadSemaphore.release()
@@ -471,14 +587,18 @@ class SalatSignLocalServer(
     }
 
     internal fun validateOriginHeader(req: HttpRequest): HttpResponse? {
+        val secFetchSite = req.headers["sec-fetch-site"]?.trim()?.lowercase(Locale.ROOT)
+        if (!secFetchSite.isNullOrEmpty() && secFetchSite != "same-origin" && secFetchSite != "none") {
+            return errorResponse(403, "Forbidden", "invalid_origin", "Cross-site request rejected")
+        }
         val rawOrigin = req.headers["origin"]?.trim() ?: return null
         if (rawOrigin.isEmpty() || rawOrigin.equals("null", ignoreCase = true)) {
             return errorResponse(403, "Forbidden", "invalid_origin", "Origin header not allowed")
         }
         val parsed = runCatching { URI(rawOrigin) }.getOrNull()
             ?: return errorResponse(403, "Forbidden", "invalid_origin", "Malformed Origin header")
-        if (!parsed.scheme.equals("http", ignoreCase = true)) {
-            return errorResponse(403, "Forbidden", "invalid_origin", "Origin scheme not allowed")
+        if (!parsed.scheme.equals("https", ignoreCase = true)) {
+            return errorResponse(403, "Forbidden", "invalid_origin", "Origin scheme must be https")
         }
         val originHost = parsed.host?.lowercase(Locale.ROOT)
             ?: return errorResponse(403, "Forbidden", "invalid_origin", "Malformed Origin header")
@@ -564,17 +684,24 @@ class SalatSignLocalServer(
             return HttpResponse(204, "No Content", "text/plain", ByteArray(0))
         }
 
-        // Public endpoints & static web assets (Review 4 L1: no inline scripts/styles)
+        // Public endpoints & static web assets (strict CSP, SRI-protected scripts/styles)
         if (method == "GET" && (path == "/" || path == "/index.html")) {
+            val rawHtml = webAssetProvider().toString(StandardCharsets.UTF_8)
+            val htmlWithSri = injectAssetSubresourceIntegrity(rawHtml)
             return HttpResponse(
                 statusCode = 200,
                 statusText = "OK",
                 contentType = "text/html; charset=utf-8",
-                body = webAssetProvider()
+                body = htmlWithSri.toByteArray(StandardCharsets.UTF_8)
             )
         }
         if (method == "GET" && path == "/app.js") {
             val bytes = staticAssetProvider("app.js")
+                ?: return errorResponse(404, "Not Found", "not_found", "Asset not found")
+            return HttpResponse(200, "OK", "application/javascript; charset=utf-8", bytes)
+        }
+        if (method == "GET" && path == "/crypto.js") {
+            val bytes = staticAssetProvider("crypto.js")
                 ?: return errorResponse(404, "Not Found", "not_found", "Asset not found")
             return HttpResponse(200, "OK", "application/javascript; charset=utf-8", bytes)
         }
@@ -592,7 +719,6 @@ class SalatSignLocalServer(
         if (method == "GET" && path == "/api/v1/status") {
             val deviceId = settingsRepository.ensureDeviceId()
             val settings = settingsRepository.appSettingsFlow.first()
-            syncPairedHashCache(settings)
             val now = nowMillisProvider()
             val activePairedCount = settings.pairedDevices.count { !it.isRevoked }
             val hasAnyPhonePassword = settings.pairedDevices.any {
@@ -611,11 +737,22 @@ class SalatSignLocalServer(
                     roomGroup = settings.roomGroup,
                     configVersion = settings.configVersion,
                     pairedDeviceCount = activePairedCount,
-                    lanPinLoginEnabled = settings.lanPinLoginEnabled,
+                    lanPinLoginEnabled = false,
                     webPasswordConfigured = hasAnyPhonePassword
                 ),
                 etag = "\"${settings.configVersion}\""
             )
+        }
+
+        if (method == "POST" && path == "/api/v1/auth/handshake") {
+            if (req.body.size > MAX_PRE_AUTH_BODY_BYTES) {
+                return errorResponse(413, "Payload Too Large", "payload_too_large", "Request body exceeds limit")
+            }
+            return try {
+                handleAuthHandshake(req)
+            } catch (_: IllegalArgumentException) {
+                errorResponse(400, "Bad Request", "invalid_json", "Malformed JSON payload")
+            }
         }
 
         if (method == "POST" && path == "/api/v1/pair") {
@@ -649,91 +786,95 @@ class SalatSignLocalServer(
                 return errorResponse(413, "Payload Too Large", "payload_too_large", "Request body exceeds limit")
             }
             return try {
-                handleAuth(req)
+                handlePasswordAuth(req)
             } catch (_: IllegalArgumentException) {
                 errorResponse(400, "Bad Request", "invalid_json", "Malformed JSON payload")
             }
         }
 
-        // All remaining /api/v1/* endpoints require a valid paired device token or active PIN session
+        if (method == "POST" && path == "/api/v1/auth/resume") {
+            if (req.body.size > MAX_PRE_AUTH_BODY_BYTES) {
+                return errorResponse(413, "Payload Too Large", "payload_too_large", "Request body exceeds limit")
+            }
+            return try {
+                handleResumeSession(req)
+            } catch (_: IllegalArgumentException) {
+                errorResponse(400, "Bad Request", "invalid_json", "Malformed JSON payload")
+            }
+        }
+
+        // All remaining /api/v1/* endpoints require a replay-protected HMAC-SHA256 Phone Controller session
         val currentSettings = settingsRepository.appSettingsFlow.first()
-        syncPairedHashCache(currentSettings)
-        val authCtx = authenticateRequest(req.headers, currentSettings)
-            ?: return errorResponse(401, "Unauthorized", "unauthorized", "Valid paired device or admin session required")
+        val authCtx = authenticate(req, currentSettings)
+            ?: return errorResponse(401, "Unauthorized", "unauthorized", "Valid authenticated session required")
+
+        val encryptSession = req.headers["x-salatsign-encrypted"]?.trim() == "1"
+        val effectiveReq = if (encryptSession && req.body.isNotEmpty()) {
+            val env = try {
+                PhoneControllerJson.decode<EncryptedSessionEnvelope>(req.body.toString(StandardCharsets.UTF_8))
+            } catch (_: Exception) {
+                return errorResponse(400, "Bad Request", "invalid_encrypted_envelope", "Malformed encrypted request envelope")
+            }
+            if (env.ivBase64.isBlank() || env.ciphertextBase64.isBlank()) {
+                return errorResponse(400, "Bad Request", "invalid_encrypted_envelope", "Incomplete encrypted request envelope")
+            }
+            val aad = "$method:${req.pathWithQuery}:${authCtx.session.sessionId}:${authCtx.requestTs}:${authCtx.requestNonce}"
+            val plainBytes = try {
+                PhoneSessionCrypto.open(
+                    encKey = authCtx.session.sessionKeys.reqEncKey,
+                    aad = aad,
+                    ivBase64 = env.ivBase64,
+                    ciphertextBase64 = env.ciphertextBase64
+                )
+            } catch (_: Exception) {
+                return errorResponse(401, "Unauthorized", "decryption_failed", "Encrypted request failed authentication")
+            }
+            req.copy(body = plainBytes)
+        } else {
+            req
+        }
 
         return try {
-            val response = when {
+            val rawResponse = when {
                 method == "GET" && path == "/api/v1/auth/me" -> {
-                    when (authCtx) {
-                        is AuthContext.Paired -> typedJsonResponse(
-                            200, "OK",
-                            AuthMeResponse(
-                                authType = "PAIRED",
-                                deviceId = authCtx.device.deviceId,
-                                deviceName = authCtx.device.deviceName,
-                                role = authCtx.role.name,
-                                webPasswordConfigured = authCtx.device.hasPassword
-                            )
+                    typedJsonResponse(
+                        200, "OK",
+                        AuthMeResponse(
+                            authType = authCtx.authType,
+                            deviceId = authCtx.device.deviceId,
+                            deviceName = authCtx.device.deviceName,
+                            role = authCtx.role.name,
+                            webPasswordConfigured = authCtx.device.hasPassword
                         )
-
-                        is AuthContext.PasswordSession -> typedJsonResponse(
-                            200, "OK",
-                            AuthMeResponse(
-                                authType = "PASSWORD_SESSION",
-                                deviceId = authCtx.device.deviceId,
-                                deviceName = authCtx.device.deviceName,
-                                role = authCtx.role.name,
-                                webPasswordConfigured = authCtx.device.hasPassword
-                            )
-                        )
-
-                        is AuthContext.PinSession -> typedJsonResponse(
-                            200, "OK",
-                            AuthMeResponse(
-                                authType = "PIN_SESSION",
-                                role = authCtx.role.name,
-                                webPasswordConfigured = false
-                            )
-                        )
-                    }
+                    )
                 }
 
                 method == "PATCH" && path == "/api/v1/auth/me" -> {
-                    val device = when (authCtx) {
-                        is AuthContext.Paired -> authCtx.device
-                        is AuthContext.PasswordSession -> authCtx.device
-                        is AuthContext.PinSession -> null
-                    }
-                    if (device == null) {
-                        errorResponse(400, "Bad Request", "not_paired_device", "Only paired devices can set a device name")
+                    val device = authCtx.device
+                    val body = PhoneControllerJson.decode<RenamePairedDeviceRequest>(effectiveReq.body.toString(StandardCharsets.UTF_8))
+                    val cleanName = body.deviceName.trim().take(48)
+                    if (cleanName.isEmpty()) {
+                        errorResponse(400, "Bad Request", "empty_name", "Device name cannot be empty")
                     } else {
-                        val body = PhoneControllerJson.decode<RenamePairedDeviceRequest>(req.body.toString(StandardCharsets.UTF_8))
-                        val cleanName = body.deviceName.trim().take(48)
-                        if (cleanName.isEmpty()) {
-                            errorResponse(400, "Bad Request", "empty_name", "Device name cannot be empty")
-                        } else {
-                            settingsRepository.renamePairedDevice(device.deviceId, cleanName)
-                            typedJsonResponse(
-                                200, "OK",
-                                AuthMeResponse(
-                                    authType = if (authCtx is AuthContext.PasswordSession) "PASSWORD_SESSION" else "PAIRED",
-                                    deviceId = device.deviceId,
-                                    deviceName = cleanName,
-                                    role = authCtx.role.name,
-                                    webPasswordConfigured = device.hasPassword
-                                )
+                        settingsRepository.renamePairedDevice(device.deviceId, cleanName)
+                        typedJsonResponse(
+                            200, "OK",
+                            AuthMeResponse(
+                                authType = authCtx.authType,
+                                deviceId = device.deviceId,
+                                deviceName = cleanName,
+                                role = authCtx.role.name,
+                                webPasswordConfigured = device.hasPassword
                             )
-                        }
+                        )
                     }
                 }
 
                 method == "POST" && path == "/api/v1/logout" -> {
-                    when (authCtx) {
-                        is AuthContext.PinSession -> sessions.remove(authCtx.token)
-                        is AuthContext.PasswordSession -> passwordSessions.remove(authCtx.token)
-                        is AuthContext.Paired -> Unit // Sign out clears browser only; does not revoke paired device
-                    }
+                    activeSessions.remove(authCtx.session.sessionId)
+                    seenNoncesBySession.remove(authCtx.session.sessionId)
                     typedJsonResponse(200, "OK", LogoutResponse(loggedOut = true))
+                        .copy(extraHeaders = mapOf("Set-Cookie" to clearPairCookieHeader()))
                 }
 
                 method == "GET" && path == "/api/v1/peers" -> {
@@ -745,7 +886,7 @@ class SalatSignLocalServer(
                 }
 
                 method == "POST" && path == "/api/v1/notices" -> {
-                    handleSendNotice(req, currentSettings)
+                    handleSendNotice(effectiveReq, currentSettings)
                 }
 
                 method == "DELETE" && path == "/api/v1/notices" -> {
@@ -757,11 +898,11 @@ class SalatSignLocalServer(
                 }
 
                 method == "POST" && path == "/api/v1/auth/password" -> {
-                    handleSetWebPassword(req, authCtx, currentSettings)
+                    handleSetWebPassword(effectiveReq, authCtx, currentSettings)
                 }
 
                 method == "POST" && path == "/api/v1/peers/join" -> {
-                    handleBrowserJoinGroup(req, currentSettings)
+                    handleBrowserJoinGroup(effectiveReq, currentSettings)
                 }
 
                 method == "POST" && path == "/api/v1/peers/push" -> {
@@ -769,11 +910,11 @@ class SalatSignLocalServer(
                 }
 
                 method == "POST" && path == "/api/v1/peers/remove" -> {
-                    handleRemovePeerAndRotate(req, currentSettings)
+                    handleRemovePeerAndRotate(effectiveReq, currentSettings)
                 }
 
                 method == "POST" && path == "/api/v1/peers/accept-key" -> {
-                    handleAcceptPeerKey(req, currentSettings)
+                    handleAcceptPeerKey(effectiveReq, currentSettings)
                 }
 
                 method == "POST" && path == "/api/v1/peers/leave" -> {
@@ -794,7 +935,7 @@ class SalatSignLocalServer(
                 }
 
                 method == "PUT" && path == "/api/v1/config" -> {
-                    handlePutFullConfig(req)
+                    handlePutFullConfig(effectiveReq)
                 }
 
                 method == "GET" && path == "/api/v1/settings" -> {
@@ -802,11 +943,11 @@ class SalatSignLocalServer(
                 }
 
                 method == "PATCH" && path == "/api/v1/settings" -> {
-                    handlePatchSettings(req)
+                    handlePatchSettings(effectiveReq)
                 }
 
                 method == "POST" && path == "/api/v1/silent/start" -> {
-                    handleStartManualSilent(req)
+                    handleStartManualSilent(effectiveReq)
                 }
 
                 method == "POST" && path == "/api/v1/silent/stop" -> {
@@ -818,17 +959,17 @@ class SalatSignLocalServer(
                 }
 
                 method == "POST" && path == "/api/v1/slides/text" -> {
-                    handleAddTextSlide(req)
+                    handleAddTextSlide(effectiveReq)
                 }
 
                 method == "POST" && path == "/api/v1/slides/image" -> {
                     if (holdsUploadSlot) {
-                        handleAddImageSlide(req)
+                        handleAddImageSlide(effectiveReq)
                     } else if (!uploadSemaphore.tryAcquire()) {
                         errorResponse(503, "Service Unavailable", "upload_busy", "Another image upload is already in progress. Please retry in a moment.")
                     } else {
                         try {
-                            handleAddImageSlide(req)
+                            handleAddImageSlide(effectiveReq)
                         } finally {
                             uploadSemaphore.release()
                         }
@@ -837,12 +978,12 @@ class SalatSignLocalServer(
 
                 method == "PUT" && path.startsWith("/api/v1/slides/") -> {
                     val id = URLDecoder.decode(path.removePrefix("/api/v1/slides/"), "UTF-8")
-                    handlePutSlide(id, req)
+                    handlePutSlide(id, effectiveReq)
                 }
 
                 method == "PATCH" && path.startsWith("/api/v1/slides/") -> {
                     val id = URLDecoder.decode(path.removePrefix("/api/v1/slides/"), "UTF-8")
-                    handlePatchSlide(id, req)
+                    handlePatchSlide(id, effectiveReq)
                 }
 
                 method == "DELETE" && path.startsWith("/api/v1/slides/") -> {
@@ -852,12 +993,12 @@ class SalatSignLocalServer(
 
                 method == "POST" && path == "/api/v1/logo" -> {
                     if (holdsUploadSlot) {
-                        handleUploadLogo(req)
+                        handleUploadLogo(effectiveReq)
                     } else if (!uploadSemaphore.tryAcquire()) {
                         errorResponse(503, "Service Unavailable", "upload_busy", "Another image upload is already in progress. Please retry in a moment.")
                     } else {
                         try {
-                            handleUploadLogo(req)
+                            handleUploadLogo(effectiveReq)
                         } finally {
                             uploadSemaphore.release()
                         }
@@ -868,7 +1009,7 @@ class SalatSignLocalServer(
                     errorResponse(404, "Not Found", "not_found", "Unknown endpoint")
                 }
             }
-            val shouldAutoSync = response.statusCode in 200..299 && (
+            val shouldAutoSync = rawResponse.statusCode in 200..299 && (
                 (method == "PUT" && path == "/api/v1/config") ||
                     (method == "PATCH" && path == "/api/v1/settings") ||
                     (
@@ -886,7 +1027,26 @@ class SalatSignLocalServer(
             if (shouldAutoSync) {
                 pushConfigToPeersAsync()
             }
-            response
+            if (!encryptSession || !rawResponse.contentType.startsWith("application/json")) {
+                rawResponse
+            } else {
+                val respAad = "RESP:$method:${req.pathWithQuery}:${authCtx.session.sessionId}:${authCtx.requestTs}:${authCtx.requestNonce}"
+                val sealed = PhoneSessionCrypto.seal(
+                    encKey = authCtx.session.sessionKeys.respEncKey,
+                    aad = respAad,
+                    plaintext = rawResponse.body
+                )
+                val wrappedBody = PhoneControllerJson.encode(
+                    EncryptedSessionEnvelope(
+                        ivBase64 = sealed.ivBase64,
+                        ciphertextBase64 = sealed.ciphertextBase64
+                    )
+                ).toByteArray(StandardCharsets.UTF_8)
+                rawResponse.copy(
+                    body = wrappedBody,
+                    extraHeaders = rawResponse.extraHeaders + ("X-SalatSign-Encrypted" to "1")
+                )
+            }
         } catch (_: IllegalArgumentException) {
             errorResponse(400, "Bad Request", "invalid_json", "Malformed JSON payload")
         }
@@ -912,7 +1072,37 @@ class SalatSignLocalServer(
     }
 
     private suspend fun handlePairExchange(req: HttpRequest): HttpResponse {
-        val pairReq = PhoneControllerJson.decode<PairExchangeRequest>(req.body.toString(StandardCharsets.UTF_8))
+        val now = nowMillisProvider()
+        val envelope = PhoneControllerJson.decode<EncryptedAuthEnvelope>(req.body.toString(StandardCharsets.UTF_8))
+        if (envelope.challengeId.isBlank() || envelope.ivBase64.isBlank() || envelope.ciphertextBase64.isBlank()) {
+            return errorResponse(
+                400, "Bad Request",
+                "encrypted_payload_required",
+                "Pairing requires an encrypted handshake envelope"
+            )
+        }
+        val handshake = authMutex.withLock {
+            if (isRateLimited(req.remoteAddress, now)) {
+                return@handlePairExchange errorResponse(429, "Too Many Requests", "rate_limited", "Too many requests; slow down")
+            }
+            consumeHandshake(envelope.challengeId, now)
+        } ?: return errorResponse(
+            401, "Unauthorized",
+            "invalid_challenge",
+            "Pairing handshake expired or already used; retry"
+        )
+        val plainBytes = try {
+            PhoneSessionCrypto.open(
+                encKey = handshake.keys.reqEncKey,
+                aad = "POST:/api/v1/pair:${handshake.challengeId}",
+                ivBase64 = envelope.ivBase64,
+                ciphertextBase64 = envelope.ciphertextBase64
+            )
+        } catch (_: Exception) {
+            return errorResponse(401, "Unauthorized", "decryption_failed", "Encrypted pairing payload failed authentication")
+        }
+
+        val pairReq = PhoneControllerJson.decode<PairExchangeRequest>(plainBytes.toString(StandardCharsets.UTF_8))
         if (!PinHasher.validateWebPasswordFormat(pairReq.password)) {
             return errorResponse(
                 400, "Bad Request",
@@ -920,38 +1110,89 @@ class SalatSignLocalServer(
                 "Create an 8+ character password before pairing this phone."
             )
         }
-        val hashedPw = PinHasher.createHashedWebPassword(pairReq.password)
-        return when (val res = pairingManager.redeemCode(pairReq.code, pairReq.deviceName, req.remoteAddress, hashedPw)) {
-            is PairRedeemResult.Success -> {
-                settingsRepository.addPairedDevice(res.record)
-                cachedActivePairedHashes.add(res.record.tokenHash)
-                pushConfigToPeersAsync()
-                runCatching { onDevicePaired(res.record) }
-                typedJsonResponse(
-                    200, "OK",
-                    PairExchangeResponse(
-                        deviceId = res.record.deviceId,
-                        deviceName = res.record.deviceName,
-                        role = res.record.role.name,
-                        token = res.rawToken
-                    )
+
+        val verifyResult = pairingManager.verifyPairCodeProof(
+            codeProofHex = pairReq.codeProofHex,
+            challengeId = handshake.challengeId,
+            clientPublicKeyBase64 = handshake.clientPublicKeyBase64,
+            serverPublicKeyBase64 = handshake.serverPublicKeyBase64,
+            identityPublicKeyBase64 = handshake.identityPublicKeyBase64,
+            remoteIp = req.remoteAddress
+        )
+        val verifiedCode = when (verifyResult) {
+            is PairCodeVerifyResult.Valid -> verifyResult.normalizedCode
+            is PairCodeVerifyResult.NoActivePairing -> return errorResponse(
+                400, "Bad Request", "pairing_inactive",
+                "Open Settings → PIN & Remote → Pair Phone on the TV first."
+            )
+            is PairCodeVerifyResult.Expired -> return errorResponse(
+                400, "Bad Request", "pairing_expired",
+                "Pairing code expired. Generate a new code on the TV."
+            )
+            is PairCodeVerifyResult.InvalidCode -> return errorResponse(
+                401, "Unauthorized", "invalid_pairing_code",
+                "Incorrect pairing code."
+            )
+            is PairCodeVerifyResult.RateLimited -> return typedJsonResponse(
+                429, "Too Many Requests",
+                ApiErrorResponse(
+                    error = "rate_limited",
+                    message = "Too many wrong pairing codes from this device. Try again in ${verifyResult.remainingSeconds} seconds.",
+                    remainingSeconds = verifyResult.remainingSeconds
                 )
-            }
+            )
+        }
 
-            is PairRedeemResult.NoActivePairing -> {
-                errorResponse(400, "Bad Request", "pairing_inactive", "Open Settings → PIN & Remote → Pair Phone on the TV first.")
-            }
+        val hashedPw = PinHasher.createHashedWebPassword(pairReq.password)
+        return authMutex.withLock {
+            when (
+                val res = pairingManager.completeVerifiedPairing(
+                    expectedCode = verifiedCode,
+                    deviceName = pairReq.deviceName,
+                    remoteIp = req.remoteAddress,
+                    hashedPassword = hashedPw
+                )
+            ) {
+                is PairRedeemResult.Success -> {
+                    settingsRepository.addPairedDevice(res.record)
+                    pushConfigToPeersAsync()
+                    runCatching { onDevicePaired(res.record) }
+                    val settings = settingsRepository.appSettingsFlow.first()
+                    val session = createActiveSession(res.record.deviceId, "PAIRED", now)
+                    encryptedHandshakeResponse(
+                        handshake = handshake,
+                        aad = "RESP:/api/v1/pair:${handshake.challengeId}",
+                        payload = PairExchangeResponse(
+                            deviceId = res.record.deviceId,
+                            deviceName = res.record.deviceName,
+                            role = res.record.role.name,
+                            token = "",
+                            sessionId = session.sessionId,
+                            sessionKeyBase64 = Base64.getEncoder().encodeToString(session.sessionKey),
+                            expiresInSeconds = PASSWORD_SESSION_TTL_MILLIS / 1000L
+                        ),
+                        extraHeaders = mapOf(
+                            "Set-Cookie" to buildPairCookieHeader(res.rawToken, settings.pairedTokenExpiryDays)
+                        )
+                    )
+                }
 
-            is PairRedeemResult.Expired -> {
-                errorResponse(400, "Bad Request", "pairing_expired", "Pairing code expired. Generate a new code on the TV.")
-            }
+                is PairRedeemResult.NoActivePairing -> errorResponse(
+                    400, "Bad Request", "pairing_inactive",
+                    "Open Settings → PIN & Remote → Pair Phone on the TV first."
+                )
 
-            is PairRedeemResult.InvalidCode -> {
-                errorResponse(401, "Unauthorized", "invalid_pairing_code", "Incorrect pairing code.")
-            }
+                is PairRedeemResult.Expired -> errorResponse(
+                    400, "Bad Request", "pairing_expired",
+                    "Pairing code expired. Generate a new code on the TV."
+                )
 
-            is PairRedeemResult.RateLimited -> {
-                typedJsonResponse(
+                is PairRedeemResult.InvalidCode -> errorResponse(
+                    401, "Unauthorized", "invalid_pairing_code",
+                    "Incorrect pairing code."
+                )
+
+                is PairRedeemResult.RateLimited -> typedJsonResponse(
                     429, "Too Many Requests",
                     ApiErrorResponse(
                         error = "rate_limited",
@@ -990,12 +1231,29 @@ class SalatSignLocalServer(
         }
         val now = nowMillisProvider()
         settingsRepository.revokePairedDevice(deviceId, now)
-        passwordSessions.entries.removeIf { it.value.first == deviceId }
+        invalidateSessionsForDevice(deviceId)
         val refreshed = settingsRepository.appSettingsFlow.first()
-        syncPairedHashCache(refreshed)
         // Review 4 H4: Immediately propagate revocation tombstones to all linked peers
         pushRevocationToPeersAsync()
         return handleGetDevices(refreshed)
+    }
+
+    fun invalidateSessionsForDevice(deviceId: String) {
+        activeSessions.entries.removeIf { entry ->
+            val match = entry.value.deviceId == deviceId
+            if (match) seenNoncesBySession.remove(entry.key)
+            match
+        }
+    }
+
+    fun invalidateSessionsForRevokedDevices() {
+        val current = runBlocking { settingsRepository.appSettingsFlow.first() }
+        val activeIds = current.pairedDevices.filterNot { it.isRevoked }.map { it.deviceId }.toSet()
+        activeSessions.entries.removeIf { entry ->
+            val revoked = entry.value.deviceId !in activeIds
+            if (revoked) seenNoncesBySession.remove(entry.key)
+            revoked
+        }
     }
 
     /**
@@ -1003,6 +1261,7 @@ class SalatSignLocalServer(
      * so all linked peer TVs immediately receive the revocation tombstone.
      */
     fun notifyDeviceRevoked() {
+        invalidateSessionsForRevokedDevices()
         pushRevocationToPeersAsync()
     }
 
@@ -1500,7 +1759,8 @@ class SalatSignLocalServer(
             candidateHost = candidateHost,
             candidatePort = candidatePort,
             groupSecretHex = settings.groupSecretHex,
-            selfDeviceId = selfId
+            selfDeviceId = selfId,
+            expectedPeerPublicKeyBase64 = existing.publicKeyBase64
         )
         if (!ok) return false
         settingsRepository.upsertPeerTv(
@@ -1676,7 +1936,7 @@ class SalatSignLocalServer(
         val mergedDevices = GroupSyncConflictResolver.mergePairedDevices(current.pairedDevices, incoming.pairedDevices)
         if (mergedDevices != current.pairedDevices) {
             settingsRepository.setPairedDevices(mergedDevices)
-            syncPairedHashCache(settingsRepository.appSettingsFlow.first())
+            invalidateSessionsForRevokedDevices()
         }
 
         // 2. Merge peer list (excluding self) — Review 6 R6-2 + Review 7 R7-1:
@@ -2082,160 +2342,227 @@ class SalatSignLocalServer(
         )
     }
 
-    private suspend fun handleAuth(req: HttpRequest): HttpResponse {
-        val now = nowMillisProvider()
-        val rateLimited = authMutex.withLock {
-            pruneExpiredSessions(now)
-            val attempts = authAttemptsByIp.computeIfAbsent(req.remoteAddress) { mutableListOf() }
-            attempts.removeAll { now - it > RATE_LIMIT_WINDOW_MILLIS }
-            if (attempts.size >= RATE_LIMIT_MAX_AUTH_PER_IP) {
-                true
-            } else {
-                attempts.add(now)
-                false
-            }
-        }
-        if (rateLimited) {
-            return errorResponse(
-                429, "Too Many Requests",
-                "rate_limited",
-                "Too many login attempts from this device. Try again in a minute."
-            )
-        }
-
-        val settings = settingsRepository.appSettingsFlow.first()
-        val authReq = PhoneControllerJson.decode<AuthRequest>(req.body.toString(StandardCharsets.UTF_8))
-
-        if (authReq.password.isNotEmpty()) {
-            return handleWebPasswordAuth(req, authReq.password, authReq.deviceId, settings, now)
-        }
-
-        return authMutex.withLock {
-            handleLegacyPinAuth(req, authReq.pin, settings, now)
-        }
+    private fun isRateLimited(remoteAddress: String, now: Long): Boolean {
+        val attempts = authAttemptsByIp.computeIfAbsent(remoteAddress) { mutableListOf() }
+        attempts.removeAll { now - it > RATE_LIMIT_WINDOW_MILLIS }
+        if (attempts.size >= RATE_LIMIT_MAX_AUTH_PER_IP) return true
+        attempts.add(now)
+        return false
     }
 
-    private suspend fun handleLegacyPinAuth(
-        req: HttpRequest,
-        pin: String,
-        settings: AppSettings,
-        now: Long
-    ): HttpResponse {
-        if (!settings.lanPinLoginEnabled) {
-            return errorResponse(
-                403, "Forbidden",
-                "pin_login_disabled",
-                "PIN login over LAN is disabled. Sign in with your Web Password or pair from TV Settings."
-            )
+    private suspend fun handleAuthHandshake(req: HttpRequest): HttpResponse = authMutex.withLock {
+        val now = nowMillisProvider()
+        pruneExpiredSessions(now)
+        if (isRateLimited(req.remoteAddress, now)) {
+            return@withLock errorResponse(429, "Too Many Requests", "rate_limited", "Too many requests; slow down")
         }
-        if (!settings.hasCustomPin) {
-            return errorResponse(
-                403, "Forbidden",
-                "default_pin_blocked",
-                "Remote login is disabled while using the default PIN. Set a custom Admin PIN on the TV first (Settings → PIN & Remote)."
-            )
+        val body = PhoneControllerJson.decode<AuthHandshakeRequest>(req.body.toString(StandardCharsets.UTF_8))
+        val clientPubB64 = body.clientPublicKeyBase64.trim()
+        val clientNonceHex = body.clientNonceHex.trim()
+        val clientPubBytes = try {
+            Base64.getDecoder().decode(clientPubB64)
+        } catch (_: Exception) {
+            return@withLock errorResponse(400, "Bad Request", "invalid_handshake", "Invalid client public key")
+        }
+        if (clientPubBytes.isEmpty() || clientNonceHex.length !in 16..128) {
+            return@withLock errorResponse(400, "Bad Request", "invalid_handshake", "Invalid handshake parameters")
         }
 
-        if (globalRemoteLockedUntilEpochMillis > now) {
-            val remainingSeconds = (((globalRemoteLockedUntilEpochMillis - now) + 999L) / 1000L).toInt()
-            return typedJsonResponse(
-                429, "Too Many Requests",
-                ApiErrorResponse(
-                    error = "locked_out",
-                    message = "Remote login temporarily locked. Try again in $remainingSeconds seconds.",
-                    remainingSeconds = remainingSeconds
-                )
-            )
+        pendingHandshakes.entries.removeIf { now > it.value.expiresAtEpochMillis }
+        if (pendingHandshakes.size >= MAX_PENDING_HANDSHAKES) {
+            val oldest = pendingHandshakes.entries.minByOrNull { it.value.expiresAtEpochMillis }?.key
+            if (oldest != null) pendingHandshakes.remove(oldest)
         }
 
-        val ipState = remoteLockoutByIp[req.remoteAddress] ?: RemotePinLockoutState()
-        val result = PinHasher.verifyPin(
-            enteredPin = pin,
-            hasCustomPin = settings.hasCustomPin,
-            saltHex = settings.pinSaltHex,
-            hashHex = settings.pinHashHex,
-            nowEpochMillis = now,
-            currentFailedAttempts = ipState.failedAttempts,
-            lockedUntilEpochMillis = ipState.lockedUntilEpochMillis
+        val serverKp = PhoneSessionCrypto.generateKeyPair()
+        val sharedSecret = try {
+            PhoneSessionCrypto.computeSharedSecret(serverKp.privateKey, clientPubBytes)
+        } catch (_: Exception) {
+            return@withLock errorResponse(400, "Bad Request", "invalid_handshake", "Rejected client public key")
+        }
+        val challengeId = PhoneSessionCrypto.randomHex(16)
+        val serverNonceHex = PhoneSessionCrypto.randomHex(16)
+        val serverPubB64 = serverKp.publicKeySpkiBase64
+        val (identityPubB64, identityPrivB64) = settingsRepository.ensureDeviceEcKeyPair()
+        if (identityPubB64.isBlank() || identityPrivB64.isBlank()) {
+            return@withLock errorResponse(503, "Service Unavailable", "identity_unavailable", "TV identity keys unavailable")
+        }
+        val identityFingerprint = PeerJoinCrypto.keyFingerprint(identityPubB64)
+        val identityFingerprintV2 = PeerJoinCrypto.keyFingerprintV2(identityPubB64)
+        val identityDisplayFingerprint = PeerJoinCrypto.displayKeyFingerprint(identityPubB64)
+        val transcript = PhoneSessionCrypto.buildHandshakeTranscript(
+            challengeId = challengeId,
+            clientPublicKeyBase64 = clientPubB64,
+            clientNonceHex = clientNonceHex,
+            serverPublicKeyBase64 = serverPubB64,
+            serverNonceHex = serverNonceHex,
+            identityPublicKeyBase64 = identityPubB64
         )
+        val handshakeSignatureBase64 = PhoneSessionCrypto.signHandshakeTranscript(identityPrivB64, transcript)
+        val keys = PhoneSessionCrypto.deriveHandshakeKeys(
+            sharedSecret = sharedSecret,
+            transcriptBytes = transcript
+        )
+        pendingHandshakes[challengeId] = PendingHandshake(
+            challengeId = challengeId,
+            keys = keys,
+            clientPublicKeyBase64 = clientPubB64,
+            serverPublicKeyBase64 = serverPubB64,
+            identityPublicKeyBase64 = identityPubB64,
+            expiresAtEpochMillis = now + HANDSHAKE_TTL_MILLIS
+        )
+        typedJsonResponse(
+            200, "OK",
+            AuthHandshakeResponse(
+                protocolVersion = PhoneSessionCrypto.PROTOCOL_VERSION,
+                challengeId = challengeId,
+                serverPublicKeyBase64 = serverPubB64,
+                serverNonceHex = serverNonceHex,
+                identityPublicKeyBase64 = identityPubB64,
+                identityFingerprint = identityFingerprint,
+                identityFingerprintV2 = identityFingerprintV2,
+                identityDisplayFingerprint = identityDisplayFingerprint,
+                handshakeSignatureBase64 = handshakeSignatureBase64
+            )
+        )
+    }
 
-        return when (result) {
-            is PinVerifyResult.Success -> {
-                remoteLockoutByIp.remove(req.remoteAddress)
-                globalRemoteFailedAttempts = 0
-                globalRemoteLockedUntilEpochMillis = 0L
-                if (PinHasher.needsRehash(settings.hasCustomPin, settings.pinHashHex)) {
-                    settingsRepository.setCustomPin(pin)
-                }
-                val tokenBytes = ByteArray(24)
-                secureRandom.nextBytes(tokenBytes)
-                val token = PinHasher.bytesToHex(tokenBytes)
-                sessions[token] = now + SESSION_TTL_MILLIS
-                typedJsonResponse(200, "OK", AuthResponse(token = token, expiresInSeconds = SESSION_TTL_MILLIS / 1000L))
-            }
+    private fun consumeHandshake(challengeId: String, now: Long): PendingHandshake? {
+        if (challengeId.isBlank()) return null
+        val pending = pendingHandshakes.remove(challengeId) ?: return null
+        if (now > pending.expiresAtEpochMillis) return null
+        return pending
+    }
 
-            is PinVerifyResult.Incorrect -> {
-                val lockout = PinHasher.calculateLockout(ipState.failedAttempts, now)
-                remoteLockoutByIp[req.remoteAddress] = RemotePinLockoutState(
-                    failedAttempts = lockout.newFailedAttempts,
-                    lockedUntilEpochMillis = lockout.lockedUntilEpochMillis,
-                    lastAttemptEpochMillis = now
+    private fun createActiveSession(deviceId: String, authType: String, now: Long): ActiveSession {
+        activeSessions.entries.removeIf { entry ->
+            val expired = now > entry.value.expiresAtEpochMillis
+            if (expired) seenNoncesBySession.remove(entry.key)
+            expired
+        }
+        while (activeSessions.size >= MAX_ACTIVE_SESSIONS) {
+            val oldest = activeSessions.entries.minByOrNull { it.value.expiresAtEpochMillis }?.key ?: break
+            activeSessions.remove(oldest)
+            seenNoncesBySession.remove(oldest)
+        }
+        val sessionId = PhoneSessionCrypto.randomHex(16)
+        val sessionKey = PhoneSessionCrypto.randomBytes(PhoneSessionCrypto.KEY_BYTES)
+        val session = ActiveSession(
+            sessionId = sessionId,
+            sessionKey = sessionKey,
+            sessionKeys = PhoneSessionCrypto.deriveSessionKeys(sessionKey, sessionId),
+            deviceId = deviceId,
+            authType = authType,
+            expiresAtEpochMillis = now + PASSWORD_SESSION_TTL_MILLIS
+        )
+        activeSessions[sessionId] = session
+        return session
+    }
+
+    private fun buildPairCookieHeader(rawToken: String, expiryDays: Int): String {
+        val maxAgeSec = if (expiryDays <= 0) 365L * 24L * 60L * 60L else expiryDays.toLong() * 24L * 60L * 60L
+        return "$PAIR_COOKIE_NAME=$rawToken; Path=/api/v1/auth; HttpOnly; Secure; SameSite=Strict; Max-Age=$maxAgeSec"
+    }
+
+    private fun clearPairCookieHeader(): String =
+        "$PAIR_COOKIE_NAME=; Path=/api/v1/auth; HttpOnly; Secure; SameSite=Strict; Max-Age=0"
+
+    private fun extractCookieValue(req: HttpRequest, cookieName: String): String {
+        val rawCookie = req.headers["cookie"] ?: return ""
+        return rawCookie.split(';')
+            .map { it.trim() }
+            .firstOrNull { it.startsWith("$cookieName=") }
+            ?.substringAfter('=')
+            ?.trim()
+            .orEmpty()
+    }
+
+    private inline fun <reified T> encryptedHandshakeResponse(
+        handshake: PendingHandshake,
+        aad: String,
+        payload: T,
+        extraHeaders: Map<String, String> = emptyMap()
+    ): HttpResponse {
+        val plainBytes = PhoneControllerJson.encode(payload).toByteArray(StandardCharsets.UTF_8)
+        val sealed = PhoneSessionCrypto.seal(
+            encKey = handshake.keys.respEncKey,
+            aad = aad,
+            plaintext = plainBytes
+        )
+        return typedJsonResponse(
+            200, "OK",
+            EncryptedAuthEnvelope(
+                challengeId = handshake.challengeId,
+                ivBase64 = sealed.ivBase64,
+                ciphertextBase64 = sealed.ciphertextBase64
+            )
+        ).copy(extraHeaders = extraHeaders)
+    }
+
+    private suspend fun handlePasswordAuth(req: HttpRequest): HttpResponse {
+        val now = nowMillisProvider()
+        val envelope = PhoneControllerJson.decode<EncryptedAuthEnvelope>(req.body.toString(StandardCharsets.UTF_8))
+        if (envelope.challengeId.isBlank() || envelope.ivBase64.isBlank() || envelope.ciphertextBase64.isBlank()) {
+            return errorResponse(
+                400, "Bad Request",
+                "encrypted_payload_required",
+                "Sign-in requires an encrypted handshake envelope"
+            )
+        }
+        val (handshake, lockState) = authMutex.withLock {
+            pruneExpiredSessions(now)
+            if (isRateLimited(req.remoteAddress, now)) {
+                return@handlePasswordAuth errorResponse(
+                    429, "Too Many Requests",
+                    "rate_limited",
+                    "Too many login attempts from this device. Try again in a minute."
                 )
-                globalRemoteFailedAttempts++
-                if (globalRemoteFailedAttempts >= GLOBAL_PIN_LOCKOUT_THRESHOLD) {
-                    globalRemoteLockedUntilEpochMillis = now + GLOBAL_PIN_LOCKOUT_MILLIS
-                    globalRemoteFailedAttempts = 0
-                }
-                typedJsonResponse(
-                    401, "Unauthorized",
-                    ApiErrorResponse(
-                        error = "invalid_pin",
-                        message = "Incorrect PIN (${result.attemptsLeftBeforeLockout} attempts remaining)",
-                        attemptsLeft = result.attemptsLeftBeforeLockout
-                    )
-                )
             }
-
-            is PinVerifyResult.LockedOut -> {
-                typedJsonResponse(
+            if (globalRemoteLockedUntilEpochMillis > now) {
+                val rem = (((globalRemoteLockedUntilEpochMillis - now) + 999L) / 1000L).toInt().coerceAtLeast(1)
+                return@handlePasswordAuth typedJsonResponse(
                     429, "Too Many Requests",
                     ApiErrorResponse(
                         error = "locked_out",
-                        message = "Remote login locked. Try again in ${result.remainingSeconds} seconds.",
-                        remainingSeconds = result.remainingSeconds
+                        message = "Remote login temporarily locked. Try again in $rem seconds.",
+                        remainingSeconds = rem
                     )
                 )
             }
-
-            is PinVerifyResult.InvalidFormat -> {
-                errorResponse(400, "Bad Request", "invalid_format", "PIN must be 4–8 digits")
+            val ls = remoteLockoutByIp[req.remoteAddress] ?: RemotePinLockoutState()
+            if (now < ls.lockedUntilEpochMillis) {
+                val rem = (((ls.lockedUntilEpochMillis - now) + 999L) / 1000L).toInt().coerceAtLeast(1)
+                return@handlePasswordAuth typedJsonResponse(
+                    429, "Too Many Requests",
+                    ApiErrorResponse(
+                        error = "locked_out",
+                        message = "Remote login locked. Try again in $rem seconds.",
+                        remainingSeconds = rem
+                    )
+                )
             }
-
-            is PinVerifyResult.ResetRequired -> {
-                errorResponse(423, "Locked", "reset_required", "PIN storage corrupted. Clear app data on TV.")
-            }
+            val hs = consumeHandshake(envelope.challengeId, now)
+                ?: return@handlePasswordAuth errorResponse(
+                    401, "Unauthorized",
+                    "invalid_challenge",
+                    "Sign-in handshake expired or already used; retry"
+                )
+            hs to ls
         }
-    }
 
-    private suspend fun handleWebPasswordAuth(
-        req: HttpRequest,
-        enteredPassword: String,
-        preferredDeviceId: String,
-        settings: AppSettings,
-        now: Long
-    ): HttpResponse {
-        val activeWithPassword = settings.pairedDevices.filter {
-            !it.isRevoked && !it.isExpired(now, settings.pairedTokenExpiryDays) && it.hasPassword
-        }
-        if (activeWithPassword.isEmpty()) {
-            return errorResponse(
-                403, "Forbidden",
-                "web_password_not_set",
-                "No paired phone has a password set yet. Pair from TV Settings → PIN & Remote → Pair Phone first."
+        val plainBytes = try {
+            PhoneSessionCrypto.open(
+                encKey = handshake.keys.reqEncKey,
+                aad = "POST:/api/v1/auth:${handshake.challengeId}",
+                ivBase64 = envelope.ivBase64,
+                ciphertextBase64 = envelope.ciphertextBase64
             )
+        } catch (_: Exception) {
+            return errorResponse(401, "Unauthorized", "decryption_failed", "Encrypted sign-in payload failed authentication")
         }
 
-        if (!PinHasher.validateWebPasswordFormat(enteredPassword)) {
+        val authReq = PhoneControllerJson.decode<AuthRequest>(plainBytes.toString(StandardCharsets.UTF_8))
+        if (!PinHasher.validateWebPasswordFormat(authReq.password)) {
             return errorResponse(
                 400, "Bad Request",
                 "invalid_password",
@@ -2243,63 +2570,24 @@ class SalatSignLocalServer(
             )
         }
 
-        // Check lockout and reserve this attempt up front inside authMutex so concurrent requests
-        // from the same IP cannot race past the lockout threshold before PBKDF2 finishes.
-        val reserved = authMutex.withLock {
-            if (globalRemoteLockedUntilEpochMillis > now) {
-                val remainingSeconds = (((globalRemoteLockedUntilEpochMillis - now) + 999L) / 1000L).toInt()
-                return@withLock typedJsonResponse(
-                    429, "Too Many Requests",
-                    ApiErrorResponse(
-                        error = "locked_out",
-                        message = "Remote login temporarily locked. Try again in $remainingSeconds seconds.",
-                        remainingSeconds = remainingSeconds
-                    )
-                ) to 0
-            }
-            val ipState = remoteLockoutByIp[req.remoteAddress] ?: RemotePinLockoutState()
-            if (now < ipState.lockedUntilEpochMillis) {
-                val remainingSeconds = (((ipState.lockedUntilEpochMillis - now) + 999L) / 1000L).toInt()
-                return@withLock typedJsonResponse(
-                    429, "Too Many Requests",
-                    ApiErrorResponse(
-                        error = "locked_out",
-                        message = "Remote login locked. Try again in $remainingSeconds seconds.",
-                        remainingSeconds = remainingSeconds
-                    )
-                ) to 0
-            }
-            val lockout = PinHasher.calculateLockout(ipState.failedAttempts, now)
-            remoteLockoutByIp[req.remoteAddress] = RemotePinLockoutState(
-                failedAttempts = lockout.newFailedAttempts,
-                lockedUntilEpochMillis = lockout.lockedUntilEpochMillis,
-                lastAttemptEpochMillis = now
+        val settings = settingsRepository.appSettingsFlow.first()
+        val requestedDeviceId = authReq.deviceId.trim()
+        val candidates = settings.pairedDevices.filter { dev ->
+            !dev.isRevoked && !dev.isExpired(now, settings.pairedTokenExpiryDays) && dev.hasPassword &&
+                (requestedDeviceId.isEmpty() || dev.deviceId == requestedDeviceId)
+        }
+        if (candidates.isEmpty()) {
+            return errorResponse(
+                403, "Forbidden",
+                "web_password_not_set",
+                "No paired phone has a password set yet. Pair from TV Settings → PIN & Remote → Pair Phone first."
             )
-            globalRemoteFailedAttempts++
-            if (globalRemoteFailedAttempts >= GLOBAL_PIN_LOCKOUT_THRESHOLD) {
-                globalRemoteLockedUntilEpochMillis = now + GLOBAL_PIN_LOCKOUT_MILLIS
-                globalRemoteFailedAttempts = 0
-            }
-            val left = (PinHasher.MAX_FAILED_ATTEMPTS_BEFORE_LOCK - lockout.newFailedAttempts).coerceAtLeast(0)
-            null to left
-        }
-        reserved.first?.let { return it }
-        val attemptsLeft = reserved.second
-
-        // When the browser supplies its remembered deviceId, verify only that device (1 PBKDF2 hash).
-        // Only fall back to a capped multi-device scan when no deviceId was sent.
-        val candidates = if (preferredDeviceId.isNotBlank()) {
-            activeWithPassword.filter { it.deviceId == preferredDeviceId }
-        } else {
-            activeWithPassword
-                .sortedByDescending { it.lastSeenAtEpochMillis }
-                .take(MAX_PASSWORD_FALLBACK_CANDIDATES)
         }
 
-        // Run PBKDF2 verification outside authMutex so slow TV CPUs don't block other LAN requests
+        // Run PBKDF2 password verification OUTSIDE authMutex.
         val matched = candidates.firstOrNull { dev ->
             PinHasher.verifyWebPassword(
-                enteredPassword = enteredPassword,
+                enteredPassword = authReq.password,
                 saltHex = dev.passwordSaltHex,
                 hashHex = dev.passwordHashHex,
                 nowEpochMillis = now,
@@ -2308,32 +2596,115 @@ class SalatSignLocalServer(
             ) is PinVerifyResult.Success
         }
 
-        if (matched != null) {
-            val token = authMutex.withLock {
-                remoteLockoutByIp.remove(req.remoteAddress)
-                globalRemoteFailedAttempts = 0
-                globalRemoteLockedUntilEpochMillis = 0L
-                val tokenBytes = ByteArray(24)
-                secureRandom.nextBytes(tokenBytes)
-                val tok = PinHasher.bytesToHex(tokenBytes)
-                passwordSessions[tok] = matched.deviceId to (now + PASSWORD_SESSION_TTL_MILLIS)
-                lastTouchByDeviceId[matched.deviceId] = now
-                tok
+        if (matched == null) {
+            val left = authMutex.withLock {
+                val latest = remoteLockoutByIp[req.remoteAddress] ?: lockState
+                val nextLock = PinHasher.calculateLockout(latest.failedAttempts, now)
+                remoteLockoutByIp[req.remoteAddress] = RemotePinLockoutState(
+                    failedAttempts = nextLock.newFailedAttempts,
+                    lockedUntilEpochMillis = nextLock.lockedUntilEpochMillis,
+                    lastAttemptEpochMillis = now
+                )
+                globalRemoteFailedAttempts++
+                if (globalRemoteFailedAttempts >= GLOBAL_PIN_LOCKOUT_THRESHOLD) {
+                    globalRemoteLockedUntilEpochMillis = now + GLOBAL_PIN_LOCKOUT_MILLIS
+                    globalRemoteFailedAttempts = 0
+                }
+                (PinHasher.MAX_FAILED_ATTEMPTS_BEFORE_LOCK - nextLock.newFailedAttempts).coerceAtLeast(0)
             }
-            settingsRepository.touchPairedDeviceLastSeen(matched.deviceId, now)
             return typedJsonResponse(
-                200, "OK",
-                AuthResponse(token = token, expiresInSeconds = PASSWORD_SESSION_TTL_MILLIS / 1000L)
+                401, "Unauthorized",
+                ApiErrorResponse(
+                    error = "invalid_password",
+                    message = "Incorrect password ($left attempts remaining)",
+                    attemptsLeft = left
+                )
             )
         }
 
-        return typedJsonResponse(
-            401, "Unauthorized",
-            ApiErrorResponse(
-                error = "invalid_password",
-                message = "Incorrect password ($attemptsLeft attempts remaining)",
-                attemptsLeft = attemptsLeft
+        val session = authMutex.withLock {
+            remoteLockoutByIp.remove(req.remoteAddress)
+            globalRemoteFailedAttempts = 0
+            globalRemoteLockedUntilEpochMillis = 0L
+            createActiveSession(matched.deviceId, "PASSWORD_SESSION", now)
+        }
+        settingsRepository.touchPairedDeviceLastSeen(matched.deviceId, now)
+
+        return encryptedHandshakeResponse(
+            handshake = handshake,
+            aad = "RESP:/api/v1/auth:${handshake.challengeId}",
+            payload = AuthResponse(
+                token = "",
+                deviceId = matched.deviceId,
+                deviceName = matched.deviceName,
+                expiresInSeconds = PASSWORD_SESSION_TTL_MILLIS / 1000L,
+                sessionId = session.sessionId,
+                sessionKeyBase64 = Base64.getEncoder().encodeToString(session.sessionKey)
             )
+        )
+    }
+
+    private suspend fun handleResumeSession(req: HttpRequest): HttpResponse = authMutex.withLock {
+        val now = nowMillisProvider()
+        pruneExpiredSessions(now)
+        if (isRateLimited(req.remoteAddress, now)) {
+            return@withLock errorResponse(429, "Too Many Requests", "rate_limited", "Too many requests")
+        }
+        val envelope = PhoneControllerJson.decode<EncryptedAuthEnvelope>(req.body.toString(StandardCharsets.UTF_8))
+        if (envelope.challengeId.isBlank() || envelope.ivBase64.isBlank() || envelope.ciphertextBase64.isBlank()) {
+            return@withLock errorResponse(
+                400, "Bad Request",
+                "encrypted_payload_required",
+                "Session resume requires an encrypted handshake envelope"
+            )
+        }
+        val handshake = consumeHandshake(envelope.challengeId, now)
+            ?: return@withLock errorResponse(
+                401, "Unauthorized",
+                "invalid_challenge",
+                "Handshake expired or already used; retry"
+            )
+        val plainBytes = try {
+            PhoneSessionCrypto.open(
+                encKey = handshake.keys.reqEncKey,
+                aad = "POST:/api/v1/auth/resume:${handshake.challengeId}",
+                ivBase64 = envelope.ivBase64,
+                ciphertextBase64 = envelope.ciphertextBase64
+            )
+        } catch (_: Exception) {
+            return@withLock errorResponse(401, "Unauthorized", "decryption_failed", "Encrypted resume payload failed authentication")
+        }
+
+        val body = PhoneControllerJson.decode<ResumeSessionRequest>(plainBytes.toString(StandardCharsets.UTF_8))
+        val cookieToken = extractCookieValue(req, PAIR_COOKIE_NAME)
+        val rawToken = cookieToken.ifBlank { body.token.trim() }
+        val settings = settingsRepository.appSettingsFlow.first()
+        val paired = PairingManager.findMatchingActiveDevice(
+            rawToken = rawToken,
+            devices = settings.pairedDevices,
+            nowEpochMillis = now,
+            expiryDays = settings.pairedTokenExpiryDays
+        ) ?: return@withLock errorResponse(401, "Unauthorized", "unauthorized", "Paired device token invalid or revoked")
+
+        val session = createActiveSession(paired.deviceId, "PAIRED", now)
+        settingsRepository.touchPairedDeviceLastSeen(paired.deviceId, now)
+        val cookieHeaders = if (cookieToken.isBlank() && rawToken.isNotBlank()) {
+            mapOf("Set-Cookie" to buildPairCookieHeader(rawToken, settings.pairedTokenExpiryDays))
+        } else {
+            emptyMap()
+        }
+        encryptedHandshakeResponse(
+            handshake = handshake,
+            aad = "RESP:/api/v1/auth/resume:${handshake.challengeId}",
+            payload = AuthResponse(
+                token = "",
+                deviceId = paired.deviceId,
+                deviceName = paired.deviceName,
+                expiresInSeconds = PASSWORD_SESSION_TTL_MILLIS / 1000L,
+                sessionId = session.sessionId,
+                sessionKeyBase64 = Base64.getEncoder().encodeToString(session.sessionKey)
+            ),
+            extraHeaders = cookieHeaders
         )
     }
 
@@ -2342,15 +2713,7 @@ class SalatSignLocalServer(
         authCtx: AuthContext,
         settings: AppSettings
     ): HttpResponse = authMutex.withLock {
-        val device = when (authCtx) {
-            is AuthContext.Paired -> authCtx.device
-            is AuthContext.PasswordSession -> authCtx.device
-            is AuthContext.PinSession -> null
-        } ?: return errorResponse(
-            400, "Bad Request",
-            "not_paired_device",
-            "Pair this phone from TV Settings before setting a password."
-        )
+        val device = authCtx.device
 
         val now = nowMillisProvider()
         val body = PhoneControllerJson.decode<SetWebPasswordRequest>(req.body.toString(StandardCharsets.UTF_8))
@@ -2429,26 +2792,22 @@ class SalatSignLocalServer(
         }
 
         settingsRepository.setPairedDevicePassword(device.deviceId, body.newPassword, now)
-        val keepToken = (authCtx as? AuthContext.PasswordSession)?.token
-        passwordSessions.entries.removeIf { (tok, entry) ->
-            entry.first == device.deviceId && tok != keepToken
+        val keepSessionId = authCtx.session.sessionId
+        activeSessions.entries.removeIf { (sid, sess) ->
+            val remove = sess.deviceId == device.deviceId && sid != keepSessionId
+            if (remove) seenNoncesBySession.remove(sid)
+            remove
         }
         pushRevocationToPeersAsync()
         typedJsonResponse(200, "OK", SetWebPasswordResponse(webPasswordConfigured = true))
     }
 
     private fun pruneExpiredSessions(now: Long) {
-        val iterator = sessions.entries.iterator()
-        while (iterator.hasNext()) {
-            if (now > iterator.next().value) {
-                iterator.remove()
-            }
-        }
-        val pwIterator = passwordSessions.entries.iterator()
-        while (pwIterator.hasNext()) {
-            if (now > pwIterator.next().value.second) {
-                pwIterator.remove()
-            }
+        pendingHandshakes.entries.removeIf { now > it.value.expiresAtEpochMillis }
+        activeSessions.entries.removeIf { entry ->
+            val expired = now > entry.value.expiresAtEpochMillis
+            if (expired) seenNoncesBySession.remove(entry.key)
+            expired
         }
         val ipIterator = authAttemptsByIp.entries.iterator()
         while (ipIterator.hasNext()) {
@@ -2467,85 +2826,87 @@ class SalatSignLocalServer(
         }
     }
 
-    private fun syncPairedHashCache(settings: AppSettings) {
+    private fun hasFreshSessionHeaders(headers: Map<String, String>): Boolean {
+        val sessionId = headers["x-salatsign-session"]?.trim() ?: return false
+        val ts = headers["x-salatsign-ts"]?.trim()?.toLongOrNull() ?: return false
+        val nonce = headers["x-salatsign-nonce"]?.trim() ?: return false
+        val sig = headers["x-salatsign-sig"]?.trim() ?: return false
+        if (sessionId.isBlank() || nonce.length !in 16..128 || sig.length != 64) return false
         val now = nowMillisProvider()
-        val activeHashes = settings.pairedDevices
-            .filter { !it.isRevoked && !it.isExpired(now, settings.pairedTokenExpiryDays) }
-            .map { it.tokenHash }
-            .toSet()
-        cachedActivePairedHashes.retainAll(activeHashes)
-        cachedActivePairedHashes.addAll(activeHashes)
-    }
-
-    private fun extractRawBearerToken(headers: Map<String, String>): String? {
-        val auth = headers["authorization"] ?: return null
-        if (!auth.startsWith("Bearer ", ignoreCase = true)) return null
-        return auth.substring(7).trim().takeIf { it.isNotEmpty() }
+        if (kotlin.math.abs(now - ts) > SESSION_TIMESTAMP_SKEW_MILLIS) return false
+        val session = activeSessions[sessionId] ?: return false
+        if (now > session.expiresAtEpochMillis) {
+            activeSessions.remove(sessionId)
+            seenNoncesBySession.remove(sessionId)
+            return false
+        }
+        return true
     }
 
     private fun isTokenLikelyAuthenticatedForBodyLimit(headers: Map<String, String>): Boolean {
         if (!headers[PeerHmacAuth.HEADER_SIGNATURE].isNullOrBlank()) return true
-        val token = extractRawBearerToken(headers) ?: return false
-        val sessionExpiry = sessions[token]
-        if (sessionExpiry != null && nowMillisProvider() <= sessionExpiry) return true
-        val pwSession = passwordSessions[token]
-        if (pwSession != null && nowMillisProvider() <= pwSession.second) return true
-        val hash = PairingManager.sha256Hex(token)
-        return hash in cachedActivePairedHashes
+        return hasFreshSessionHeaders(headers)
     }
 
-    private suspend fun authenticateRequest(headers: Map<String, String>, settings: AppSettings): AuthContext? {
-        val token = extractRawBearerToken(headers) ?: return null
+    private suspend fun authenticate(req: HttpRequest, settings: AppSettings): AuthContext? {
+        val sessionId = req.headers["x-salatsign-session"]?.trim() ?: return null
+        val tsRaw = req.headers["x-salatsign-ts"]?.trim() ?: return null
+        val nonce = req.headers["x-salatsign-nonce"]?.trim() ?: return null
+        val sig = req.headers["x-salatsign-sig"]?.trim()?.lowercase(Locale.ROOT) ?: return null
+        if (sessionId.isBlank() || nonce.length !in 16..128 || sig.length != 64) return null
+
+        val ts = tsRaw.toLongOrNull() ?: return null
         val now = nowMillisProvider()
+        if (kotlin.math.abs(now - ts) > SESSION_TIMESTAMP_SKEW_MILLIS) return null
 
-        val paired = PairingManager.findMatchingActiveDevice(
-            rawToken = token,
-            devices = settings.pairedDevices,
-            nowEpochMillis = now,
-            expiryDays = settings.pairedTokenExpiryDays
+        val session = activeSessions[sessionId] ?: return null
+        if (now > session.expiresAtEpochMillis) {
+            activeSessions.remove(sessionId)
+            seenNoncesBySession.remove(sessionId)
+            return null
+        }
+
+        val bodySha256Hex = PhoneSessionCrypto.sha256Hex(req.body)
+        val expectedSig = PhoneSessionCrypto.computeRequestSignature(
+            sigMacKey = session.sessionKeys.sigMacKey,
+            method = req.method.uppercase(Locale.ROOT),
+            pathWithQuery = req.pathWithQuery,
+            timestampMillis = tsRaw,
+            nonceHex = nonce,
+            bodySha256Hex = bodySha256Hex
         )
-        if (paired != null) {
-            val lastTouch = lastTouchByDeviceId[paired.deviceId] ?: 0L
-            if (now - lastTouch >= 60_000L) {
-                lastTouchByDeviceId[paired.deviceId] = now
-                settingsRepository.touchPairedDeviceLastSeen(paired.deviceId, now)
-            }
-            return AuthContext.Paired(paired)
+        if (!MessageDigest.isEqual(
+                sig.toByteArray(StandardCharsets.US_ASCII),
+                expectedSig.toByteArray(StandardCharsets.US_ASCII)
+            )
+        ) {
+            return null
         }
 
-        val pwSession = passwordSessions[token]
-        if (pwSession != null) {
-            val (deviceId, expiry) = pwSession
-            if (now > expiry) {
-                passwordSessions.remove(token)
-                return null
-            }
-            val matchedDevice = settings.pairedDevices.firstOrNull {
-                it.deviceId == deviceId && !it.isRevoked && !it.isExpired(now, settings.pairedTokenExpiryDays) && it.hasPassword
-            }
-            if (matchedDevice == null) {
-                passwordSessions.remove(token)
-                return null
-            }
-            val lastTouch = lastTouchByDeviceId[matchedDevice.deviceId] ?: 0L
-            if (now - lastTouch >= 60_000L) {
-                lastTouchByDeviceId[matchedDevice.deviceId] = now
-                settingsRepository.touchPairedDeviceLastSeen(matchedDevice.deviceId, now)
-            }
-            return AuthContext.PasswordSession(token, matchedDevice)
+        val sessionNonces = seenNoncesBySession.computeIfAbsent(sessionId) { ConcurrentHashMap() }
+        sessionNonces.entries.removeIf { now > it.value }
+        if (sessionNonces.containsKey(nonce) || sessionNonces.size >= MAX_SEEN_NONCES_PER_SESSION) {
+            return null
+        }
+        if (sessionNonces.putIfAbsent(nonce, now + SESSION_NONCE_TTL_MILLIS) != null) {
+            return null
         }
 
-        if (settings.lanPinLoginEnabled) {
-            val expiry = sessions[token]
-            if (expiry != null) {
-                if (now > expiry) {
-                    sessions.remove(token)
-                    return null
-                }
-                return AuthContext.PinSession(token)
-            }
+        val activeDev = settings.pairedDevices.firstOrNull {
+            it.deviceId == session.deviceId && !it.isRevoked && !it.isExpired(now, settings.pairedTokenExpiryDays)
         }
-        return null
+        if (activeDev == null) {
+            activeSessions.remove(sessionId)
+            seenNoncesBySession.remove(sessionId)
+            return null
+        }
+
+        val lastTouch = lastTouchByDeviceId[activeDev.deviceId] ?: 0L
+        if (now - lastTouch >= 60_000L) {
+            lastTouchByDeviceId[activeDev.deviceId] = now
+            settingsRepository.touchPairedDeviceLastSeen(activeDev.deviceId, now)
+        }
+        return AuthContext(session = session, device = activeDev, requestTs = tsRaw, requestNonce = nonce)
     }
 
     private fun buildSettingsDto(
@@ -3468,7 +3829,8 @@ class SalatSignLocalServer(
                     queryParams = queryParams,
                     headers = headers,
                     body = body,
-                    remoteAddress = remoteIp
+                    remoteAddress = remoteIp,
+                    pathWithQuery = rawTarget
                 )
             )
         } catch (_: SocketTimeoutException) {
@@ -3534,5 +3896,47 @@ class SalatSignLocalServer(
             output.write(response.body)
         }
         output.flush()
+    }
+
+    private fun injectAssetSubresourceIntegrity(html: String): String {
+        var out = html
+        val cssBytes = staticAssetProvider("app.css")
+        if (cssBytes != null) {
+            val sri = sriSha256(cssBytes)
+            out = out.replace(
+                """href="/app.css"""",
+                """href="/app.css" integrity="$sri""""
+            )
+        }
+        val themeInitBytes = staticAssetProvider("theme-init.js")
+        if (themeInitBytes != null) {
+            val sri = sriSha256(themeInitBytes)
+            out = out.replace(
+                """src="/theme-init.js"""",
+                """src="/theme-init.js" integrity="$sri""""
+            )
+        }
+        val cryptoBytes = staticAssetProvider("crypto.js")
+        if (cryptoBytes != null) {
+            val sri = sriSha256(cryptoBytes)
+            out = out.replace(
+                """src="/crypto.js"""",
+                """src="/crypto.js" integrity="$sri""""
+            )
+        }
+        val appBytes = staticAssetProvider("app.js")
+        if (appBytes != null) {
+            val sri = sriSha256(appBytes)
+            out = out.replace(
+                """src="/app.js"""",
+                """src="/app.js" integrity="$sri""""
+            )
+        }
+        return out
+    }
+
+    private fun sriSha256(bytes: ByteArray): String {
+        val digest = PhoneSessionCrypto.sha256(bytes)
+        return "sha256-" + Base64.getEncoder().encodeToString(digest)
     }
 }

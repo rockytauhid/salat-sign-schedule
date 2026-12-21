@@ -29,6 +29,17 @@
   </div>
   <div id="msg" class="msg" role="status" aria-live="polite"></div>
 
+  <div id="tvSwitchBanner" class="card hidden" role="alert">
+    <h2>Different TV Identity Detected</h2>
+    <p class="sub u-s1">This phone is currently pinned to a different TV key. Only switch if you intentionally scanned another TV or reset your TV.</p>
+    <p class="sub u-s5">Saved Trusted TV: <code id="tvSwitchOldFp"></code></p>
+    <p class="sub u-s5">New TV Identity: <code id="tvSwitchNewFp"></code></p>
+    <div class="row u-s5">
+      <button type="button" class="danger-outline" data-action="confirmTvSwitch">Switch to New TV</button>
+      <button type="button" class="secondary" data-action="cancelTvSwitch">Keep Saved TV</button>
+    </div>
+  </div>
+
   <div id="loginCard" class="card">
     <div id="webPasswordLoginSection" class="hidden">
       <h2>Sign In</h2>
@@ -37,14 +48,17 @@
         <input type="text" name="username" value="salatsign-phone" autocomplete="username" class="hidden" aria-hidden="true" tabindex="-1" />
         <label for="webPasswordInput">Password</label>
         <input id="webPasswordInput" type="password" autocomplete="current-password" minlength="8" maxlength="128" placeholder="8+ characters" />
-        <button type="submit">Sign In</button>
+        <button type="submit" id="loginBtn">
+          <span class="spinner hidden" aria-hidden="true"></span>
+          <span class="btn-label">Sign In</span>
+        </button>
       </form>
       <p class="sub u-s5">Forgot your password? On the TV open <strong>Settings → PIN &amp; Remote</strong>, revoke this phone, and pair it again.</p>
       <div class="section-divider"></div>
     </div>
 
     <h2>Pair This Device</h2>
-    <p class="sub u-s1">On the TV, open <strong>Settings → PIN &amp; Remote → Pair Phone</strong> and scan the QR code or enter the 6-digit code below. Set a unique 8+ character password for this phone to complete pairing (local LAN HTTP).</p>
+    <p class="sub u-s1">On the TV, open <strong>Settings → PIN &amp; Remote → Pair Phone</strong> and scan the QR code or enter the 6-digit code below. Set a unique 8+ character password for this phone to complete pairing (local LAN HTTPS).</p>
     <form id="pairForm">
       <input type="text" name="username" value="salatsign-phone" autocomplete="username" class="hidden" aria-hidden="true" tabindex="-1" />
       <label for="deviceNameInput">Device Name (optional)</label>
@@ -55,7 +69,10 @@
       <input id="pairPasswordInput" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="At least 8 characters" />
       <label for="pairConfirmPasswordInput">Confirm Password</label>
       <input id="pairConfirmPasswordInput" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Re-enter password" />
-      <button type="submit" id="pairBtn">Set Password &amp; Pair</button>
+      <button type="submit" id="pairBtn">
+        <span class="spinner hidden" aria-hidden="true"></span>
+        <span class="btn-label">Set Password &amp; Pair</span>
+      </button>
     </form>
   </div>
 
@@ -579,6 +596,7 @@
   </div>
 </div>
 
+<script src="/crypto.js" defer></script>
 <script src="/app.js" defer></script>
 </body>
 </html>

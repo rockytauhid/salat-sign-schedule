@@ -374,6 +374,28 @@ button:disabled {
   cursor: not-allowed;
 }
 
+button.is-loading {
+  opacity: 0.85;
+  cursor: wait;
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  display: inline-block;
+  flex: 0 0 auto;
+  animation: salatsign-spin 0.75s linear infinite;
+}
+
+@keyframes salatsign-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 button.danger {
   background: var(--danger);
   color: var(--danger-ink);

@@ -275,7 +275,8 @@ data class AppSettings(
     val peerTvs: List<com.salatsign.tv.security.PeerTvRecord> = emptyList(),
     val activeUrgentNotice: com.salatsign.tv.security.UrgentNoticeRecord? = null,
     val deviceEcPublicKeyBase64: String = "",
-    val deviceEcPrivateKeyBase64: String = ""
+    val deviceEcPrivateKeyBase64: String = "",
+    val secretStorageKeyLost: Boolean = false
 ) {
     fun adhanFor(prayer: Prayer): AdhanAudioOption {
         return when (prayer) {

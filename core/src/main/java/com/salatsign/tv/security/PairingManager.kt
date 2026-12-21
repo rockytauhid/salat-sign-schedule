@@ -61,6 +61,14 @@ data class ActivePairingCode(
     val expiresAtEpochMillis: Long
 )
 
+sealed interface PairCodeVerifyResult {
+    data class Valid(val normalizedCode: String, val role: RemoteRole) : PairCodeVerifyResult
+    data object NoActivePairing : PairCodeVerifyResult
+    data object Expired : PairCodeVerifyResult
+    data object InvalidCode : PairCodeVerifyResult
+    data class RateLimited(val remainingSeconds: Int) : PairCodeVerifyResult
+}
+
 sealed interface PairRedeemResult {
     data class Success(val record: PairedDeviceRecord, val rawToken: String) : PairRedeemResult
     data object NoActivePairing : PairRedeemResult
@@ -166,12 +174,20 @@ class PairingManager(
         globalWrongCodesForActive = 0
     }
 
-    fun redeemCode(
-        enteredCode: String,
-        deviceName: String,
-        remoteIp: String,
-        hashedPassword: HashedPin? = null
-    ): PairRedeemResult = synchronized(lock) {
+    /**
+     * Verifies a pairing code proof against the currently active pairing code WITHOUT consuming it
+     * and WITHOUT requiring the client to transmit the raw 6-digit code in plaintext.
+     * Callers may perform expensive PBKDF2 password hashing after this returns [PairCodeVerifyResult.Valid],
+     * then call [completeVerifiedPairing] to atomically consume the code and mint the device record.
+     */
+    fun verifyPairCodeProof(
+        codeProofHex: String,
+        challengeId: String,
+        clientPublicKeyBase64: String,
+        serverPublicKeyBase64: String,
+        identityPublicKeyBase64: String,
+        remoteIp: String
+    ): PairCodeVerifyResult = synchronized(lock) {
         val now = nowMillisProvider()
         pruneStaleIpFailures(now)
 
@@ -179,19 +195,29 @@ class PairingManager(
         val ipState = failuresByIp[ipKey] ?: IpFailState()
         if (now < ipState.lockedUntilEpochMillis) {
             val remaining = ((ipState.lockedUntilEpochMillis - now + 999L) / 1000L).toInt().coerceAtLeast(1)
-            return PairRedeemResult.RateLimited(remaining)
+            return PairCodeVerifyResult.RateLimited(remaining)
         }
 
-        val current = activeCode ?: return PairRedeemResult.NoActivePairing
+        val current = activeCode ?: return PairCodeVerifyResult.NoActivePairing
         if (now > current.expiresAtEpochMillis) {
             activeCode = null
-            return PairRedeemResult.Expired
+            globalWrongCodesForActive = 0
+            return PairCodeVerifyResult.Expired
         }
 
-        val cleanedCode = enteredCode.filter { it.isDigit() }
-        val expectedBytes = current.code.toByteArray(StandardCharsets.US_ASCII)
-        val enteredBytes = cleanedCode.toByteArray(StandardCharsets.US_ASCII)
-        if (!MessageDigest.isEqual(enteredBytes, expectedBytes)) {
+        val expectedProof = PhoneSessionCrypto.computePairCodeProof(
+            normalizedCode = current.code,
+            challengeId = challengeId,
+            clientPublicKeyBase64 = clientPublicKeyBase64,
+            serverPublicKeyBase64 = serverPublicKeyBase64,
+            identityPublicKeyBase64 = identityPublicKeyBase64
+        )
+        val provided = codeProofHex.trim().lowercase()
+        val matches = provided.length == 64 && MessageDigest.isEqual(
+            expectedProof.toByteArray(StandardCharsets.US_ASCII),
+            provided.toByteArray(StandardCharsets.US_ASCII)
+        )
+        if (!matches) {
             val nextFails = ipState.failedAttempts + 1
             val lockedUntil = if (nextFails >= MAX_WRONG_CODES_PER_IP) {
                 val exp = (nextFails - MAX_WRONG_CODES_PER_IP).coerceAtMost(5)
@@ -205,16 +231,45 @@ class PairingManager(
                 lockedUntilEpochMillis = lockedUntil,
                 lastAttemptEpochMillis = now
             )
-            // Review 4 M1: Global cap across all source IPs invalidates the active code
             globalWrongCodesForActive++
             if (globalWrongCodesForActive >= MAX_GLOBAL_WRONG_CODES_PER_CODE) {
                 activeCode = null
                 globalWrongCodesForActive = 0
             }
+            return if (lockedUntil > now) {
+                val remSec = ((lockedUntil - now + 999L) / 1000L).toInt().coerceAtLeast(1)
+                PairCodeVerifyResult.RateLimited(remSec)
+            } else {
+                PairCodeVerifyResult.InvalidCode
+            }
+        }
+
+        PairCodeVerifyResult.Valid(normalizedCode = current.code, role = current.role)
+    }
+
+    /**
+     * Atomically consumes a previously verified pairing code and issues a new [PairedDeviceRecord].
+     */
+    fun completeVerifiedPairing(
+        expectedCode: String,
+        deviceName: String,
+        remoteIp: String,
+        hashedPassword: HashedPin
+    ): PairRedeemResult = synchronized(lock) {
+        val now = nowMillisProvider()
+        val ipKey = remoteIp.ifBlank { "unknown" }
+        val current = activeCode ?: return PairRedeemResult.NoActivePairing
+        if (now > current.expiresAtEpochMillis) {
+            activeCode = null
+            globalWrongCodesForActive = 0
+            return PairRedeemResult.Expired
+        }
+        val expectedBytes = current.code.toByteArray(StandardCharsets.US_ASCII)
+        val providedBytes = expectedCode.toByteArray(StandardCharsets.US_ASCII)
+        if (!MessageDigest.isEqual(providedBytes, expectedBytes)) {
             return PairRedeemResult.InvalidCode
         }
 
-        // Valid single-use code: consume immediately and clear this IP's failure state
         activeCode = null
         globalWrongCodesForActive = 0
         failuresByIp.remove(ipKey)
@@ -231,9 +286,9 @@ class PairingManager(
             createdAtEpochMillis = now,
             lastSeenAtEpochMillis = now,
             revokedAtEpochMillis = null,
-            passwordSaltHex = hashedPassword?.saltHex ?: "",
-            passwordHashHex = hashedPassword?.hashHex ?: "",
-            passwordUpdatedAtEpochMillis = if (hashedPassword != null) now else 0L
+            passwordSaltHex = hashedPassword.saltHex,
+            passwordHashHex = hashedPassword.hashHex,
+            passwordUpdatedAtEpochMillis = now
         )
         PairRedeemResult.Success(record = record, rawToken = rawToken)
     }

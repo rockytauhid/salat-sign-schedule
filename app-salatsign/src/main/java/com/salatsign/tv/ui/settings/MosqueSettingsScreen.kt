@@ -378,8 +378,13 @@ fun MosqueSettingsScreen(
 
         // Modal: Pair Phone (QR & 6-digit code)
         if (showPairPhoneDialog) {
+            val tvFpV2 = remember(settings.deviceEcPublicKeyBase64) {
+                com.salatsign.tv.security.PeerJoinCrypto.keyFingerprintV2(settings.deviceEcPublicKeyBase64)
+                    .takeIf { it.isNotBlank() }
+            }
             PairPhoneDialog(
                 phoneControllerUrl = phoneControllerUrl,
+                tvFingerprintV2 = tvFpV2,
                 pairedDeviceCount = settings.pairedDevices.count { !it.isRevoked },
                 onGenerateCode = { role ->
                     recordInteraction()

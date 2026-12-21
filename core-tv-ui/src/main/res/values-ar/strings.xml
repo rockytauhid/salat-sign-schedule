@@ -97,6 +97,8 @@
     <string name="mosque_default_subtitle">استووا وتراصوا</string>
     <string name="mosque_hold_ok_toast">اضغط مطولاً على موافق لمدة 3 ثوانٍ أو اضغط على القائمة لفتح الإعدادات</string>
     <string name="mosque_hold_back_exit_toast">اضغط مطولاً على زر الرجوع لمدة 3 ثوانٍ للخروج</string>
+    <string name="mosque_hold_ok_countdown">فتح الإعدادات خلال %1$dث…</string>
+    <string name="mosque_hold_back_countdown">الخروج خلال %1$dث…</string>
 
     <!-- Notifications & Services -->
     <string name="notif_channel_adhan_name">تشغيل الأذان</string>

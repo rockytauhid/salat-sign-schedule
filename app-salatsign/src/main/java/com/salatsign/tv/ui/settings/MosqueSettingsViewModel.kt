@@ -74,6 +74,7 @@ class MosqueSettingsViewModel(
 
     val isPhoneControllerRunning: StateFlow<Boolean> = phoneController.isRunning
     val phoneControllerUrl: StateFlow<String?> = phoneController.controllerUrl
+    val tvFingerprintV2: String? get() = phoneController.tvFingerprintV2
 
     fun clearSlideLimitError() {
         _slideLimitError.value = false

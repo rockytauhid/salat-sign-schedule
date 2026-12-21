@@ -33,13 +33,19 @@ import com.salatsign.tv.data.model.ThemeMode
 import com.salatsign.tv.security.PinHasher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.File
 import java.io.IOException
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "salatsign_preferences")
 
-class SettingsRepository(private val context: Context) : ISettingsRepository {
+class SettingsRepository(
+    private val context: Context,
+    private val secretCipher: com.salatsign.tv.security.SecretStorageCipher = com.salatsign.tv.security.AndroidKeystoreSecretCipher()
+) : ISettingsRepository {
+
+    private val _secretStorageKeyLost = kotlinx.coroutines.flow.MutableStateFlow(false)
 
     private object PreferencesKeys {
         val IS_SETUP_COMPLETED = booleanPreferencesKey("is_setup_completed")
@@ -156,6 +162,7 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
         val ACTIVE_URGENT_NOTICE_JSON = stringPreferencesKey("active_urgent_notice_json")
         val DEVICE_EC_PUBLIC_KEY = stringPreferencesKey("device_ec_public_key")
         val DEVICE_EC_PRIVATE_KEY = stringPreferencesKey("device_ec_private_key")
+        val PERSISTED_TLS_CERT_B64 = stringPreferencesKey("persisted_tls_cert_b64")
     }
 
     override val appSettingsFlow: Flow<AppSettings> = context.dataStore.data
@@ -391,7 +398,16 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
                     preferences[PreferencesKeys.PAIRED_TOKEN_EXPIRY_DAYS] ?: 0
                 ),
                 phoneControllerAlwaysOn = preferences[PreferencesKeys.PHONE_CONTROLLER_ALWAYS_ON] ?: false,
-                groupSecretHex = preferences[PreferencesKeys.GROUP_SECRET_HEX] ?: "",
+                groupSecretHex = run {
+                    val raw = preferences[PreferencesKeys.GROUP_SECRET_HEX] ?: ""
+                    if (raw.isBlank()) "" else when (val res = secretCipher.decrypt(raw)) {
+                        is com.salatsign.tv.security.SecretStorageCipher.DecryptResult.Success -> res.plaintext
+                        is com.salatsign.tv.security.SecretStorageCipher.DecryptResult.KeyLost -> {
+                            _secretStorageKeyLost.value = true
+                            ""
+                        }
+                    }
+                },
                 peerTvs = preferences[PreferencesKeys.PEER_TVS_JSON]?.let { raw ->
                     runCatching {
                         com.salatsign.tv.data.api.PhoneControllerJson.decode<List<com.salatsign.tv.security.PeerTvRecord>>(raw)
@@ -403,7 +419,17 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
                     }.getOrNull()
                 },
                 deviceEcPublicKeyBase64 = preferences[PreferencesKeys.DEVICE_EC_PUBLIC_KEY] ?: "",
-                deviceEcPrivateKeyBase64 = preferences[PreferencesKeys.DEVICE_EC_PRIVATE_KEY] ?: ""
+                deviceEcPrivateKeyBase64 = run {
+                    val raw = preferences[PreferencesKeys.DEVICE_EC_PRIVATE_KEY] ?: ""
+                    if (raw.isBlank()) "" else when (val res = secretCipher.decrypt(raw)) {
+                        is com.salatsign.tv.security.SecretStorageCipher.DecryptResult.Success -> res.plaintext
+                        is com.salatsign.tv.security.SecretStorageCipher.DecryptResult.KeyLost -> {
+                            _secretStorageKeyLost.value = true
+                            ""
+                        }
+                    }
+                },
+                secretStorageKeyLost = _secretStorageKeyLost.value
             )
         }
 
@@ -910,18 +936,56 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
         var priv = ""
         context.dataStore.edit { prefs ->
             val existingPub = prefs[PreferencesKeys.DEVICE_EC_PUBLIC_KEY]?.trim().orEmpty()
-            val existingPriv = prefs[PreferencesKeys.DEVICE_EC_PRIVATE_KEY]?.trim().orEmpty()
-            if (existingPub.isNotEmpty() && existingPriv.isNotEmpty()) {
-                pub = existingPub
-                priv = existingPriv
-            } else {
-                val kp = com.salatsign.tv.security.PeerJoinCrypto.generateEphemeralKeyPair()
-                pub = com.salatsign.tv.security.PeerJoinCrypto.encodePublicKey(kp)
-                priv = com.salatsign.tv.security.PeerJoinCrypto.encodePrivateKey(kp)
-                prefs[PreferencesKeys.DEVICE_EC_PUBLIC_KEY] = pub
-                prefs[PreferencesKeys.DEVICE_EC_PRIVATE_KEY] = priv
+            val existingPrivRaw = prefs[PreferencesKeys.DEVICE_EC_PRIVATE_KEY]?.trim().orEmpty()
+            if (existingPub.isNotEmpty() && existingPrivRaw.isNotEmpty()) {
+                when (val dec = secretCipher.decrypt(existingPrivRaw)) {
+                    is com.salatsign.tv.security.SecretStorageCipher.DecryptResult.Success -> {
+                        if (dec.needsReencryption) {
+                            prefs[PreferencesKeys.DEVICE_EC_PRIVATE_KEY] = secretCipher.encrypt(dec.plaintext)
+                        }
+                        pub = existingPub
+                        priv = dec.plaintext
+                    }
+                    is com.salatsign.tv.security.SecretStorageCipher.DecryptResult.KeyLost -> {
+                        _secretStorageKeyLost.value = true
+                    }
+                }
+            }
+            if (pub.isEmpty() || priv.isEmpty()) {
+                if (!_secretStorageKeyLost.value) {
+                    val kp = com.salatsign.tv.security.PeerJoinCrypto.generateEphemeralKeyPair()
+                    pub = com.salatsign.tv.security.PeerJoinCrypto.encodePublicKey(kp)
+                    priv = com.salatsign.tv.security.PeerJoinCrypto.encodePrivateKey(kp)
+                    prefs[PreferencesKeys.DEVICE_EC_PUBLIC_KEY] = pub
+                    prefs[PreferencesKeys.DEVICE_EC_PRIVATE_KEY] = secretCipher.encrypt(priv)
+                }
             }
         }
+        return pub to priv
+    }
+
+    override suspend fun getPersistedTlsCertBase64(): String {
+        return context.dataStore.data.first()[PreferencesKeys.PERSISTED_TLS_CERT_B64]?.trim().orEmpty()
+    }
+
+    override suspend fun savePersistedTlsCertBase64(certDerBase64: String) {
+        context.dataStore.edit { prefs ->
+            prefs[PreferencesKeys.PERSISTED_TLS_CERT_B64] = certDerBase64.trim()
+        }
+    }
+
+    override suspend fun resetCorruptedSecrets(): Pair<String, String> {
+        val kp = com.salatsign.tv.security.PeerJoinCrypto.generateEphemeralKeyPair()
+        val pub = com.salatsign.tv.security.PeerJoinCrypto.encodePublicKey(kp)
+        val priv = com.salatsign.tv.security.PeerJoinCrypto.encodePrivateKey(kp)
+        context.dataStore.edit { prefs ->
+            prefs[PreferencesKeys.DEVICE_EC_PUBLIC_KEY] = pub
+            prefs[PreferencesKeys.DEVICE_EC_PRIVATE_KEY] = secretCipher.encrypt(priv)
+            prefs[PreferencesKeys.GROUP_SECRET_HEX] = ""
+            prefs[PreferencesKeys.PEER_TVS_JSON] = "[]"
+            prefs[PreferencesKeys.PERSISTED_TLS_CERT_B64] = ""
+        }
+        _secretStorageKeyLost.value = false
         return pub to priv
     }
 
@@ -1072,8 +1136,9 @@ class SettingsRepository(private val context: Context) : ISettingsRepository {
     }
 
     override suspend fun setGroupSecretHex(secretHex: String) {
+        val clean = secretHex.trim()
         context.dataStore.edit { prefs ->
-            prefs[PreferencesKeys.GROUP_SECRET_HEX] = secretHex.trim()
+            prefs[PreferencesKeys.GROUP_SECRET_HEX] = if (clean.isEmpty()) "" else secretCipher.encrypt(clean)
         }
     }
 

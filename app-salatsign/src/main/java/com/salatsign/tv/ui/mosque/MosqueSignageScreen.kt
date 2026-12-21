@@ -97,6 +97,8 @@ fun MosqueSignageScreen(
     uiState: MosqueSignageUiState,
     adminHintTrigger: Long = 0L,
     exitHintTrigger: Long = 0L,
+    okHoldSecondsRemaining: Int = 0,
+    backHoldSecondsRemaining: Int = 0,
     onSkipOverflowQuranVerse: () -> Unit = {},
     onOpenSettings: () -> Unit
 ) {
@@ -205,9 +207,10 @@ fun MosqueSignageScreen(
             )
         }
 
-        // Sliding remote-control instruction banner when user taps D-pad, OK, or Back (neutral low-glare styling)
+        // Sliding remote-control instruction / hold-countdown banner (neutral low-glare styling)
+        val bannerVisible = okHoldSecondsRemaining > 0 || backHoldSecondsRemaining > 0 || showAdminHint || showExitHint
         AnimatedVisibility(
-            visible = showAdminHint || showExitHint,
+            visible = bannerVisible,
             enter = slideInVertically(initialOffsetY = { it }) + fadeIn(tween(250)),
             exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(tween(300)),
             modifier = Modifier
@@ -229,10 +232,12 @@ fun MosqueSignageScreen(
                     modifier = Modifier.size(20.dp)
                 )
                 Text(
-                    text = stringResource(
-                        if (showExitHint) R.string.mosque_hold_back_exit_toast
-                        else R.string.mosque_hold_ok_toast
-                    ),
+                    text = when {
+                        okHoldSecondsRemaining > 0 -> stringResource(R.string.mosque_hold_ok_countdown, okHoldSecondsRemaining)
+                        backHoldSecondsRemaining > 0 -> stringResource(R.string.mosque_hold_back_countdown, backHoldSecondsRemaining)
+                        showExitHint -> stringResource(R.string.mosque_hold_back_exit_toast)
+                        else -> stringResource(R.string.mosque_hold_ok_toast)
+                    },
                     style = TvTypography.BodyLabel.copy(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,

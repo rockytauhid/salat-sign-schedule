@@ -60,6 +60,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun PairPhoneDialog(
     phoneControllerUrl: String?,
+    tvFingerprintV2: String? = null,
     pairedDeviceCount: Int,
     onGenerateCode: (RemoteRole) -> ActivePairingCode,
     onCancelCode: () -> Unit,
@@ -98,8 +99,11 @@ fun PairPhoneDialog(
         onDispose { onCancelCode() }
     }
 
-    val qrUrl = remember(phoneControllerUrl, activeCode.code) {
-        phoneControllerUrl?.let { "$it/#pair=${activeCode.code}" }
+    // QR encodes base HTTPS URL + local #tvfp=v2:... fingerprint (no pairing code; user enters the 6-digit code from TV)
+    val qrUrl = remember(phoneControllerUrl, tvFingerprintV2) {
+        phoneControllerUrl?.let {
+            if (!tvFingerprintV2.isNullOrBlank()) "$it/#tvfp=$tvFingerprintV2" else it
+        }
     }
     val qrMatrix: BitMatrix? = remember(qrUrl) {
         qrUrl?.let { url ->

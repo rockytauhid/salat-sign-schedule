@@ -4,9 +4,12 @@
 package com.salatsign.tv.remote
 
 import com.salatsign.tv.data.api.ApiErrorResponse
+import com.salatsign.tv.data.api.AuthHandshakeRequest
+import com.salatsign.tv.data.api.AuthHandshakeResponse
 import com.salatsign.tv.data.api.AuthMeResponse
 import com.salatsign.tv.data.api.AuthResponse
 import com.salatsign.tv.data.api.CreateSlideResponse
+import com.salatsign.tv.data.api.EncryptedAuthEnvelope
 import com.salatsign.tv.data.api.FullConfigResponse
 import com.salatsign.tv.data.api.PairExchangeResponse
 import com.salatsign.tv.data.api.PairedDevicesResponse
@@ -37,7 +40,11 @@ import com.salatsign.tv.data.model.SlideContainer
 import com.salatsign.tv.data.model.ThemeMode
 import com.salatsign.tv.data.repository.IContentRepository
 import com.salatsign.tv.data.repository.ISettingsRepository
+import com.salatsign.tv.security.PairingManager
+import com.salatsign.tv.security.PeerJoinCrypto
+import com.salatsign.tv.security.PhoneSessionCrypto
 import com.salatsign.tv.security.PinHasher
+import com.salatsign.tv.security.RemoteRole
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.Dispatchers
@@ -60,7 +67,16 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.net.URL
 import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+import java.security.cert.CertificateException
+import java.security.cert.X509Certificate
 import java.time.LocalDate
+import java.util.Base64
+import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.X509TrustManager
 import kotlin.io.path.createTempDirectory
 
 class SalatSignLocalServerTest {
@@ -313,6 +329,25 @@ class SalatSignLocalServerTest {
         override suspend fun setActiveUrgentNotice(notice: com.salatsign.tv.security.UrgentNoticeRecord?) {
             state.value = state.value.copy(activeUrgentNotice = notice)
         }
+        private var persistedTlsCertBase64: String = ""
+        override suspend fun getPersistedTlsCertBase64(): String = persistedTlsCertBase64
+        override suspend fun savePersistedTlsCertBase64(certDerBase64: String) {
+            persistedTlsCertBase64 = certDerBase64.trim()
+        }
+        override suspend fun resetCorruptedSecrets(): Pair<String, String> {
+            val kp = PeerJoinCrypto.generateEphemeralKeyPair()
+            val pub = PeerJoinCrypto.encodePublicKey(kp)
+            val priv = PeerJoinCrypto.encodePrivateKey(kp)
+            persistedTlsCertBase64 = ""
+            state.value = state.value.copy(
+                deviceEcPublicKeyBase64 = pub,
+                deviceEcPrivateKeyBase64 = priv,
+                groupSecretHex = "",
+                peerTvs = emptyList(),
+                secretStorageKeyLost = false
+            )
+            return pub to priv
+        }
     }
 
     private class FakeContentRepository(private val tempDir: File) : IContentRepository {
@@ -389,14 +424,188 @@ class SalatSignLocalServerTest {
         return Triple(server, settingsRepo, slidesRepo)
     }
 
-    private suspend fun authenticate(server: SalatSignLocalServer, pin: String = "2468"): Map<String, String> {
-        val authResp = server.handleRequest(
-            HttpRequest("POST", "/api/v1/auth", body = """{"pin":"$pin"}""".toByteArray())
+    private data class TestSession(
+        val sessionId: String,
+        val sessionKey: ByteArray,
+        val deviceId: String,
+        val pairedToken: String = ""
+    )
+
+    private data class HandshakeClientState(
+        val hs: AuthHandshakeResponse,
+        val keys: PhoneSessionCrypto.HandshakeKeys,
+        val clientPublicKeyBase64: String
+    )
+
+    private suspend fun performHandshake(server: SalatSignLocalServer): HandshakeClientState {
+        val kp = PhoneSessionCrypto.generateKeyPair()
+        val clientPubB64 = kp.publicKeySpkiBase64
+        val clientNonce = PhoneSessionCrypto.randomHex(16)
+        val hsReq = HttpRequest(
+            method = "POST",
+            path = "/api/v1/auth/handshake",
+            headers = mapOf("content-type" to "application/json"),
+            body = PhoneControllerJson.encode(
+                AuthHandshakeRequest(
+                    protocolVersion = PhoneSessionCrypto.PROTOCOL_VERSION,
+                    clientPublicKeyBase64 = clientPubB64,
+                    clientNonceHex = clientNonce
+                )
+            ).toByteArray(StandardCharsets.UTF_8)
         )
-        assertEquals(200, authResp.statusCode)
-        val token = PhoneControllerJson.decode<AuthResponse>(authResp.body.toString(StandardCharsets.UTF_8)).token
-        return mapOf("authorization" to "Bearer $token")
+        val hsRes = server.handleRequest(hsReq)
+        assertEquals(200, hsRes.statusCode)
+        val hs = PhoneControllerJson.decode<AuthHandshakeResponse>(hsRes.body.toString(StandardCharsets.UTF_8))
+        assertTrue(hs.identityPublicKeyBase64.isNotBlank())
+        assertTrue(hs.identityFingerprintV2.startsWith("v2:"))
+        assertTrue(hs.identityDisplayFingerprint.isNotBlank())
+        assertTrue(hs.handshakeSignatureBase64.isNotBlank())
+        val transcript = PhoneSessionCrypto.buildHandshakeTranscript(
+            challengeId = hs.challengeId,
+            clientPublicKeyBase64 = clientPubB64,
+            clientNonceHex = clientNonce,
+            serverPublicKeyBase64 = hs.serverPublicKeyBase64,
+            serverNonceHex = hs.serverNonceHex,
+            identityPublicKeyBase64 = hs.identityPublicKeyBase64
+        )
+        assertTrue(
+            PhoneSessionCrypto.verifyHandshakeTranscript(
+                hs.identityPublicKeyBase64,
+                transcript,
+                hs.handshakeSignatureBase64
+            )
+        )
+        val shared = PhoneSessionCrypto.computeSharedSecret(kp.privateKey, Base64.getDecoder().decode(hs.serverPublicKeyBase64))
+        val keys = PhoneSessionCrypto.deriveHandshakeKeys(shared, transcript)
+        return HandshakeClientState(hs = hs, keys = keys, clientPublicKeyBase64 = clientPubB64)
     }
+
+    private suspend fun encryptedAuthPost(
+        server: SalatSignLocalServer,
+        endpoint: String,
+        extraHeaders: Map<String, String> = emptyMap(),
+        remoteAddress: String = "127.0.0.1",
+        plainJsonBuilder: (HandshakeClientState) -> String
+    ): Pair<HttpResponse, ByteArray?> {
+        val state = performHandshake(server)
+        val plainJson = plainJsonBuilder(state)
+        val sealed = PhoneSessionCrypto.seal(
+            encKey = state.keys.reqEncKey,
+            aad = "POST:$endpoint:${state.hs.challengeId}",
+            plaintext = plainJson.toByteArray(StandardCharsets.UTF_8)
+        )
+        val envJson = PhoneControllerJson.encode(
+            EncryptedAuthEnvelope(
+                challengeId = state.hs.challengeId,
+                ivBase64 = sealed.ivBase64,
+                ciphertextBase64 = sealed.ciphertextBase64
+            )
+        )
+        val res = server.handleRequest(
+            HttpRequest(
+                method = "POST",
+                path = endpoint,
+                headers = mapOf("content-type" to "application/json") + extraHeaders,
+                body = envJson.toByteArray(StandardCharsets.UTF_8),
+                remoteAddress = remoteAddress
+            )
+        )
+        if (res.statusCode != 200) return res to null
+        val respEnv = PhoneControllerJson.decode<EncryptedAuthEnvelope>(res.body.toString(StandardCharsets.UTF_8))
+        val plainResp = PhoneSessionCrypto.open(
+            encKey = state.keys.respEncKey,
+            aad = "RESP:$endpoint:${state.hs.challengeId}",
+            ivBase64 = respEnv.ivBase64,
+            ciphertextBase64 = respEnv.ciphertextBase64
+        )
+        return res to plainResp
+    }
+
+    private fun extractPairCookieToken(res: HttpResponse): String {
+        val setCookie = res.extraHeaders["Set-Cookie"].orEmpty()
+        return setCookie.substringAfter("salatsign_pair=", "")
+            .substringBefore(';')
+            .trim()
+    }
+
+    private fun buildPairJson(state: HandshakeClientState, code: String, deviceName: String, password: String): String {
+        val proof = PhoneSessionCrypto.computePairCodeProof(
+            normalizedCode = PairingManager.normalizeCode(code),
+            challengeId = state.hs.challengeId,
+            clientPublicKeyBase64 = state.clientPublicKeyBase64,
+            serverPublicKeyBase64 = state.hs.serverPublicKeyBase64,
+            identityPublicKeyBase64 = state.hs.identityPublicKeyBase64
+        )
+        return """{"codeProofHex":"$proof","deviceName":"$deviceName","password":"$password"}"""
+    }
+
+    private suspend fun pairSession(
+        server: SalatSignLocalServer,
+        role: RemoteRole = RemoteRole.MANAGE,
+        deviceName: String = "Test Phone",
+        password: String = "TestPassword2026!",
+        remoteAddress: String = "127.0.0.1"
+    ): TestSession {
+        val code = server.pairingManager.generatePairingCode(role).code
+        val (res, plain) = encryptedAuthPost(server, "/api/v1/pair", remoteAddress = remoteAddress) { hs ->
+            buildPairJson(hs, code, deviceName, password)
+        }
+        assertEquals(200, res.statusCode)
+        val body = PhoneControllerJson.decode<PairExchangeResponse>(plain!!.toString(StandardCharsets.UTF_8))
+        return TestSession(
+            sessionId = body.sessionId,
+            sessionKey = Base64.getDecoder().decode(body.sessionKeyBase64),
+            deviceId = body.deviceId,
+            pairedToken = extractPairCookieToken(res)
+        )
+    }
+
+    private fun signedHeaders(
+        session: TestSession,
+        method: String,
+        pathWithQuery: String,
+        body: ByteArray = ByteArray(0),
+        extraHeaders: Map<String, String> = emptyMap(),
+        tsMillis: Long = 1_700_000_000_000L
+    ): Map<String, String> {
+        val keys = PhoneSessionCrypto.deriveSessionKeys(session.sessionKey, session.sessionId)
+        val ts = tsMillis.toString()
+        val nonce = PhoneSessionCrypto.randomHex(16)
+        val bodyHash = PhoneSessionCrypto.sha256Hex(body)
+        val sig = PhoneSessionCrypto.computeRequestSignature(
+            sigMacKey = keys.sigMacKey,
+            method = method.uppercase(),
+            pathWithQuery = pathWithQuery,
+            timestampMillis = ts,
+            nonceHex = nonce,
+            bodySha256Hex = bodyHash
+        )
+        return extraHeaders + mapOf(
+            "x-salatsign-session" to session.sessionId,
+            "x-salatsign-ts" to ts,
+            "x-salatsign-nonce" to nonce,
+            "x-salatsign-sig" to sig
+        )
+    }
+
+    private fun signedReq(
+        session: TestSession,
+        method: String,
+        path: String,
+        body: ByteArray = ByteArray(0),
+        extraHeaders: Map<String, String> = emptyMap(),
+        tsMillis: Long = 1_700_000_000_000L
+    ): HttpRequest {
+        return HttpRequest(
+            method = method,
+            path = path,
+            headers = signedHeaders(session, method, path, body, extraHeaders, tsMillis),
+            body = body
+        )
+    }
+
+    private suspend fun authenticate(server: SalatSignLocalServer): TestSession =
+        pairSession(server, RemoteRole.MANAGE, "Test Admin", "AdminPass2026!")
 
     @Test
     fun publicStatusAndWebControllerHtml_areAccessibleWithoutAuth_andDoNotLeakMosqueDetails() = runBlocking {
@@ -405,7 +614,11 @@ class SalatSignLocalServerTest {
         val htmlResp = server.handleRequest(HttpRequest("GET", "/"))
         assertEquals(200, htmlResp.statusCode)
         assertTrue(htmlResp.contentType.startsWith("text/html"))
-        assertTrue(htmlResp.body.toString(StandardCharsets.UTF_8).contains("Salat<span>Sign</span> Remote"))
+        val html = htmlResp.body.toString(StandardCharsets.UTF_8)
+        assertTrue(html.contains("Salat<span>Sign</span> Remote"))
+        assertTrue(html.contains("""src="/crypto.js" integrity="sha256-"""))
+        assertTrue(html.contains("""src="/app.js" integrity="sha256-"""))
+        assertTrue(html.contains("""href="/app.css" integrity="sha256-"""))
 
         val statusResp = server.handleRequest(HttpRequest("GET", "/api/v1/status"))
         assertEquals(200, statusResp.statusCode)
@@ -421,14 +634,14 @@ class SalatSignLocalServerTest {
     }
 
     @Test
-    fun auth_refusesRemoteLoginWhileDefaultPinIsActive() = runBlocking {
+    fun auth_requiresEncryptedHandshakeEnvelope() = runBlocking {
         val (server, _, _) = createServer(customPin = null)
         val resp = server.handleRequest(
-            HttpRequest("POST", "/api/v1/auth", body = """{"pin":"0000"}""".toByteArray())
+            HttpRequest("POST", "/api/v1/auth", body = """{"password":"SomePassword123"}""".toByteArray())
         )
-        assertEquals(403, resp.statusCode)
+        assertEquals(400, resp.statusCode)
         val err = PhoneControllerJson.decode<ApiErrorResponse>(resp.body.toString(StandardCharsets.UTF_8))
-        assertEquals("default_pin_blocked", err.error)
+        assertEquals("encrypted_payload_required", err.error)
     }
 
     @Test
@@ -436,52 +649,6 @@ class SalatSignLocalServerTest {
         val (server, _, _) = createServer()
         val resp = server.handleRequest(HttpRequest("GET", "/api/v1/settings"))
         assertEquals(401, resp.statusCode)
-    }
-
-    @Test
-    fun auth_verifiesPinAndEnforcesBruteForceLockout_serializedUnderConcurrency() = runBlocking {
-        var now = 1_700_000_000_000L
-        val (server, settingsRepo, _) = createServer(customPin = "2468", nowProvider = { now })
-
-        // 5 concurrent wrong guesses MUST all count atomically (no lockout race)
-        val results = (1..5).map {
-            async {
-                server.handleRequest(
-                    HttpRequest("POST", "/api/v1/auth", body = """{"pin":"9999"}""".toByteArray())
-                )
-            }
-        }.awaitAll()
-        assertTrue(results.all { it.statusCode == 401 })
-        assertEquals(5, server.currentRemoteFailedAttempts)
-        // Review 3.1: Remote brute-force guesses must NEVER lock out the TV's own Settings PIN dialog
-        assertEquals(0, settingsRepo.current.pinFailedAttempts)
-        assertEquals(0L, settingsRepo.current.pinLockedUntilEpochMillis)
-
-        // 6th attempt while locked out returns 429 even with correct custom PIN
-        val locked = server.handleRequest(
-            HttpRequest("POST", "/api/v1/auth", body = """{"pin":"2468"}""".toByteArray())
-        )
-        assertEquals(429, locked.statusCode)
-
-        // After 31 seconds, correct PIN succeeds and resets remote failed attempts
-        now += 31_000L
-        val ok = server.handleRequest(
-            HttpRequest("POST", "/api/v1/auth", body = """{"pin":"2468"}""".toByteArray())
-        )
-        assertEquals(200, ok.statusCode)
-        assertEquals(0, server.currentRemoteFailedAttempts)
-        val token = PhoneControllerJson.decode<AuthResponse>(ok.body.toString(StandardCharsets.UTF_8)).token
-        assertNotNull(token)
-
-        // Logout immediately revokes token
-        val logout = server.handleRequest(
-            HttpRequest("POST", "/api/v1/logout", headers = mapOf("authorization" to "Bearer $token"))
-        )
-        assertEquals(200, logout.statusCode)
-        val afterLogout = server.handleRequest(
-            HttpRequest("GET", "/api/v1/settings", headers = mapOf("authorization" to "Bearer $token"))
-        )
-        assertEquals(401, afterLogout.statusCode)
     }
 
     @Test
@@ -516,16 +683,10 @@ class SalatSignLocalServerTest {
     @Test
     fun authenticatedSettingsPatchAndSlideEditCrud_persistChanges() = runBlocking {
         val (server, settingsRepo, contentRepo) = createServer()
-        val authHeaders = authenticate(server)
+        val session = authenticate(server)
 
-        val patchResp = server.handleRequest(
-            HttpRequest(
-                method = "PATCH",
-                path = "/api/v1/settings",
-                headers = authHeaders,
-                body = """{"mosqueName":"Masjid Al-Noor","mosqueSubtitle":"Canberra","themeMode":"ALWAYS_LIGHT","mosqueIconPreset":"MINARET","mosqueFontPreset":"TRADITIONAL_SERIF","scheduleDurationSeconds":45,"hijriOffsetDays":1,"hijriChangeAtMidnight":true,"is24HourFormat":true,"showArabicPrayerNames":false,"jumuahMode":"FIXED","jumuahTimes":["13:00","13:45"],"iqamahSubuh":15,"islamicCalendarSlideEnabled":true,"islamicCalendarSlideDurationSeconds":30,"quranVerseEnabled":true,"quranShowTranslation":false,"quranVerseDurationSeconds":25,"silentJumuahEnabled":true,"silentJumuahLeadMinutes":10,"silentJumuahDurationMinutes":60}""".toByteArray()
-            )
-        )
+        val patchBody = """{"mosqueName":"Masjid Al-Noor","mosqueSubtitle":"Canberra","themeMode":"ALWAYS_LIGHT","mosqueIconPreset":"MINARET","mosqueFontPreset":"TRADITIONAL_SERIF","scheduleDurationSeconds":45,"hijriOffsetDays":1,"hijriChangeAtMidnight":true,"is24HourFormat":true,"showArabicPrayerNames":false,"jumuahMode":"FIXED","jumuahTimes":["13:00","13:45"],"iqamahSubuh":15,"islamicCalendarSlideEnabled":true,"islamicCalendarSlideDurationSeconds":30,"quranVerseEnabled":true,"quranShowTranslation":false,"quranVerseDurationSeconds":25,"silentJumuahEnabled":true,"silentJumuahLeadMinutes":10,"silentJumuahDurationMinutes":60}""".toByteArray()
+        val patchResp = server.handleRequest(signedReq(session, "PATCH", "/api/v1/settings", patchBody))
         assertEquals(200, patchResp.statusCode)
         assertEquals("Masjid Al-Noor", settingsRepo.current.mosqueName)
         assertEquals(ThemeMode.ALWAYS_LIGHT, settingsRepo.current.themeMode)
@@ -547,36 +708,22 @@ class SalatSignLocalServerTest {
         assertEquals(60, settingsRepo.current.silentScreen.jumuahDurationMinutes)
 
         // Add text slide
-        val addResp = server.handleRequest(
-            HttpRequest(
-                method = "POST",
-                path = "/api/v1/slides/text",
-                headers = authHeaders,
-                body = """{"title":"Community Dinner","body":"Saturday 7pm","durationSeconds":20}""".toByteArray()
-            )
-        )
+        val addBody = """{"title":"Community Dinner","body":"Saturday 7pm","durationSeconds":20}""".toByteArray()
+        val addResp = server.handleRequest(signedReq(session, "POST", "/api/v1/slides/text", addBody))
         assertEquals(201, addResp.statusCode)
         val slideId = PhoneControllerJson.decode<CreateSlideResponse>(addResp.body.toString(StandardCharsets.UTF_8)).id
         assertEquals(1, contentRepo.slidesFlow.value.slides.size)
 
         // Edit slide title, body, and duration
-        val editResp = server.handleRequest(
-            HttpRequest(
-                method = "PATCH",
-                path = "/api/v1/slides/$slideId",
-                headers = authHeaders,
-                body = """{"title":"Updated Dinner","body":"Sunday 6pm","durationSeconds":30}""".toByteArray()
-            )
-        )
+        val editBody = """{"title":"Updated Dinner","body":"Sunday 6pm","durationSeconds":30}""".toByteArray()
+        val editResp = server.handleRequest(signedReq(session, "PATCH", "/api/v1/slides/$slideId", editBody))
         assertEquals(200, editResp.statusCode)
         assertEquals("Updated Dinner", contentRepo.slidesFlow.value.slides.first().title)
         assertEquals("Sunday 6pm", contentRepo.slidesFlow.value.slides.first().body)
         assertEquals(30, contentRepo.slidesFlow.value.slides.first().durationSeconds)
 
         // Delete slide
-        val delResp = server.handleRequest(
-            HttpRequest(method = "DELETE", path = "/api/v1/slides/$slideId", headers = authHeaders)
-        )
+        val delResp = server.handleRequest(signedReq(session, "DELETE", "/api/v1/slides/$slideId"))
         assertEquals(200, delResp.statusCode)
         assertEquals(0, contentRepo.slidesFlow.value.slides.size)
     }
@@ -589,21 +736,16 @@ class SalatSignLocalServerTest {
         assertEquals(401, server.handleRequest(HttpRequest("POST", "/api/v1/silent/start")).statusCode)
         assertEquals(401, server.handleRequest(HttpRequest("POST", "/api/v1/silent/stop")).statusCode)
 
-        val authHeaders = authenticate(server)
+        val session = authenticate(server)
 
         val startResp = server.handleRequest(
-            HttpRequest(
-                method = "POST",
-                path = "/api/v1/silent/start",
-                headers = authHeaders,
-                body = """{"durationMinutes":30}""".toByteArray()
-            )
+            signedReq(session, "POST", "/api/v1/silent/start", """{"durationMinutes":30}""".toByteArray())
         )
         assertEquals(200, startResp.statusCode)
         val expectedUntil = now + 30 * 60_000L
         assertEquals(expectedUntil, settingsRepo.current.silentScreen.manualSilentUntilEpochMillis)
 
-        val stopResp = server.handleRequest(HttpRequest("POST", "/api/v1/silent/stop", headers = authHeaders))
+        val stopResp = server.handleRequest(signedReq(session, "POST", "/api/v1/silent/stop"))
         assertEquals(200, stopResp.statusCode)
         assertEquals(0L, settingsRepo.current.silentScreen.manualSilentUntilEpochMillis)
     }
@@ -611,12 +753,12 @@ class SalatSignLocalServerTest {
     @Test
     fun slideBudget_refusesSeventhEnabledSlide_allowsDisabledAndReEnableAfterDisable() = runBlocking {
         val (server, _, contentRepo) = createServer()
-        val authHeaders = authenticate(server)
+        val session = authenticate(server)
 
         var firstSlideId = ""
         repeat(6) { idx ->
             val r = server.handleRequest(
-                HttpRequest("POST", "/api/v1/slides/text", headers = authHeaders, body = """{"title":"S$idx","body":"B$idx"}""".toByteArray())
+                signedReq(session, "POST", "/api/v1/slides/text", """{"title":"S$idx","body":"B$idx"}""".toByteArray())
             )
             assertEquals(201, r.statusCode)
             if (idx == 0) {
@@ -628,13 +770,13 @@ class SalatSignLocalServerTest {
         assertEquals(
             409,
             server.handleRequest(
-                HttpRequest("POST", "/api/v1/slides/text", headers = authHeaders, body = """{"title":"S7","body":"B7","enabled":true}""".toByteArray())
+                signedReq(session, "POST", "/api/v1/slides/text", """{"title":"S7","body":"B7","enabled":true}""".toByteArray())
             ).statusCode
         )
 
         // 7th slide saved as disabled is allowed
         val seventhDisabled = server.handleRequest(
-            HttpRequest("POST", "/api/v1/slides/text", headers = authHeaders, body = """{"title":"S7","body":"B7","enabled":false}""".toByteArray())
+            signedReq(session, "POST", "/api/v1/slides/text", """{"title":"S7","body":"B7","enabled":false}""".toByteArray())
         )
         assertEquals(201, seventhDisabled.statusCode)
         val seventhId = PhoneControllerJson.decode<CreateSlideResponse>(seventhDisabled.body.toString(StandardCharsets.UTF_8)).id
@@ -643,29 +785,45 @@ class SalatSignLocalServerTest {
         // Trying to enable 7th while 6 are enabled -> refused (409)
         assertEquals(
             409,
-            server.handleRequest(HttpRequest("PATCH", "/api/v1/slides/$seventhId", headers = authHeaders, body = """{"enabled":true}""".toByteArray())).statusCode
+            server.handleRequest(signedReq(session, "PATCH", "/api/v1/slides/$seventhId", """{"enabled":true}""".toByteArray())).statusCode
         )
 
         // Disable 1st slide, then enable 7th -> succeeds (200)
         assertEquals(
             200,
-            server.handleRequest(HttpRequest("PATCH", "/api/v1/slides/$firstSlideId", headers = authHeaders, body = """{"enabled":false}""".toByteArray())).statusCode
+            server.handleRequest(signedReq(session, "PATCH", "/api/v1/slides/$firstSlideId", """{"enabled":false}""".toByteArray())).statusCode
         )
         assertEquals(
             200,
-            server.handleRequest(HttpRequest("PATCH", "/api/v1/slides/$seventhId", headers = authHeaders, body = """{"enabled":true}""".toByteArray())).statusCode
+            server.handleRequest(signedReq(session, "PATCH", "/api/v1/slides/$seventhId", """{"enabled":true}""".toByteArray())).statusCode
         )
+    }
+
+    private fun createTestClientSslContext(): SSLContext {
+        val tm = object : X509TrustManager {
+            override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
+            override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
+                val leaf = chain?.firstOrNull() ?: throw CertificateException("Missing cert")
+                leaf.checkValidity()
+            }
+            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+        }
+        return SSLContext.getInstance("TLS").apply { init(null, arrayOf(tm), null) }
     }
 
     @Test
     fun tcpLoopbackRoundTrip_servesStatusAndSecurityHeadersOverRealSocket() {
         val freePort = ServerSocket(0).use { it.localPort }
-        val (server, _, _) = createServer(port = freePort)
+        val (server, _, _) = createServer(port = freePort, nowProvider = { System.currentTimeMillis() })
         assertTrue(server.start())
         try {
-            val conn = URL("http://127.0.0.1:$freePort/api/v1/status").openConnection() as HttpURLConnection
-            conn.connectTimeout = 3000
-            conn.readTimeout = 3000
+            val sslCtx = createTestClientSslContext()
+            val conn = (URL("https://127.0.0.1:$freePort/api/v1/status").openConnection() as HttpsURLConnection).apply {
+                sslSocketFactory = sslCtx.socketFactory
+                hostnameVerifier = HostnameVerifier { _, _ -> true }
+                connectTimeout = 3000
+                readTimeout = 3000
+            }
             assertEquals(200, conn.responseCode)
             assertEquals("nosniff", conn.getHeaderField("X-Content-Type-Options"))
             assertEquals("DENY", conn.getHeaderField("X-Frame-Options"))
@@ -680,8 +838,10 @@ class SalatSignLocalServerTest {
     }
 
     private fun sendRawHttp(port: Int, rawRequest: String, shutdownOutput: Boolean = false): String {
-        Socket("127.0.0.1", port).use { sock ->
+        val sslFactory = createTestClientSslContext().socketFactory
+        (sslFactory.createSocket("127.0.0.1", port) as SSLSocket).use { sock ->
             sock.soTimeout = 3000
+            sock.startHandshake()
             val out = sock.getOutputStream()
             out.write(rawRequest.toByteArray(StandardCharsets.US_ASCII))
             out.flush()
@@ -697,11 +857,13 @@ class SalatSignLocalServerTest {
         val freePort = ServerSocket(0).use { it.localPort }
         val (server, _, _) = createServer(
             port = freePort,
+            nowProvider = { System.currentTimeMillis() },
             maxConnectionsPerIp = 2,
             headerDeadlineMillis = 600L
         )
         assertTrue(server.start())
         try {
+            val clientFactory = createTestClientSslContext().socketFactory
             // 1. 414 URI Too Long (request line > 4096 bytes)
             val longUri = "GET /" + "a".repeat(4200) + " HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"
             val resp414 = sendRawHttp(freePort, longUri)
@@ -717,13 +879,14 @@ class SalatSignLocalServerTest {
             assertTrue("Expected 431, got: $resp431", resp431.startsWith("HTTP/1.1 431"))
 
             // 3. 400 Bad Request on truncated body (EOF before Content-Length bytes)
-            val truncated = "POST /api/v1/auth HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 50\r\n\r\n{\"pin\":\"2468\"}"
+            val truncated = "POST /api/v1/auth HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: 50\r\n\r\n{\"pin\":\"2468\"}"
             val resp400 = sendRawHttp(freePort, truncated, shutdownOutput = true)
             assertTrue("Expected 400 truncated_body, got: $resp400", resp400.startsWith("HTTP/1.1 400") && resp400.contains("truncated_body"))
 
             // 4. 408 Request Timeout when client trickles headers past deadline
-            Socket("127.0.0.1", freePort).use { slow ->
+            (clientFactory.createSocket("127.0.0.1", freePort) as SSLSocket).use { slow ->
                 slow.soTimeout = 3000
+                slow.startHandshake()
                 slow.getOutputStream().write("GET /api/v1/status HTTP/1.1\r\n".toByteArray(StandardCharsets.US_ASCII))
                 slow.getOutputStream().flush()
                 val resp408 = slow.getInputStream().bufferedReader(StandardCharsets.UTF_8).readText()
@@ -731,8 +894,8 @@ class SalatSignLocalServerTest {
             }
 
             // 5. 503 Service Unavailable when per-IP connection cap (2) is exceeded
-            val held1 = Socket("127.0.0.1", freePort)
-            val held2 = Socket("127.0.0.1", freePort)
+            val held1 = (clientFactory.createSocket("127.0.0.1", freePort) as SSLSocket).apply { startHandshake() }
+            val held2 = (clientFactory.createSocket("127.0.0.1", freePort) as SSLSocket).apply { startHandshake() }
             try {
                 // Give the accept loop a moment to register the 2 held sockets
                 Thread.sleep(100)
@@ -748,120 +911,63 @@ class SalatSignLocalServerTest {
     }
 
     @Test
-    fun auth_upgradesLegacy10kPinHashToCurrentV2OnSuccessfulLogin() = runBlocking {
-        val pin = "4321"
-        val legacySalt = PinHasher.generateSalt()
-        val legacyHashHex = PinHasher.bytesToHex(PinHasher.hashPin(pin, legacySalt, PinHasher.LEGACY_ITERATIONS))
-        val legacySaltHex = PinHasher.bytesToHex(legacySalt)
-
-        val settingsRepo = FakeSettingsRepository(
-            AppSettings(
-                hasCustomPin = true,
-                pinSaltHex = legacySaltHex,
-                pinHashHex = legacyHashHex,
-                lanPinLoginEnabled = true
-            )
-        )
-        val dir = createTempDirectory("salatsign-rehash-test").toFile()
-        val slidesRepo = FakeContentRepository(dir)
-        val server = SalatSignLocalServer(
-            settingsRepository = settingsRepo,
-            contentRepository = slidesRepo,
-            slideImageImporter = ImageImporter(File(dir, "images")),
-            logoImageImporter = ImageImporter(File(dir, "logo")),
-            port = 0,
-            appVersionName = "1.0-test",
-            allowedHostProvider = { setOf("127.0.0.1", "localhost", "[::1]") }
-        )
-
-        assertTrue(PinHasher.needsRehash(true, settingsRepo.current.pinHashHex))
-        val resp = server.handleRequest(HttpRequest("POST", "/api/v1/auth", body = """{"pin":"$pin"}""".toByteArray()))
-        assertEquals(200, resp.statusCode)
-        assertTrue(
-            "Expected upgraded v2:${PinHasher.CURRENT_ITERATIONS} hash, got ${settingsRepo.current.pinHashHex}",
-            settingsRepo.current.pinHashHex.startsWith("v2:${PinHasher.CURRENT_ITERATIONS}:")
-        )
-        assertFalse(PinHasher.needsRehash(true, settingsRepo.current.pinHashHex))
-    }
-
-    @Test
     fun phase0_fullConfigIfMatchAndIdempotentClientUuidSlides() = runBlocking {
         val (server, settingsRepo, contentRepo) = createServer()
-        val authHeaders = authenticate(server)
+        val session = authenticate(server)
 
-        // 1. GET /api/v1/config returns device identity, configVersion, and ETag
-        val initialCfgResp = server.handleRequest(HttpRequest("GET", "/api/v1/config", headers = authHeaders))
+        // 1. GET /api/v1/config returns device identity, configVersion (2 after pairing), and ETag
+        val initialCfgResp = server.handleRequest(signedReq(session, "GET", "/api/v1/config"))
         assertEquals(200, initialCfgResp.statusCode)
-        assertEquals("\"1\"", initialCfgResp.etag)
+        assertEquals("\"2\"", initialCfgResp.etag)
         val initialCfg = PhoneControllerJson.decode<FullConfigResponse>(initialCfgResp.body.toString(StandardCharsets.UTF_8))
-        assertEquals(1L, initialCfg.configVersion)
+        assertEquals(2L, initialCfg.configVersion)
         assertTrue(initialCfg.deviceId.isNotBlank())
 
         // 2. Stale If-Match returns 412 Precondition Failed
         val stalePatch = server.handleRequest(
-            HttpRequest(
-                method = "PATCH",
-                path = "/api/v1/settings",
-                headers = authHeaders + ("if-match" to "\"999\""),
-                body = """{"deviceName":"Upstairs Left","roomGroup":"Upstairs"}""".toByteArray()
-            )
+            signedReq(session, "PATCH", "/api/v1/settings", """{"deviceName":"Upstairs Left","roomGroup":"Upstairs"}""".toByteArray(), mapOf("if-match" to "\"999\""))
         )
         assertEquals(412, stalePatch.statusCode)
         assertEquals("", settingsRepo.current.deviceName)
 
-        // 3. Matching If-Match succeeds and bumps configVersion to 2
+        // 3. Matching If-Match succeeds and bumps configVersion to 3
         val goodPatch = server.handleRequest(
-            HttpRequest(
-                method = "PATCH",
-                path = "/api/v1/settings",
-                headers = authHeaders + ("if-match" to "\"1\""),
-                body = """{"deviceName":"Upstairs Left","roomGroup":"Upstairs","mosqueName":"Masjid Al-Huda"}""".toByteArray()
-            )
+            signedReq(session, "PATCH", "/api/v1/settings", """{"deviceName":"Upstairs Left","roomGroup":"Upstairs","mosqueName":"Masjid Al-Huda"}""".toByteArray(), mapOf("if-match" to "\"2\""))
         )
         assertEquals(200, goodPatch.statusCode)
-        assertEquals("\"2\"", goodPatch.etag)
+        assertEquals("\"3\"", goodPatch.etag)
         assertEquals("Upstairs Left", settingsRepo.current.deviceName)
         assertEquals("Upstairs", settingsRepo.current.roomGroup)
-        assertEquals(2L, settingsRepo.current.configVersion)
+        assertEquals(3L, settingsRepo.current.configVersion)
 
         // 4. Client-supplied UUID on POST /api/v1/slides/text is idempotent on retry (no duplicate created)
         val clientUuid = "client-slide-uuid-1234"
         val slidePayload = """{"id":"$clientUuid","title":"Friday Khutbah","body":"1:00 PM sharp","durationSeconds":20}""".toByteArray()
-        val firstPost = server.handleRequest(HttpRequest("POST", "/api/v1/slides/text", headers = authHeaders, body = slidePayload))
+        val firstPost = server.handleRequest(signedReq(session, "POST", "/api/v1/slides/text", slidePayload))
         assertEquals(201, firstPost.statusCode)
         assertEquals(1, contentRepo.slidesFlow.value.slides.size)
-        assertEquals(3L, settingsRepo.current.configVersion)
+        assertEquals(4L, settingsRepo.current.configVersion)
 
-        val retryPost = server.handleRequest(HttpRequest("POST", "/api/v1/slides/text", headers = authHeaders, body = slidePayload))
+        val retryPost = server.handleRequest(signedReq(session, "POST", "/api/v1/slides/text", slidePayload))
         assertEquals(200, retryPost.statusCode)
         assertEquals(1, contentRepo.slidesFlow.value.slides.size)
-        assertEquals(3L, settingsRepo.current.configVersion) // no-op retry does not spuriously bump version
+        assertEquals(4L, settingsRepo.current.configVersion)
 
         // 5. PUT /api/v1/slides/{id} upserts cleanly
         val putResp = server.handleRequest(
-            HttpRequest(
-                method = "PUT",
-                path = "/api/v1/slides/$clientUuid",
-                headers = authHeaders + ("if-match" to "\"3\""),
-                body = """{"title":"Friday Khutbah Updated","body":"1:15 PM","durationSeconds":25}""".toByteArray()
-            )
+            signedReq(session, "PUT", "/api/v1/slides/$clientUuid", """{"title":"Friday Khutbah Updated","body":"1:15 PM","durationSeconds":25}""".toByteArray(), mapOf("if-match" to "\"4\""))
         )
         assertEquals(200, putResp.statusCode)
         assertEquals("Friday Khutbah Updated", contentRepo.slidesFlow.value.slides.first().title)
-        assertEquals(4L, settingsRepo.current.configVersion)
+        assertEquals(5L, settingsRepo.current.configVersion)
 
         // 6. PUT /api/v1/config replaces settings & slides atomically with If-Match
         val putConfig = server.handleRequest(
-            HttpRequest(
-                method = "PUT",
-                path = "/api/v1/config",
-                headers = authHeaders + ("if-match" to "\"4\""),
-                body = """{"settings":{"mosqueName":"Masjid Al-Noor"},"slides":[{"id":"s-1","type":"TEXT","title":"Welcome","body":"Assalamu alaikum","durationSeconds":15,"enabled":true}]}""".toByteArray()
-            )
+            signedReq(session, "PUT", "/api/v1/config", """{"settings":{"mosqueName":"Masjid Al-Noor"},"slides":[{"id":"s-1","type":"TEXT","title":"Welcome","body":"Assalamu alaikum","durationSeconds":15,"enabled":true}]}""".toByteArray(), mapOf("if-match" to "\"5\""))
         )
         assertEquals(200, putConfig.statusCode)
         val updatedCfg = PhoneControllerJson.decode<FullConfigResponse>(putConfig.body.toString(StandardCharsets.UTF_8))
-        assertEquals(5L, updatedCfg.configVersion)
+        assertEquals(6L, updatedCfg.configVersion)
         assertEquals("Masjid Al-Noor", updatedCfg.settings.mosqueName)
         assertEquals(1, updatedCfg.slides.size)
         assertEquals("s-1", updatedCfg.slides.first().id)
@@ -871,64 +977,35 @@ class SalatSignLocalServerTest {
     fun phase1_browserPairingRoleEnforcementRevocationAndPinDisable() = runBlocking {
         val (server, settingsRepo, _) = createServer()
 
-        // 1. Generate a MANAGE pairing code on the TV and pair a browser
-        val manageCode = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.MANAGE)
-        val pairResp = server.handleRequest(
-            HttpRequest(
-                method = "POST",
-                path = "/api/v1/pair",
-                body = """{"code":"${manageCode.code}","deviceName":"Imam iPhone","password":"ImamPassword2026!"}""".toByteArray(),
-                remoteAddress = "192.168.4.50"
-            )
-        )
-        assertEquals(200, pairResp.statusCode)
-        val paired = PhoneControllerJson.decode<PairExchangeResponse>(pairResp.body.toString(StandardCharsets.UTF_8))
-        assertEquals("Imam iPhone", paired.deviceName)
-        assertEquals("MANAGE", paired.role)
-        assertTrue(paired.token.isNotBlank())
-
-        // 2. First paired device automatically disables LAN PIN login
+        // 1. Generate a MANAGE pairing code on the TV and pair a browser via ECDH handshake
+        val manageSession = pairSession(server, RemoteRole.MANAGE, "Imam iPhone", "ImamPassword2026!", "192.168.4.50")
+        assertTrue(manageSession.pairedToken.isNotBlank())
         assertFalse(settingsRepo.current.lanPinLoginEnabled)
-        val pinBlocked = server.handleRequest(
-            HttpRequest("POST", "/api/v1/auth", body = """{"pin":"2468"}""".toByteArray())
-        )
-        assertEquals(403, pinBlocked.statusCode)
-        assertEquals(
-            "pin_login_disabled",
-            PhoneControllerJson.decode<ApiErrorResponse>(pinBlocked.body.toString(StandardCharsets.UTF_8)).error
-        )
 
-        // 3. Paired MANAGE device can access settings and list devices
-        val manageHeaders = mapOf("authorization" to "Bearer ${paired.token}")
-        assertEquals(200, server.handleRequest(HttpRequest("GET", "/api/v1/settings", headers = manageHeaders)).statusCode)
-        val devicesResp = server.handleRequest(HttpRequest("GET", "/api/v1/devices", headers = manageHeaders))
+        // 2. Paired MANAGE device can access settings and list devices
+        assertEquals(200, server.handleRequest(signedReq(manageSession, "GET", "/api/v1/settings")).statusCode)
+        val devicesResp = server.handleRequest(signedReq(manageSession, "GET", "/api/v1/devices"))
         assertEquals(200, devicesResp.statusCode)
         val devicesList = PhoneControllerJson.decode<PairedDevicesResponse>(devicesResp.body.toString(StandardCharsets.UTF_8))
         assertEquals(1, devicesList.devices.size)
 
-        // 4. Pair a NOTIFY-only device -> allowed on /auth/me, blocked (403) on management endpoints
-        val notifyCode = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.NOTIFY)
-        val notifyPair = server.handleRequest(
-            HttpRequest("POST", "/api/v1/pair", body = """{"code":"${notifyCode.code}","deviceName":"Volunteer Phone","password":"VolunteerPass2026!"}""".toByteArray())
-        )
-        assertEquals(200, notifyPair.statusCode)
-        val notifyToken = PhoneControllerJson.decode<PairExchangeResponse>(notifyPair.body.toString(StandardCharsets.UTF_8)).token
-        val notifyHeaders = mapOf("authorization" to "Bearer $notifyToken")
+        // 3. Pair a NOTIFY-only device -> allowed on /auth/me, blocked (403) on management endpoints
+        val notifySession = pairSession(server, RemoteRole.NOTIFY, "Volunteer Phone", "VolunteerPass2026!")
 
-        val meResp = server.handleRequest(HttpRequest("GET", "/api/v1/auth/me", headers = notifyHeaders))
+        val meResp = server.handleRequest(signedReq(notifySession, "GET", "/api/v1/auth/me"))
         assertEquals(200, meResp.statusCode)
         assertEquals("NOTIFY", PhoneControllerJson.decode<AuthMeResponse>(meResp.body.toString(StandardCharsets.UTF_8)).role)
         assertEquals(
             403,
-            server.handleRequest(HttpRequest("PATCH", "/api/v1/settings", headers = notifyHeaders, body = """{"mosqueName":"X"}""".toByteArray())).statusCode
+            server.handleRequest(signedReq(notifySession, "PATCH", "/api/v1/settings", """{"mosqueName":"X"}""".toByteArray())).statusCode
         )
 
-        // 5. Revoking a paired device makes its token fail immediately (401)
+        // 4. Revoking a paired device makes its session fail immediately (401)
         val revokeResp = server.handleRequest(
-            HttpRequest("DELETE", "/api/v1/devices/${paired.deviceId}", headers = manageHeaders)
+            signedReq(manageSession, "DELETE", "/api/v1/devices/${manageSession.deviceId}")
         )
         assertEquals(200, revokeResp.statusCode)
-        assertEquals(401, server.handleRequest(HttpRequest("GET", "/api/v1/settings", headers = manageHeaders)).statusCode)
+        assertEquals(401, server.handleRequest(signedReq(manageSession, "GET", "/api/v1/settings")).statusCode)
     }
 
     @Test
@@ -939,19 +1016,14 @@ class SalatSignLocalServerTest {
         settingsRepo.setThemeMode(ThemeMode.ALWAYS_LIGHT)
 
         // 1. Pair a NOTIFY-only phone -> CAN send and clear Urgent Notices!
-        val notifyCode = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.NOTIFY)
-        val notifyPair = server.handleRequest(
-            HttpRequest("POST", "/api/v1/pair", body = """{"code":"${notifyCode.code}","deviceName":"Volunteer","password":"VolunteerPass2026!"}""".toByteArray())
-        )
-        val notifyToken = PhoneControllerJson.decode<PairExchangeResponse>(notifyPair.body.toString(StandardCharsets.UTF_8)).token
-        val notifyHeaders = mapOf("authorization" to "Bearer $notifyToken")
+        val notifySession = pairSession(server, RemoteRole.NOTIFY, "Volunteer", "VolunteerPass2026!")
 
         val sendResp = server.handleRequest(
-            HttpRequest(
-                method = "POST",
-                path = "/api/v1/notices",
-                headers = notifyHeaders,
-                body = """{"title":"Parking","message":"Move silver car ABC-123","durationMinutes":10}""".toByteArray()
+            signedReq(
+                notifySession,
+                "POST",
+                "/api/v1/notices",
+                """{"title":"Parking","message":"Move silver car ABC-123","durationMinutes":10}""".toByteArray()
             )
         )
         assertEquals(200, sendResp.statusCode)
@@ -961,16 +1033,16 @@ class SalatSignLocalServerTest {
         assertEquals(now + 10 * 60_000L, settingsRepo.current.activeUrgentNotice?.expiresAtEpochMillis)
 
         // Clear notice
-        assertEquals(200, server.handleRequest(HttpRequest("DELETE", "/api/v1/notices", headers = notifyHeaders)).statusCode)
+        assertEquals(200, server.handleRequest(signedReq(notifySession, "DELETE", "/api/v1/notices")).statusCode)
         assertNull(settingsRepo.current.activeUrgentNotice)
 
         // Paired device (even NOTIFY role) can rename itself via PATCH /api/v1/auth/me
         val renameResp = server.handleRequest(
-            HttpRequest(
-                method = "PATCH",
-                path = "/api/v1/auth/me",
-                headers = notifyHeaders,
-                body = """{"deviceName":"Rocky Pixel 9"}""".toByteArray()
+            signedReq(
+                notifySession,
+                "PATCH",
+                "/api/v1/auth/me",
+                """{"deviceName":"Rocky Pixel 9"}""".toByteArray()
             )
         )
         assertEquals(200, renameResp.statusCode)
@@ -979,13 +1051,7 @@ class SalatSignLocalServerTest {
         assertTrue(settingsRepo.current.pairedDevices.any { it.deviceName == "Rocky Pixel 9" })
 
         // 2. Pair a MANAGE phone -> create group join code & join peer TV B
-        val manageCode = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.MANAGE)
-        val managePair = server.handleRequest(
-            HttpRequest("POST", "/api/v1/pair", body = """{"code":"${manageCode.code}","deviceName":"Admin","password":"AdminPass2026!"}""".toByteArray())
-        )
-        val manageHeaders = mapOf(
-            "authorization" to "Bearer ${PhoneControllerJson.decode<PairExchangeResponse>(managePair.body.toString(StandardCharsets.UTF_8)).token}"
-        )
+        val manageSession = pairSession(server, RemoteRole.MANAGE, "Admin", "AdminPass2026!")
 
         // Generate 6-digit Pair Phone code on this TV (shared for phone pairing & Multi-TV linking)
         val joinCode = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.MANAGE).code
@@ -1017,7 +1083,7 @@ class SalatSignLocalServerTest {
         val joined = PhoneControllerJson.decode<PeerJoinSecretPayload>(decryptedBytes.toString(StandardCharsets.UTF_8))
         assertTrue(joined.groupSecretHex.length == 64)
 
-        val peersResp = server.handleRequest(HttpRequest("GET", "/api/v1/peers", headers = manageHeaders))
+        val peersResp = server.handleRequest(signedReq(manageSession, "GET", "/api/v1/peers"))
         assertEquals(200, peersResp.statusCode)
         val peerList = PhoneControllerJson.decode<PeerListResponse>(peersResp.body.toString(StandardCharsets.UTF_8))
         assertTrue(peerList.groupLinked)
@@ -1253,12 +1319,7 @@ class SalatSignLocalServerTest {
 
         // 5. Review 4 M3: Remove TV & Rotate Secret + Leave Group
         val removeResp = server.handleRequest(
-            HttpRequest(
-                method = "POST",
-                path = "/api/v1/peers/remove",
-                headers = manageHeaders,
-                body = """{"deviceId":"tv-downstairs-1"}""".toByteArray()
-            )
+            signedReq(manageSession, "POST", "/api/v1/peers/remove", """{"deviceId":"tv-downstairs-1"}""".toByteArray())
         )
         assertEquals(200, removeResp.statusCode)
         assertTrue(settingsRepo.current.peerTvs.isEmpty())
@@ -1268,12 +1329,15 @@ class SalatSignLocalServerTest {
     @Test
     fun review4_staticAssetsServedAndPutConfigRejectsTraversalImageFile() = runBlocking {
         val (server, _, _) = createServer()
-        val authHeaders = authenticate(server)
+        val session = authenticate(server)
 
-        // Review 4 L1: /app.js, /theme-init.js, and /app.css served cleanly for strict CSP
+        // Review 4 L1: /app.js, /crypto.js, /theme-init.js, and /app.css served cleanly for strict CSP
         val jsResp = server.handleRequest(HttpRequest("GET", "/app.js"))
         assertEquals(200, jsResp.statusCode)
         assertTrue(jsResp.contentType.contains("javascript"))
+        val cryptoResp = server.handleRequest(HttpRequest("GET", "/crypto.js"))
+        assertEquals(200, cryptoResp.statusCode)
+        assertTrue(cryptoResp.contentType.contains("javascript"))
         val themeInitResp = server.handleRequest(HttpRequest("GET", "/theme-init.js"))
         assertEquals(200, themeInitResp.statusCode)
         assertTrue(themeInitResp.contentType.contains("javascript"))
@@ -1283,12 +1347,7 @@ class SalatSignLocalServerTest {
 
         // Review 4 H3: PUT /api/v1/config rejects unsafe imageFile path traversal
         val badConfigResp = server.handleRequest(
-            HttpRequest(
-                method = "PUT",
-                path = "/api/v1/config",
-                headers = authHeaders,
-                body = """{"slides":[{"id":"s1","type":"IMAGE","title":"Bad","body":"","imageFile":"../pin.dat","durationSeconds":15,"enabled":true}]}""".toByteArray()
-            )
+            signedReq(session, "PUT", "/api/v1/config", """{"slides":[{"id":"s1","type":"IMAGE","title":"Bad","body":"","imageFile":"../pin.dat","durationSeconds":15,"enabled":true}]}""".toByteArray())
         )
         assertEquals(400, badConfigResp.statusCode)
     }
@@ -1296,7 +1355,7 @@ class SalatSignLocalServerTest {
     @Test
     fun review7_peerKeyMismatchFlaggedAndAcceptedByManageAdmin() = runBlocking {
         val (server, settingsRepo, _) = createServer()
-        val authHeaders = authenticate(server)
+        val session = authenticate(server)
         val selfId = settingsRepo.ensureDeviceId()
         val peerA = com.salatsign.tv.security.PeerTvRecord(
             deviceId = "tv-hall-a",
@@ -1308,7 +1367,6 @@ class SalatSignLocalServerTest {
         settingsRepo.setGroupSecretHex(com.salatsign.tv.security.PeerHmacAuth.generateGroupSecretHex())
         settingsRepo.setPeerTvs(listOf(peerA))
 
-        // Incoming peer list carries a DIFFERENT key for tv-hall-a (e.g. factory reset)
         val syncPayload = PeerSyncPayload(
             originDeviceId = "tv-hall-b",
             configVersion = 2L,
@@ -1317,13 +1375,10 @@ class SalatSignLocalServerTest {
             peers = listOf(peerA.copy(publicKeyBase64 = "NEW_RESET_KEY_A"))
         )
         server.applyIncomingPeerSync(syncPayload, settingsRepo.current)
-
-        // Pinned key MUST still be preserved until admin explicitly accepts
         assertEquals("ORIGINAL_PINNED_KEY_A", settingsRepo.current.peerTvs.first().publicKeyBase64)
 
-        // GET /api/v1/peers must expose the key mismatch warning and SHA-256 fingerprint (R8-1)
         val expectedFp = com.salatsign.tv.security.PeerJoinCrypto.keyFingerprint("NEW_RESET_KEY_A")
-        val peersResp = server.handleRequest(HttpRequest("GET", "/api/v1/peers", headers = authHeaders))
+        val peersResp = server.handleRequest(signedReq(session, "GET", "/api/v1/peers"))
         assertEquals(200, peersResp.statusCode)
         val peersDto = PhoneControllerJson.decode<PeerListResponse>(String(peersResp.body))
         assertEquals(1, peersDto.keyMismatches.size)
@@ -1331,26 +1386,14 @@ class SalatSignLocalServerTest {
         assertEquals("NEW_RESET_KEY_A", peersDto.keyMismatches.first().candidatePublicKeyBase64)
         assertEquals(expectedFp, peersDto.keyMismatches.first().candidateFingerprint)
 
-        // R8-1: Accepting with a stale/wrong fingerprint MUST fail with 409 Conflict and preserve pinned key
         val badAcceptResp = server.handleRequest(
-            HttpRequest(
-                method = "POST",
-                path = "/api/v1/peers/accept-key",
-                headers = authHeaders,
-                body = """{"deviceId":"tv-hall-a","expectedFingerprint":"0000-0000-0000"}""".toByteArray()
-            )
+            signedReq(session, "POST", "/api/v1/peers/accept-key", """{"deviceId":"tv-hall-a","expectedFingerprint":"0000-0000-0000"}""".toByteArray())
         )
         assertEquals(409, badAcceptResp.statusCode)
         assertEquals("ORIGINAL_PINNED_KEY_A", settingsRepo.current.peerTvs.first().publicKeyBase64)
 
-        // Explicit MANAGE admin accept with matching fingerprint replaces the pinned key and clears the mismatch
         val acceptResp = server.handleRequest(
-            HttpRequest(
-                method = "POST",
-                path = "/api/v1/peers/accept-key",
-                headers = authHeaders,
-                body = """{"deviceId":"tv-hall-a","expectedFingerprint":"$expectedFp"}""".toByteArray()
-            )
+            signedReq(session, "POST", "/api/v1/peers/accept-key", """{"deviceId":"tv-hall-a","expectedFingerprint":"$expectedFp"}""".toByteArray())
         )
         assertEquals(200, acceptResp.statusCode)
         val afterDto = PhoneControllerJson.decode<PeerListResponse>(String(acceptResp.body))
@@ -1362,7 +1405,7 @@ class SalatSignLocalServerTest {
     @Test
     fun review7_rotationRetryQueueExposesPendingAndGaveUpStates() = runBlocking {
         val (server, settingsRepo, _) = createServer()
-        val authHeaders = authenticate(server)
+        val session = authenticate(server)
         val selfId = settingsRepo.ensureDeviceId()
         val oldSecret = com.salatsign.tv.security.PeerHmacAuth.generateGroupSecretHex()
         val offlineKey = com.salatsign.tv.security.PeerJoinCrypto.encodePublicKey(
@@ -1372,7 +1415,7 @@ class SalatSignLocalServerTest {
             deviceId = "tv-offline-1",
             deviceName = "Offline Hall",
             lastKnownHost = "127.0.0.1",
-            port = 1, // Unreachable port -> rotation fails deterministically
+            port = 1,
             publicKeyBase64 = offlineKey
         )
         val removedPeer = com.salatsign.tv.security.PeerTvRecord(
@@ -1385,14 +1428,8 @@ class SalatSignLocalServerTest {
         settingsRepo.setGroupSecretHex(oldSecret)
         settingsRepo.setPeerTvs(listOf(offlinePeer, removedPeer))
 
-        // Removing tv-removed-1 rotates secret; tv-offline-1 is unreachable -> queued as "pending" (attempt 1/6)
         val removeResp = server.handleRequest(
-            HttpRequest(
-                method = "POST",
-                path = "/api/v1/peers/remove",
-                headers = authHeaders,
-                body = """{"deviceId":"tv-removed-1"}""".toByteArray()
-            )
+            signedReq(session, "POST", "/api/v1/peers/remove", """{"deviceId":"tv-removed-1"}""".toByteArray())
         )
         assertEquals(200, removeResp.statusCode)
         val pendingDto = PhoneControllerJson.decode<PeerListResponse>(String(removeResp.body))
@@ -1401,11 +1438,10 @@ class SalatSignLocalServerTest {
         assertEquals("pending", pendingRot!!.state)
         assertEquals(1, pendingRot.attempts)
 
-        // Exhaust all 6 retry attempts -> transitions to "gave_up"
         repeat(SalatSignLocalServer.MAX_ROTATION_RETRY_ATTEMPTS) {
             server.retryPendingRotations(selfId)
         }
-        val finalResp = server.handleRequest(HttpRequest("GET", "/api/v1/peers", headers = authHeaders))
+        val finalResp = server.handleRequest(signedReq(session, "GET", "/api/v1/peers"))
         assertEquals(200, finalResp.statusCode)
         val finalDto = PhoneControllerJson.decode<PeerListResponse>(String(finalResp.body))
         val gaveUpRot = finalDto.rotationStatuses.firstOrNull { it.deviceId == "tv-offline-1" }
@@ -1415,48 +1451,29 @@ class SalatSignLocalServerTest {
     }
 
     @Test
-    fun pinLockoutIsIsolatedPerIpAndDoesNotBlockOtherAdmins() = runBlocking {
-        val (server, settingsRepo, _) = createServer()
-        settingsRepo.setCustomPin("2468")
-        settingsRepo.setLanPinLoginEnabled(true)
+    fun passwordLockoutIsIsolatedPerIpAndDoesNotBlockOtherAdmins() = runBlocking {
+        val (server, _, _) = createServer()
+        val paired = pairSession(server, RemoteRole.MANAGE, "Admin Phone", "AdminSecret2026!")
 
-        // Attacker IP exhausts 5 failed PIN attempts and gets locked out
+        // Attacker IP exhausts 5 failed password attempts and gets locked out
         repeat(5) {
-            val resp = server.handleRequest(
-                HttpRequest(
-                    method = "POST",
-                    path = "/api/v1/auth",
-                    headers = mapOf("content-type" to "application/json"),
-                    body = """{"pin":"9999"}""".toByteArray(),
-                    remoteAddress = "192.168.1.99"
-                )
-            )
+            val (resp, _) = encryptedAuthPost(server, "/api/v1/auth", remoteAddress = "192.168.1.99") {
+                """{"password":"WrongPassword99!","deviceId":"${paired.deviceId}"}"""
+            }
             assertEquals(401, resp.statusCode)
         }
         assertEquals(5, server.currentRemoteFailedAttemptsForIp("192.168.1.99"))
 
         // Attacker IP is now locked out (429)
-        val lockedResp = server.handleRequest(
-            HttpRequest(
-                method = "POST",
-                path = "/api/v1/auth",
-                headers = mapOf("content-type" to "application/json"),
-                body = """{"pin":"2468"}""".toByteArray(),
-                remoteAddress = "192.168.1.99"
-            )
-        )
+        val (lockedResp, _) = encryptedAuthPost(server, "/api/v1/auth", remoteAddress = "192.168.1.99") {
+            """{"password":"AdminSecret2026!","deviceId":"${paired.deviceId}"}"""
+        }
         assertEquals(429, lockedResp.statusCode)
 
         // Legitimate mosque admin on another phone IP can still log in immediately
-        val adminResp = server.handleRequest(
-            HttpRequest(
-                method = "POST",
-                path = "/api/v1/auth",
-                headers = mapOf("content-type" to "application/json"),
-                body = """{"pin":"2468"}""".toByteArray(),
-                remoteAddress = "192.168.1.42"
-            )
-        )
+        val (adminResp, _) = encryptedAuthPost(server, "/api/v1/auth", remoteAddress = "192.168.1.42") {
+            """{"password":"AdminSecret2026!","deviceId":"${paired.deviceId}"}"""
+        }
         assertEquals(200, adminResp.statusCode)
         assertEquals(0, server.currentRemoteFailedAttemptsForIp("192.168.1.42"))
         // Attacker IP remains locked out
@@ -1465,9 +1482,7 @@ class SalatSignLocalServerTest {
 
     @Test
     fun contentTypeAndOriginHeadersEnforceCsrfProtection() = runBlocking {
-        val (server, settingsRepo, _) = createServer()
-        settingsRepo.setCustomPin("2468")
-        settingsRepo.setLanPinLoginEnabled(true)
+        val (server, _, _) = createServer()
 
         // text/plain simple cross-site POST to /api/v1/auth is rejected with 415
         val wrongCt = server.handleRequest(
@@ -1475,7 +1490,7 @@ class SalatSignLocalServerTest {
                 method = "POST",
                 path = "/api/v1/auth",
                 headers = mapOf("content-type" to "text/plain"),
-                body = """{"pin":"2468"}""".toByteArray()
+                body = """{"password":"AdminSecret2026!"}""".toByteArray()
             )
         )
         assertEquals(415, wrongCt.statusCode)
@@ -1490,22 +1505,39 @@ class SalatSignLocalServerTest {
                     "origin" to "https://evil.example.com",
                     "content-type" to "application/json"
                 ),
-                body = """{"pin":"2468"}""".toByteArray()
+                body = """{"password":"AdminSecret2026!"}""".toByteArray()
             )
         )
         assertEquals(403, badOrigin.statusCode)
 
-        // Same-origin Origin + application/json succeeds
+        // Cross-site Sec-Fetch-Site header is rejected with 403
+        val badFetchSite = server.handleRequest(
+            HttpRequest(
+                method = "POST",
+                path = "/api/v1/auth/handshake",
+                headers = mapOf(
+                    "host" to "127.0.0.1:8787",
+                    "sec-fetch-site" to "cross-site",
+                    "content-type" to "application/json"
+                ),
+                body = "{}".toByteArray()
+            )
+        )
+        assertEquals(403, badFetchSite.statusCode)
+
+        // Same-origin HTTPS Origin + application/json succeeds on handshake
+        val kp = PhoneSessionCrypto.generateKeyPair()
         val goodReq = server.handleRequest(
             HttpRequest(
                 method = "POST",
-                path = "/api/v1/auth",
+                path = "/api/v1/auth/handshake",
                 headers = mapOf(
                     "host" to "127.0.0.1:8787",
-                    "origin" to "http://127.0.0.1:8787",
+                    "origin" to "https://127.0.0.1:8787",
+                    "sec-fetch-site" to "same-origin",
                     "content-type" to "application/json; charset=utf-8"
                 ),
-                body = """{"pin":"2468"}""".toByteArray()
+                body = """{"protocolVersion":2,"clientPublicKeyBase64":"${kp.publicKeySpkiBase64}","clientNonceHex":"0102030405060708090a0b0c0d0e0f10"}""".toByteArray()
             )
         )
         assertEquals(200, goodReq.statusCode)
@@ -1514,27 +1546,17 @@ class SalatSignLocalServerTest {
     @Test
     fun concurrentImageUploadReturns503WhenUploadSlotIsBusy() = runBlocking {
         val (server, _, _) = createServer()
-        val authHeaders = authenticate(server) + ("content-type" to "image/png")
+        val session = authenticate(server)
 
         assertTrue(server.tryAcquireUploadSlotForTest())
         try {
             val busyLogo = server.handleRequest(
-                HttpRequest(
-                    method = "POST",
-                    path = "/api/v1/logo",
-                    headers = authHeaders,
-                    body = byteArrayOf(1, 2, 3)
-                )
+                signedReq(session, "POST", "/api/v1/logo", byteArrayOf(1, 2, 3), mapOf("content-type" to "image/png"))
             )
             assertEquals(503, busyLogo.statusCode)
 
             val busySlide = server.handleRequest(
-                HttpRequest(
-                    method = "POST",
-                    path = "/api/v1/slides/image",
-                    headers = authHeaders,
-                    body = byteArrayOf(1, 2, 3)
-                )
+                signedReq(session, "POST", "/api/v1/slides/image", byteArrayOf(1, 2, 3), mapOf("content-type" to "image/png"))
             )
             assertEquals(503, busySlide.statusCode)
         } finally {
@@ -1550,14 +1572,7 @@ class SalatSignLocalServerTest {
         settingsRepo.setGroupSecretHex(secret)
         val selfId = settingsRepo.ensureDeviceId()
 
-        val code = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.MANAGE)
-        val pair = PhoneControllerJson.decode<com.salatsign.tv.data.api.PairExchangeResponse>(
-            String(
-                server.handleRequest(
-                    HttpRequest("POST", "/api/v1/pair", body = """{"code":"${code.code}","deviceName":"Admin","password":"UniqueMosquePass99!"}""".toByteArray())
-                ).body
-            )
-        )
+        val pair = pairSession(server, RemoteRole.MANAGE, "Admin", "UniqueMosquePass99!")
 
         val nonce = com.salatsign.tv.security.PeerHmacAuth.generateNonce()
         val sig = com.salatsign.tv.security.PeerHmacAuth.computeSignature(
@@ -1598,15 +1613,15 @@ class SalatSignLocalServerTest {
     fun validateOriginHeaderRejectsMismatchedSchemeOrPort() {
         val (server, _, _) = createServer()
         val wrongPort = server.validateOriginHeader(
-            HttpRequest("POST", "/api/v1/settings", headers = mapOf("host" to "192.168.1.10:8088", "origin" to "http://192.168.1.10:9999"))
+            HttpRequest("POST", "/api/v1/settings", headers = mapOf("host" to "192.168.1.10:8088", "origin" to "https://192.168.1.10:9999"))
         )
         assertEquals(403, wrongPort?.statusCode)
         val wrongScheme = server.validateOriginHeader(
-            HttpRequest("POST", "/api/v1/settings", headers = mapOf("host" to "192.168.1.10:8088", "origin" to "https://192.168.1.10:8088"))
+            HttpRequest("POST", "/api/v1/settings", headers = mapOf("host" to "192.168.1.10:8088", "origin" to "http://192.168.1.10:8088"))
         )
         assertEquals(403, wrongScheme?.statusCode)
         val exactMatch = server.validateOriginHeader(
-            HttpRequest("POST", "/api/v1/settings", headers = mapOf("host" to "192.168.1.10:8088", "origin" to "http://192.168.1.10:8088"))
+            HttpRequest("POST", "/api/v1/settings", headers = mapOf("host" to "192.168.1.10:8088", "origin" to "https://192.168.1.10:8088"))
         )
         assertEquals(null, exactMatch)
     }
@@ -1697,80 +1712,49 @@ class SalatSignLocalServerTest {
     fun concurrentWrongPasswordsCountAllFailuresAndDeviceIdChecksSinglePhone() = runBlocking {
         val (server, _, _) = createServer()
 
-        val codeA = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.MANAGE)
-        val pairA = PhoneControllerJson.decode<com.salatsign.tv.data.api.PairExchangeResponse>(
-            String(server.handleRequest(HttpRequest("POST", "/api/v1/pair", body = """{"code":"${codeA.code}","deviceName":"Phone A","password":"PhoneASecret2026!"}""".toByteArray())).body)
-        )
-        val codeB = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.MANAGE)
-        val pairB = PhoneControllerJson.decode<com.salatsign.tv.data.api.PairExchangeResponse>(
-            String(server.handleRequest(HttpRequest("POST", "/api/v1/pair", body = """{"code":"${codeB.code}","deviceName":"Phone B","password":"PhoneBSecret2026!"}""".toByteArray())).body)
-        )
+        val pairA = pairSession(server, RemoteRole.MANAGE, "Phone A", "PhoneASecret2026!")
+        pairSession(server, RemoteRole.MANAGE, "Phone B", "PhoneBSecret2026!")
 
         // Passing Phone A's deviceId with Phone B's password MUST fail (verifies only Phone A)
-        val crossDeviceResp = server.handleRequest(
-            HttpRequest(
-                method = "POST",
-                path = "/api/v1/auth",
-                remoteAddress = "192.168.1.77",
-                body = """{"password":"PhoneBSecret2026!","deviceId":"${pairA.deviceId}"}""".toByteArray()
-            )
-        )
+        val (crossDeviceResp, _) = encryptedAuthPost(server, "/api/v1/auth", remoteAddress = "192.168.1.77") {
+            """{"password":"PhoneBSecret2026!","deviceId":"${pairA.deviceId}"}"""
+        }
         assertEquals(401, crossDeviceResp.statusCode)
 
         // 4 concurrent wrong-password attempts from a fresh IP all reserve their failures upfront -> 5th is 429
         val results = coroutineScope {
             (1..4).map {
                 async(Dispatchers.Default) {
-                    server.handleRequest(
-                        HttpRequest(
-                            method = "POST",
-                            path = "/api/v1/auth",
-                            remoteAddress = "192.168.1.88",
-                            body = """{"password":"WrongPass9999!","deviceId":"${pairA.deviceId}"}""".toByteArray()
-                        )
-                    ).statusCode
+                    val (r, _) = encryptedAuthPost(server, "/api/v1/auth", remoteAddress = "192.168.1.88") {
+                        """{"password":"WrongPass9999!","deviceId":"${pairA.deviceId}"}"""
+                    }
+                    r.statusCode
                 }
             }.map { it.await() }
         }
         assertEquals(listOf(401, 401, 401, 401), results)
 
-        // 5th attempt triggers lockout (returns 401 with 0 attempts remaining), 6th is 429 locked_out
-        val fifth = server.handleRequest(
-            HttpRequest(
-                method = "POST",
-                path = "/api/v1/auth",
-                remoteAddress = "192.168.1.88",
-                body = """{"password":"WrongPass9999!","deviceId":"${pairA.deviceId}"}""".toByteArray()
-            )
-        )
+        val (fifth, _) = encryptedAuthPost(server, "/api/v1/auth", remoteAddress = "192.168.1.88") {
+            """{"password":"WrongPass9999!","deviceId":"${pairA.deviceId}"}"""
+        }
         assertEquals(401, fifth.statusCode)
-        val sixth = server.handleRequest(
-            HttpRequest(
-                method = "POST",
-                path = "/api/v1/auth",
-                remoteAddress = "192.168.1.88",
-                body = """{"password":"WrongPass9999!","deviceId":"${pairA.deviceId}"}""".toByteArray()
-            )
-        )
+        val (sixth, _) = encryptedAuthPost(server, "/api/v1/auth", remoteAddress = "192.168.1.88") {
+            """{"password":"WrongPass9999!","deviceId":"${pairA.deviceId}"}"""
+        }
         assertEquals(429, sixth.statusCode)
     }
 
     @Test
     fun patchSettingsUpdatesEnabledIslamicEventIdsAndFiltersInvalidIds() = runBlocking {
         val (server, _, _) = createServer()
-        val authHeaders = authenticate(server)
+        val session = authenticate(server)
 
         val patchResp = server.handleRequest(
-            HttpRequest(
-                method = "PATCH",
-                path = "/api/v1/settings",
-                headers = authHeaders,
-                body = """{"enabledIslamicEventIds":["ramadan_start","eid_fitr","not_a_real_event"]}""".toByteArray()
-            )
+            signedReq(session, "PATCH", "/api/v1/settings", """{"enabledIslamicEventIds":["ramadan_start","eid_fitr","not_a_real_event"]}""".toByteArray())
         )
         assertEquals(200, patchResp.statusCode)
 
-        val getResp = server.handleRequest(HttpRequest("GET", "/api/v1/settings", headers = authHeaders))
+        val getResp = server.handleRequest(signedReq(session, "GET", "/api/v1/settings"))
         assertEquals(200, getResp.statusCode)
         val dto = PhoneControllerJson.decode<com.salatsign.tv.data.api.SettingsResponse>(String(getResp.body))
         assertEquals(listOf("eid_fitr", "ramadan_start"), dto.enabledIslamicEventIds)
@@ -1781,66 +1765,33 @@ class SalatSignLocalServerTest {
         val (server, settingsRepo, _) = createServer()
 
         // Pairing without an 8+ char password is rejected and does NOT add the phone or consume the code
-        val codeA = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.MANAGE)
-        assertEquals(
-            400,
-            server.handleRequest(
-                HttpRequest(
-                    method = "POST",
-                    path = "/api/v1/pair",
-                    body = """{"code":"${codeA.code}","deviceName":"Phone A","password":"short77"}""".toByteArray()
-                )
-            ).statusCode
-        )
+        val codeA = server.pairingManager.generatePairingCode(RemoteRole.MANAGE).code
+        val (badPair, _) = encryptedAuthPost(server, "/api/v1/pair") { hs ->
+            buildPairJson(hs, codeA, "Phone A", "short77")
+        }
+        assertEquals(400, badPair.statusCode)
         assertTrue(settingsRepo.current.pairedDevices.isEmpty())
 
         // Pairing Phone A with an 8+ char password succeeds atomically
-        val pairA = PhoneControllerJson.decode<com.salatsign.tv.data.api.PairExchangeResponse>(
-            String(
-                server.handleRequest(
-                    HttpRequest(
-                        method = "POST",
-                        path = "/api/v1/pair",
-                        body = """{"code":"${codeA.code}","deviceName":"Phone A","password":"PhoneAPass2026!"}""".toByteArray()
-                    )
-                ).body
-            )
-        )
-        val headersA = mapOf("authorization" to "Bearer ${pairA.token}")
+        val pairA = pairSession(server, RemoteRole.MANAGE, "Phone A", "PhoneAPass2026!")
         assertTrue(settingsRepo.current.pairedDevices.first { it.deviceId == pairA.deviceId }.hasPassword)
 
         // Pair Phone B with a different password
-        val codeB = server.pairingManager.generatePairingCode(com.salatsign.tv.security.RemoteRole.MANAGE)
-        val pairB = PhoneControllerJson.decode<com.salatsign.tv.data.api.PairExchangeResponse>(
-            String(
-                server.handleRequest(
-                    HttpRequest(
-                        method = "POST",
-                        path = "/api/v1/pair",
-                        body = """{"code":"${codeB.code}","deviceName":"Phone B","password":"PhoneBPass2026!"}""".toByteArray()
-                    )
-                ).body
-            )
-        )
-        val headersB = mapOf("authorization" to "Bearer ${pairB.token}")
+        val pairB = pairSession(server, RemoteRole.MANAGE, "Phone B", "PhoneBPass2026!")
 
         // Sign Out on Phone A does NOT revoke Phone A
-        assertEquals(200, server.handleRequest(HttpRequest("POST", "/api/v1/logout", headers = headersA)).statusCode)
+        assertEquals(200, server.handleRequest(signedReq(pairA, "POST", "/api/v1/logout")).statusCode)
         assertFalse(settingsRepo.current.pairedDevices.first { it.deviceId == pairA.deviceId }.isRevoked)
 
         // Phone A logs back in with its password -> authenticated AS Phone A
-        val loginA = server.handleRequest(
-            HttpRequest(
-                method = "POST",
-                path = "/api/v1/auth",
-                body = """{"password":"PhoneAPass2026!"}""".toByteArray()
-            )
-        )
+        val (loginA, loginAPlain) = encryptedAuthPost(server, "/api/v1/auth") {
+            """{"password":"PhoneAPass2026!"}"""
+        }
         assertEquals(200, loginA.statusCode)
-        val pwTokenA = PhoneControllerJson.decode<com.salatsign.tv.data.api.AuthResponse>(String(loginA.body)).token
-        val pwHeadersA = mapOf("authorization" to "Bearer $pwTokenA")
-        val meA = PhoneControllerJson.decode<com.salatsign.tv.data.api.AuthMeResponse>(
-            String(server.handleRequest(HttpRequest("GET", "/api/v1/auth/me", headers = pwHeadersA)).body)
+        val authRespA = PhoneControllerJson.decode<AuthResponse>(loginAPlain!!.toString(StandardCharsets.UTF_8))
+        val pwSessionA = TestSession(authRespA.sessionId, Base64.getDecoder().decode(authRespA.sessionKeyBase64), authRespA.deviceId)
+        val meA = PhoneControllerJson.decode<AuthMeResponse>(
+            String(server.handleRequest(signedReq(pwSessionA, "GET", "/api/v1/auth/me")).body)
         )
         assertEquals("PASSWORD_SESSION", meA.authType)
         assertEquals(pairA.deviceId, meA.deviceId)
@@ -1850,62 +1801,32 @@ class SalatSignLocalServerTest {
         // Revoking Phone A kills its session AND removes its password so it cannot log back in
         assertEquals(
             200,
-            server.handleRequest(
-                HttpRequest(
-                    method = "DELETE",
-                    path = "/api/v1/devices/${pairA.deviceId}",
-                    headers = headersB
-                )
-            ).statusCode
+            server.handleRequest(signedReq(pairB, "DELETE", "/api/v1/devices/${pairA.deviceId}")).statusCode
         )
-        assertEquals(401, server.handleRequest(HttpRequest("GET", "/api/v1/auth/me", headers = pwHeadersA)).statusCode)
-        assertEquals(
-            401,
-            server.handleRequest(
-                HttpRequest(
-                    method = "POST",
-                    path = "/api/v1/auth",
-                    body = """{"password":"PhoneAPass2026!"}""".toByteArray()
-                )
-            ).statusCode
-        )
+        assertEquals(401, server.handleRequest(signedReq(pwSessionA, "GET", "/api/v1/auth/me")).statusCode)
+        val (revokedLoginA, _) = encryptedAuthPost(server, "/api/v1/auth") {
+            """{"password":"PhoneAPass2026!"}"""
+        }
+        assertEquals(401, revokedLoginA.statusCode)
 
         // Phone B can still log in with its own password
-        assertEquals(
-            200,
-            server.handleRequest(
-                HttpRequest(
-                    method = "POST",
-                    path = "/api/v1/auth",
-                    body = """{"password":"PhoneBPass2026!"}""".toByteArray()
-                )
-            ).statusCode
-        )
+        val (loginB, _) = encryptedAuthPost(server, "/api/v1/auth") {
+            """{"password":"PhoneBPass2026!"}"""
+        }
+        assertEquals(200, loginB.statusCode)
 
         // Revoking Phone B leaves no active phone with a password -> /api/v1/auth returns 403
         assertEquals(
             200,
-            server.handleRequest(
-                HttpRequest(
-                    method = "DELETE",
-                    path = "/api/v1/devices/${pairB.deviceId}",
-                    headers = headersB
-                )
-            ).statusCode
+            server.handleRequest(signedReq(pairB, "DELETE", "/api/v1/devices/${pairB.deviceId}")).statusCode
         )
-        val statusAfterAllRevoked = PhoneControllerJson.decode<com.salatsign.tv.data.api.StatusResponse>(
+        val statusAfterAllRevoked = PhoneControllerJson.decode<StatusResponse>(
             String(server.handleRequest(HttpRequest("GET", "/api/v1/status")).body)
         )
         assertFalse(statusAfterAllRevoked.webPasswordConfigured)
-        assertEquals(
-            403,
-            server.handleRequest(
-                HttpRequest(
-                    method = "POST",
-                    path = "/api/v1/auth",
-                    body = """{"password":"PhoneBPass2026!"}""".toByteArray()
-                )
-            ).statusCode
-        )
+        val (noPwLogin, _) = encryptedAuthPost(server, "/api/v1/auth") {
+            """{"password":"PhoneBPass2026!"}"""
+        }
+        assertEquals(403, noPwLogin.statusCode)
     }
 }

@@ -106,6 +106,7 @@ class SalatSignApp : Application() {
         val phoneControllerBridge = object : PhoneControllerBridge {
             override val isRunning: StateFlow<Boolean> get() = localServer.isRunning
             override val controllerUrl: StateFlow<String?> get() = phoneControllerUrl
+            override val tvFingerprintV2: String? get() = localServer.tlsMaterial?.identityFingerprintV2
             override fun setEnabled(enabled: Boolean) = setPhoneControllerEnabled(enabled)
             override fun generatePairingCode(role: RemoteRole): ActivePairingCode {
                 if (!localServer.isRunning.value) {
@@ -144,7 +145,7 @@ class SalatSignApp : Application() {
         if (enabled) {
             if (localServer.start()) {
                 val initialIp = LocalNetworkUtils.getLocalIpv4Address()
-                _phoneControllerUrl.value = initialIp?.let { "http://$it:${localServer.port}" }
+                _phoneControllerUrl.value = initialIp?.let { "https://$it:${localServer.port}" }
                 ipRefreshJob = applicationScope.launch(dispatchers.io) {
                     val deviceId = settingsRepository.ensureDeviceId()
                     val s = settingsRepository.appSettingsFlow.first()
@@ -175,7 +176,8 @@ class SalatSignApp : Application() {
                         attempt++
                         val ip = LocalNetworkUtils.getLocalIpv4Address()
                         if (ip != null) {
-                            _phoneControllerUrl.value = "http://$ip:${localServer.port}"
+                            localServer.refreshTlsCertificateIfNetworkChanged()
+                            _phoneControllerUrl.value = "https://$ip:${localServer.port}"
                             break
                         }
                     }

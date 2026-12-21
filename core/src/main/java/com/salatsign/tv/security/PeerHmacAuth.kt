@@ -124,6 +124,50 @@ object PeerJoinCrypto {
     }
 
     /**
+     * Canonical 256-bit SPKI DER fingerprint (`v2:<43-char-base64url>`).
+     * Used for QR `#tvfp=` pinning and persistent browser identity pinning.
+     */
+    fun keyFingerprintV2(publicKeyBase64: String): String {
+        val clean = publicKeyBase64.trim()
+        if (clean.isEmpty()) return ""
+        val spkiDer = runCatching { Base64.getDecoder().decode(clean) }.getOrNull()
+            ?.takeIf { it.isNotEmpty() }
+            ?: return ""
+        val digest = MessageDigest.getInstance("SHA-256").digest(spkiDer)
+        val b64Url = Base64.getUrlEncoder().withoutPadding().encodeToString(digest)
+        return "v2:$b64Url"
+    }
+
+    /**
+     * Human-verifiable 128-bit fingerprint (`XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX`,
+     * first 32 uppercase hex chars of SHA-256 over raw SPKI DER bytes).
+     */
+    fun displayKeyFingerprint(publicKeyBase64: String): String {
+        val clean = publicKeyBase64.trim()
+        if (clean.isEmpty()) return ""
+        val spkiDer = runCatching { Base64.getDecoder().decode(clean) }.getOrNull()
+            ?.takeIf { it.isNotEmpty() }
+            ?: return ""
+        val digest = MessageDigest.getInstance("SHA-256").digest(spkiDer)
+        val hex32 = PinHasher.bytesToHex(digest).take(32).uppercase(java.util.Locale.ROOT)
+        return hex32.chunked(4).joinToString("-")
+    }
+
+    /**
+     * Validates that [publicKeyBase64] is a well-formed DER-encoded SPKI EC P-256 public key.
+     */
+    fun isValidEcP256PublicKey(publicKeyBase64: String): Boolean {
+        val clean = publicKeyBase64.trim()
+        if (clean.isEmpty()) return false
+        return runCatching {
+            val der = Base64.getDecoder().decode(clean)
+            val pub = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(der))
+            val ecPub = pub as? java.security.interfaces.ECPublicKey ?: return false
+            ecPub.params.curve.field.fieldSize == 256
+        }.getOrDefault(false)
+    }
+
+    /**
      * Review 5 R5-2 + Review 6 R6-3: Proves knowledge of [normalizedJoinCode] bound to [deviceId],
      * [clientPublicKeyBase64], and [identityPublicKeyBase64] without sending the join code in cleartext.
      */
