@@ -84,4 +84,41 @@ class SlideTemplatePreviewTest {
             composeTestRule.onRoot().captureRoboImage(File(outDir, "${t.id}_light.png"))
         }
     }
+
+    @Test
+    fun generateFundraisingProgressWithQrDarkPreview() {
+        captureFundraisingProgressWithQr(isDark = true, filename = "fundraising_progress_qr_dark.png")
+    }
+
+    @Test
+    fun generateFundraisingProgressWithQrLightPreview() {
+        captureFundraisingProgressWithQr(isDark = false, filename = "fundraising_progress_qr_light.png")
+    }
+
+    private fun captureFundraisingProgressWithQr(isDark: Boolean, filename: String) {
+        Assume.assumeTrue(System.getProperty("generateTemplatePreviews") == "true")
+        val outDir = File("build/outputs/template-previews").apply { mkdirs() }
+        val baseContext = TemplateRenderContext(
+            mosqueName = "Sample Community Mosque",
+            mosqueSubtitle = "123 Example Street",
+            appLanguage = AppLanguage.EN,
+            isDarkTheme = isDark
+        )
+        val template = SlideTemplateRegistry.all.first { it.id == "fundraising_progress" }
+        val baseData = TemplateSchema.defaultDataFor(template.fields)
+        val dataWithQr = baseData.copy(fields = baseData.fields + ("qrPayload" to "https://example.org/donate"))
+
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.setContent {
+            SalatSignTheme(isDark = isDark) {
+                template.Render(
+                    data = dataWithQr,
+                    context = baseContext,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+        composeTestRule.mainClock.advanceTimeByFrame()
+        composeTestRule.onRoot().captureRoboImage(File(outDir, filename))
+    }
 }
