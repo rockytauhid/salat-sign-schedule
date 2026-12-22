@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.nio.charset.StandardCharsets
 
@@ -67,6 +69,9 @@ class SalatSignApp : Application() {
     val lastPairedDeviceNotice: StateFlow<com.salatsign.tv.security.PairedDeviceRecord?> = _lastPairedDeviceNotice.asStateFlow()
 
     private var ipRefreshJob: Job? = null
+    private val phoneControllerMutex = Mutex()
+    @Volatile
+    private var desiredPhoneControllerEnabled: Boolean = false
 
     fun clearPairedDeviceNotice() {
         _lastPairedDeviceNotice.value = null
@@ -140,58 +145,96 @@ class SalatSignApp : Application() {
     }
 
     fun setPhoneControllerEnabled(enabled: Boolean) {
+        desiredPhoneControllerEnabled = enabled
         ipRefreshJob?.cancel()
         ipRefreshJob = null
-        if (enabled) {
-            if (localServer.start()) {
-                val initialIp = LocalNetworkUtils.getLocalIpv4Address()
-                _phoneControllerUrl.value = initialIp?.let { "https://$it:${localServer.port}" }
-                ipRefreshJob = applicationScope.launch(dispatchers.io) {
-                    val deviceId = settingsRepository.ensureDeviceId()
-                    val s = settingsRepository.appSettingsFlow.first()
-                    nsdHelper.register(
-                        port = localServer.port,
-                        deviceId = deviceId,
-                        deviceName = s.deviceName,
-                        roomGroup = s.roomGroup
-                    )
-                    // Phase 3a + Review 4 H2: Verify mDNS peer address changes via signed challenge before adopting
-                    nsdHelper.startPeerDiscovery(deviceId) { peerId, peerName, peerGroup, peerHost, peerPort ->
-                        applicationScope.launch(dispatchers.io) {
-                            localServer.verifyAndUpdatePeerAddress(
-                                peerId = peerId,
-                                peerName = peerName,
-                                peerGroup = peerGroup,
-                                candidateHost = peerHost,
-                                candidatePort = peerPort
+        applicationScope.launch(dispatchers.io) {
+            phoneControllerMutex.withLock {
+                // Re-check latest desired state in case another toggle arrived while waiting for the lock
+                val targetEnabled = desiredPhoneControllerEnabled
+                if (targetEnabled) {
+                    if (localServer.start()) {
+                        val initialIp = LocalNetworkUtils.getLocalIpv4Address()
+                        _phoneControllerUrl.value = initialIp?.let { "https://$it:${localServer.port}" }
+                        val deviceId = settingsRepository.ensureDeviceId()
+                        val s = settingsRepository.appSettingsFlow.first()
+                        nsdHelper.register(
+                            port = localServer.port,
+                            deviceId = deviceId,
+                            deviceName = s.deviceName,
+                            roomGroup = s.roomGroup
+                        )
+                        // Phase 3a + Review 4 H2: Verify mDNS peer address changes via signed challenge before adopting
+                        nsdHelper.startPeerDiscovery(deviceId) { peerId, peerName, peerGroup, peerHost, peerPort ->
+                            applicationScope.launch(dispatchers.io) {
+                                localServer.verifyAndUpdatePeerAddress(
+                                    peerId = peerId,
+                                    peerName = peerName,
+                                    peerGroup = peerGroup,
+                                    candidateHost = peerHost,
+                                    candidatePort = peerPort
+                                )
+                            }
+                        }
+                        // Phase 3b: Offline catch-up on startup
+                        runCatching { localServer.pullNewerConfigFromPeers() }
+
+                        startPhoneControllerWatchdog(deviceId = deviceId, initialIp = initialIp)
+                    } else {
+                        _phoneControllerUrl.value = null
+                    }
+                } else {
+                    nsdHelper.unregister()
+                    localServer.stop()
+                    _phoneControllerUrl.value = null
+                }
+            }
+        }
+    }
+
+    private fun startPhoneControllerWatchdog(deviceId: String, initialIp: String?) {
+        ipRefreshJob?.cancel()
+        ipRefreshJob = applicationScope.launch(dispatchers.io) {
+            var lastKnownIp = initialIp
+            var lastPeerSyncAt = System.currentTimeMillis()
+            while (isActive && desiredPhoneControllerEnabled) {
+                // Poll more frequently until we have our first IP (e.g. cold boot), then every 15s
+                val delayMs = if (lastKnownIp == null) 2_000L else 15_000L
+                delay(delayMs)
+                if (!desiredPhoneControllerEnabled) break
+
+                phoneControllerMutex.withLock {
+                    if (!desiredPhoneControllerEnabled) return@withLock
+
+                    // Restart server automatically if the listener died while Phone Controller is enabled
+                    if (!localServer.isRunning.value) {
+                        localServer.start()
+                    }
+
+                    val currentIp = LocalNetworkUtils.getLocalIpv4Address()
+                    if (currentIp != lastKnownIp) {
+                        lastKnownIp = currentIp
+                        _phoneControllerUrl.value = currentIp?.let { "https://$it:${localServer.port}" }
+                        if (currentIp != null) {
+                            localServer.refreshTlsCertificateIfNetworkChanged()
+                            val s = settingsRepository.appSettingsFlow.first()
+                            nsdHelper.reregister(
+                                port = localServer.port,
+                                deviceId = deviceId,
+                                deviceName = s.deviceName,
+                                roomGroup = s.roomGroup
                             )
                         }
                     }
-                    // Phase 3b: Offline catch-up on startup
+                }
+
+                // Review 4 M4: Periodic background sync check & missing-asset retry every 5 minutes
+                val now = System.currentTimeMillis()
+                if (now - lastPeerSyncAt >= 5 * 60_000L) {
+                    lastPeerSyncAt = now
                     runCatching { localServer.pullNewerConfigFromPeers() }
-                    // Right after a TV cold boot, Wi-Fi/Ethernet may take several seconds to obtain an IP
-                    var attempt = 0
-                    while (isActive && _phoneControllerUrl.value == null && attempt < 15) {
-                        delay(2_000L)
-                        attempt++
-                        val ip = LocalNetworkUtils.getLocalIpv4Address()
-                        if (ip != null) {
-                            localServer.refreshTlsCertificateIfNetworkChanged()
-                            _phoneControllerUrl.value = "https://$ip:${localServer.port}"
-                            break
-                        }
-                    }
-                    // Review 4 M4: Periodic background sync check & missing-asset retry every 5 minutes
-                    while (isActive) {
-                        delay(5 * 60_000L)
-                        runCatching { localServer.pullNewerConfigFromPeers() }
-                    }
                 }
             }
-        } else {
-            nsdHelper.unregister()
-            localServer.stop()
-            _phoneControllerUrl.value = null
         }
     }
 }

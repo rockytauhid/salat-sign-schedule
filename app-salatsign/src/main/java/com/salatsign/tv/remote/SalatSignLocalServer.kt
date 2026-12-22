@@ -110,6 +110,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -129,6 +130,7 @@ import java.io.OutputStream
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
@@ -223,7 +225,7 @@ class SalatSignLocalServer(
         private const val MAX_HEADER_LINE_BYTES = 8192
         private const val MAX_HEADERS = 64
         private const val MAX_CONCURRENT_CONNECTIONS = 16
-        private const val MAX_CONNECTIONS_PER_IP = 4
+        private const val MAX_CONNECTIONS_PER_IP = 8
         private const val HEADER_DEADLINE_MILLIS = 10_000L
         private const val JSON_BODY_DEADLINE_MILLIS = 30_000L
         private const val UPLOAD_BODY_DEADLINE_MILLIS = 120_000L
@@ -342,6 +344,7 @@ class SalatSignLocalServer(
 
     private var serverSocket: ServerSocket? = null
     private var acceptJob: Job? = null
+    private val activeClientSockets = ConcurrentHashMap.newKeySet<Socket>()
 
     @Volatile
     var tlsMaterial: LocalTlsCertGenerator.TlsServerMaterial? = null
@@ -383,7 +386,9 @@ class SalatSignLocalServer(
                 runBlocking { settingsRepository.savePersistedTlsCertBase64(material.certDerBase64) }
             }
             tlsMaterial = material
-            val sslServer = (material.sslContext.serverSocketFactory.createServerSocket(port) as SSLServerSocket).apply {
+            val sslServer = (material.sslContext.serverSocketFactory.createServerSocket() as SSLServerSocket).apply {
+                reuseAddress = true
+                bind(InetSocketAddress(port))
                 val supported = supportedProtocols.toSet()
                 val preferred = listOf("TLSv1.3", "TLSv1.2").filter { it in supported }
                 if (preferred.isNotEmpty()) {
@@ -402,9 +407,11 @@ class SalatSignLocalServer(
             _isRunning.value = true
             acceptJob = scope.launch {
                 Log.d(TAG, "SalatSign HTTPS Phone Controller listening on port ${sslServer.localPort} (TV Key: ${material.identityDisplayFingerprint})")
-                while (isActive && !sslServer.isClosed) {
+                var consecutiveAcceptErrors = 0
+                while (isActive && !sslServer.isClosed && _isRunning.value) {
                     try {
                         val client = sslServer.accept()
+                        consecutiveAcceptErrors = 0
                         val remoteIp = client.inetAddress?.hostAddress ?: "unknown"
                         if (!isPrivateOrLoopbackIp(remoteIp)) {
                             Log.w(TAG, "Rejected non-LAN client connection from $remoteIp")
@@ -420,18 +427,35 @@ class SalatSignLocalServer(
                             rejectBusyOffAcceptLoop(client, "too_many_connections_per_ip", "Too many concurrent connections from this device")
                             continue
                         }
+                        activeClientSockets.add(client)
                         launch {
                             try {
                                 handleClient(client, remoteIp)
                             } finally {
+                                activeClientSockets.remove(client)
+                                runCatching { client.close() }
                                 releaseIpSlot(remoteIp)
                                 connectionSemaphore.release()
                             }
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
-                        if (!sslServer.isClosed) {
-                            Log.w(TAG, "Error accepting LAN TLS client", e)
+                        if (sslServer.isClosed || !_isRunning.value || !isActive) {
+                            break
                         }
+                        consecutiveAcceptErrors++
+                        Log.w(TAG, "Error accepting LAN TLS client (attempt $consecutiveAcceptErrors)", e)
+                        if (consecutiveAcceptErrors >= 10) {
+                            Log.e(TAG, "Too many consecutive accept errors; shutting down listener for watchdog restart")
+                            runCatching { sslServer.close() }
+                            if (serverSocket === sslServer) {
+                                serverSocket = null
+                                _isRunning.value = false
+                            }
+                            break
+                        }
+                        delay(250L)
                     }
                 }
             }
@@ -448,13 +472,14 @@ class SalatSignLocalServer(
         if (!_isRunning.value) return
         val current = tlsMaterial ?: return
         val localIps = LocalNetworkUtils.getAllLocalIpv4Addresses().toSet()
+        if (localIps.isEmpty()) return
         val existingSans = current.certificate.subjectAlternativeNames
             ?.mapNotNull { it.getOrNull(1)?.toString()?.trim() }
             ?.toSet()
             .orEmpty()
         if (localIps.all { it in existingSans }) return
         Log.i(TAG, "LAN IP addresses changed; rotating TLS certificate SANs and restarting listener")
-        stop()
+        stop(clearSessions = false)
         start()
     }
 
@@ -494,20 +519,25 @@ class SalatSignLocalServer(
     }
 
     @Synchronized
-    fun stop() {
+    fun stop(clearSessions: Boolean = true) {
         _isRunning.value = false
         acceptJob?.cancel()
         acceptJob = null
         runCatching { serverSocket?.close() }
         serverSocket = null
-        pendingHandshakes.clear()
-        activeSessions.clear()
-        seenNoncesBySession.clear()
-        authAttemptsByIp.clear()
-        remoteLockoutByIp.clear()
-        globalRemoteFailedAttempts = 0
-        globalRemoteLockedUntilEpochMillis = 0L
-        activeConnectionsByIp.clear()
+        // Close any active client sockets so blocked reads unblock immediately and release permits
+        val snapshot = activeClientSockets.toList()
+        activeClientSockets.clear()
+        snapshot.forEach { sock -> runCatching { sock.close() } }
+        if (clearSessions) {
+            pendingHandshakes.clear()
+            activeSessions.clear()
+            seenNoncesBySession.clear()
+            authAttemptsByIp.clear()
+            remoteLockoutByIp.clear()
+            globalRemoteFailedAttempts = 0
+            globalRemoteLockedUntilEpochMillis = 0L
+        }
         Log.d(TAG, "SalatSign Local Phone Controller stopped")
     }
 

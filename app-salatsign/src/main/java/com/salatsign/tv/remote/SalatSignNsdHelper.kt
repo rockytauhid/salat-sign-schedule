@@ -26,6 +26,7 @@ class SalatSignNsdHelper(private val context: Context) {
     private var isRegistered = false
     private var isDiscovering = false
 
+    @Synchronized
     fun register(
         port: Int = ApiConstants.DEFAULT_HTTP_PORT,
         deviceId: String = "",
@@ -72,6 +73,27 @@ class SalatSignNsdHelper(private val context: Context) {
         }
     }
 
+    @Synchronized
+    fun reregister(
+        port: Int = ApiConstants.DEFAULT_HTTP_PORT,
+        deviceId: String = "",
+        deviceName: String = "",
+        roomGroup: String = ""
+    ) {
+        if (isRegistered) {
+            try {
+                registrationListener?.let { nsdManager?.unregisterService(it) }
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to unregister mDNS service during reregister", e)
+            } finally {
+                isRegistered = false
+                registrationListener = null
+            }
+        }
+        register(port = port, deviceId = deviceId, deviceName = deviceName, roomGroup = roomGroup)
+    }
+
+    @Synchronized
     fun unregister() {
         stopPeerDiscovery()
         if (!isRegistered) return
@@ -90,6 +112,7 @@ class SalatSignNsdHelper(private val context: Context) {
      * automatically refresh if a TV's DHCP IP changes (Phase 3a).
      */
     @Suppress("DEPRECATION")
+    @Synchronized
     fun startPeerDiscovery(
         selfDeviceId: String,
         onPeerResolved: (deviceId: String, deviceName: String, roomGroup: String, host: String, port: Int) -> Unit
@@ -135,6 +158,7 @@ class SalatSignNsdHelper(private val context: Context) {
         }
     }
 
+    @Synchronized
     fun stopPeerDiscovery() {
         if (!isDiscovering) return
         try {
