@@ -254,62 +254,11 @@ object WeeklyGatheringsTemplate : SlideTemplate {
                     compact = compact
                 )
 
-                Spacer(modifier = Modifier.height(if (dense) 4.dp else 8.dp))
-
-                // Always-visible column header labels
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = if (dense) 2.dp else 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = dayHeader,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(DAY_WEIGHT),
-                        style = TvTypography.BodyLabel.copy(
-                            fontSize = if (dense) 14.sp else 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 2.sp,
-                            color = colorScheme.secondary
-                        )
-                    )
-                    Text(
-                        text = programHeader,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(PROGRAM_WEIGHT)
-                            .padding(start = 16.dp),
-                        style = TvTypography.BodyLabel.copy(
-                            fontSize = if (dense) 14.sp else 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 2.sp,
-                            color = colorScheme.secondary
-                        )
-                    )
-                    Text(
-                        text = timeHeader,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(TIME_WEIGHT)
-                            .padding(start = 12.dp),
-                        style = TvTypography.BodyLabel.copy(
-                            fontSize = if (dense) 14.sp else 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 2.sp,
-                            color = colorScheme.secondary
-                        )
-                    )
-                }
-
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .padding(top = if (dense) 4.dp else 8.dp),
                     verticalArrangement = Arrangement.spacedBy(
                         space = when {
                             dense -> 4.dp
@@ -319,6 +268,54 @@ object WeeklyGatheringsTemplate : SlideTemplate {
                         alignment = Alignment.CenterVertically
                     )
                 ) {
+                    // Always-visible column header labels, snug above the rows
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = dayHeader,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(DAY_WEIGHT),
+                            style = TvTypography.BodyLabel.copy(
+                                fontSize = if (dense) 14.sp else 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 2.sp,
+                                color = colorScheme.secondary
+                            )
+                        )
+                        Text(
+                            text = programHeader,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(PROGRAM_WEIGHT)
+                                .padding(start = 16.dp),
+                            style = TvTypography.BodyLabel.copy(
+                                fontSize = if (dense) 14.sp else 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 2.sp,
+                                color = colorScheme.secondary
+                            )
+                        )
+                        Text(
+                            text = timeHeader,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(TIME_WEIGHT)
+                                .padding(start = 12.dp),
+                            style = TvTypography.BodyLabel.copy(
+                                fontSize = if (dense) 14.sp else 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 2.sp,
+                                color = colorScheme.secondary
+                            )
+                        )
+                    }
+
                     for (row in rows) {
                         ProgramRow(
                             day = row["day"].orEmpty(),

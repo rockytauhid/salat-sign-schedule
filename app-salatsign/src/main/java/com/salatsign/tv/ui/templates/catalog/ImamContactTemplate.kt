@@ -178,6 +178,7 @@ object ImamContactTemplate : SlideTemplate {
 
         val cardSurface = colorScheme.surface.copy(alpha = if (isDark) 0.72f else 0.94f)
         val cardBorder = colorScheme.primary.copy(alpha = if (isDark) 0.24f else 0.16f)
+        val qrCardBorder = colorScheme.secondary.copy(alpha = if (isDark) 0.45f else 0.35f)
         val mutedText = colorScheme.onSurface.copy(alpha = 0.78f)
 
         TemplateScaffold(
@@ -234,7 +235,7 @@ object ImamContactTemplate : SlideTemplate {
                                 .weight(0.68f)
                                 .clip(qrCardShape)
                                 .background(cardSurface, qrCardShape)
-                                .border(1.dp, cardBorder, qrCardShape)
+                                .border(1.dp, qrCardBorder, qrCardShape)
                                 .padding(
                                     horizontal = if (compact) 14.dp else 18.dp,
                                     vertical = if (compact) 14.dp else 20.dp
@@ -258,7 +259,7 @@ object ImamContactTemplate : SlideTemplate {
                                     style = TvTypography.BodyLabel.copy(
                                         fontSize = if (compact) 17.sp else 19.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = colorScheme.onSurface
+                                        color = colorScheme.secondary
                                     )
                                 )
                             }
