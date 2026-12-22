@@ -49,7 +49,7 @@ object TextAnnouncementTemplate : SlideTemplate {
         TemplateField.Text(
             key = "heading",
             label = LocalizedText("Title", "Judul"),
-            defaultValue = "Weekly Community Programs",
+            defaultValue = "Mosque Etiquette",
             maxLength = 60,
             required = true
         ),
@@ -89,9 +89,11 @@ object TextAnnouncementTemplate : SlideTemplate {
                 )
             ),
             defaultRows = listOf(
-                mapOf("text" to "Friday Tafsir Circle — after Maghrib in the main hall", "align" to "LEFT", "size" to "MEDIUM"),
-                mapOf("text" to "Weekend Quran School — Saturdays, 9:00 AM", "align" to "LEFT", "size" to "MEDIUM"),
-                mapOf("text" to "Please keep mobile phones on silent in the prayer hall.", "align" to "LEFT", "size" to "SMALL")
+                mapOf("text" to "Please keep mobile phones on silent inside the prayer hall.", "align" to "LEFT", "size" to "MEDIUM"),
+                mapOf("text" to "Please place shoes neatly on the racks provided.", "align" to "LEFT", "size" to "MEDIUM"),
+                mapOf("text" to "Please park respectfully and avoid blocking neighbors.", "align" to "LEFT", "size" to "MEDIUM"),
+                mapOf("text" to "Please supervise young children during congregational prayers.", "align" to "LEFT", "size" to "MEDIUM"),
+                mapOf("text" to "Please keep the wudu and prayer areas clean and dry.", "align" to "LEFT", "size" to "SMALL")
             )
         ),
         TemplateField.Toggle(

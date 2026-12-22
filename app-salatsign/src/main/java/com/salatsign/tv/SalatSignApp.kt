@@ -70,6 +70,7 @@ class SalatSignApp : Application() {
 
     private var ipRefreshJob: Job? = null
     private val phoneControllerMutex = Mutex()
+
     @Volatile
     private var desiredPhoneControllerEnabled: Boolean = false
 
