@@ -60,7 +60,6 @@
     <string name="settings_slides_config_btn">Atur</string>
     <string name="settings_slides_move_up">Pindah ke atas</string>
     <string name="settings_slides_move_down">Pindah ke bawah</string>
-    <string name="settings_slides_disabled_library_header">Nonaktif &amp; Pustaka (Di Luar Rotasi)</string>
     <string name="settings_slides_cycle_preview">Siklus: %1$s</string>
 
     <!-- Offline Quran Verse Slide (SalatSign only) -->

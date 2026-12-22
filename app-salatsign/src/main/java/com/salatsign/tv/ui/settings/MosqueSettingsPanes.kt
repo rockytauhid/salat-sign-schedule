@@ -1344,24 +1344,17 @@ fun MosqueSlideshowPane(
                 }
             }
         }
-    }
-
-    // Disabled & Library section (inactive built-in slides + disabled announcements)
-    val disabledBuiltIns = builtIns.filter { !it.enabled }
-    val disabledAnnouncements = slides.filter { !it.enabled }
-    if (disabledBuiltIns.isNotEmpty() || disabledAnnouncements.isNotEmpty()) {
-        Text(
-            text = stringResource(AppR.string.settings_slides_disabled_library_header),
-            style = TvTypography.CardTitle.copy(fontSize = 14.sp, color = colorScheme.onSurface.copy(alpha = 0.72f))
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colorScheme.surface.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
-                .border(1.dp, colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        // Disabled slides (inactive built-in slides + disabled announcements), separated by a divider
+        val disabledBuiltIns = builtIns.filter { !it.enabled }
+        val disabledAnnouncements = slides.filter { !it.enabled }
+        if (disabledBuiltIns.isNotEmpty() || disabledAnnouncements.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 2.dp)
+                    .height(1.dp)
+                    .background(colorScheme.onSurface.copy(alpha = 0.12f))
+            )
             for (bi in disabledBuiltIns) {
                 val tag = if (bi.id == BuiltInSlideId.ISLAMIC_CALENDAR) "CAL" else "QUR"
                 val title = if (bi.id == BuiltInSlideId.ISLAMIC_CALENDAR) calLabel else quranLabel

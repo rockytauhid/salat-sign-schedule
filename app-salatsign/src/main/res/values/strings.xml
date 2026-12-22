@@ -62,7 +62,6 @@
     <string name="settings_slides_config_btn">Config</string>
     <string name="settings_slides_move_up">Move up</string>
     <string name="settings_slides_move_down">Move down</string>
-    <string name="settings_slides_disabled_library_header">Disabled &amp; Library (Not in Rotation)</string>
     <string name="settings_slides_cycle_preview">Cycle: %1$s</string>
 
     <!-- Offline Quran Verse Slide (SalatSign only) -->
