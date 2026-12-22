@@ -3,6 +3,13 @@
 
 package com.salatsign.tv.ui.common
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +45,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -63,7 +73,10 @@ import com.salatsign.tv.security.PinVerifyResult
 import com.salatsign.tv.ui.theme.AccentEmerald
 import com.salatsign.tv.ui.theme.AccentGold
 import com.salatsign.tv.ui.theme.TvTypography
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class PinDialogMode {
     VERIFY,
@@ -106,6 +119,8 @@ fun PinDialog(
         mutableStateOf(if (isResetRequired) resources.getString(R.string.pin_err_reset_required) else null)
     }
     var isError by remember(isResetRequired) { mutableStateOf(isResetRequired) }
+    var isVerifying by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
 
     // Lockout countdown timer
     var lockoutSeconds by remember(settings.pinLockedUntilEpochMillis) {
@@ -127,7 +142,7 @@ fun PinDialog(
     }
 
     fun submitPin() {
-        if (isResetRequired || lockoutSeconds > 0) return
+        if (isResetRequired || lockoutSeconds > 0 || isVerifying) return
 
         if (!PinHasher.validatePinFormat(enteredPin)) {
             isError = true
@@ -137,57 +152,66 @@ fun PinDialog(
 
         when (mode) {
             PinDialogMode.VERIFY -> {
+                val pinToVerify = enteredPin
                 val now = System.currentTimeMillis()
-                val result = PinHasher.verifyPin(
-                    enteredPin = enteredPin,
-                    hasCustomPin = settings.hasCustomPin,
-                    saltHex = settings.pinSaltHex,
-                    hashHex = settings.pinHashHex,
-                    nowEpochMillis = now,
-                    currentFailedAttempts = settings.pinFailedAttempts,
-                    lockedUntilEpochMillis = settings.pinLockedUntilEpochMillis
-                )
+                isVerifying = true
+                isError = false
+                statusMessage = null
+                coroutineScope.launch {
+                    val result = withContext(Dispatchers.Default) {
+                        PinHasher.verifyPin(
+                            enteredPin = pinToVerify,
+                            hasCustomPin = settings.hasCustomPin,
+                            saltHex = settings.pinSaltHex,
+                            hashHex = settings.pinHashHex,
+                            nowEpochMillis = now,
+                            currentFailedAttempts = settings.pinFailedAttempts,
+                            lockedUntilEpochMillis = settings.pinLockedUntilEpochMillis
+                        )
+                    }
+                    isVerifying = false
 
-                when (result) {
-                    is PinVerifyResult.Success -> {
-                        isError = false
-                        statusMessage = null
-                        if (PinHasher.needsRehash(settings.hasCustomPin, settings.pinHashHex)) {
-                            onUpgradePinHash(enteredPin)
+                    when (result) {
+                        is PinVerifyResult.Success -> {
+                            isError = false
+                            statusMessage = null
+                            if (PinHasher.needsRehash(settings.hasCustomPin, settings.pinHashHex)) {
+                                onUpgradePinHash(pinToVerify)
+                            }
+                            onPinSuccess()
+                            onPinVerified()
                         }
-                        onPinSuccess()
-                        onPinVerified()
-                    }
 
-                    is PinVerifyResult.Incorrect -> {
-                        val lockout = PinHasher.calculateLockout(settings.pinFailedAttempts, now)
-                        onPinFailure(lockout.newFailedAttempts, lockout.lockedUntilEpochMillis)
-                        enteredPin = ""
-                        isError = true
-                        if (lockout.lockedUntilEpochMillis > now) {
-                            val sec = ((lockout.lockedUntilEpochMillis - now + 999) / 1000).toInt()
-                            lockoutSeconds = sec
-                            statusMessage = resources.getString(R.string.pin_err_locked_sec, sec)
-                        } else {
-                            statusMessage = resources.getString(R.string.pin_err_incorrect_remaining, result.attemptsLeftBeforeLockout)
+                        is PinVerifyResult.Incorrect -> {
+                            val lockout = PinHasher.calculateLockout(settings.pinFailedAttempts, now)
+                            onPinFailure(lockout.newFailedAttempts, lockout.lockedUntilEpochMillis)
+                            enteredPin = ""
+                            isError = true
+                            if (lockout.lockedUntilEpochMillis > now) {
+                                val sec = ((lockout.lockedUntilEpochMillis - now + 999) / 1000).toInt()
+                                lockoutSeconds = sec
+                                statusMessage = resources.getString(R.string.pin_err_locked_sec, sec)
+                            } else {
+                                statusMessage = resources.getString(R.string.pin_err_incorrect_remaining, result.attemptsLeftBeforeLockout)
+                            }
                         }
-                    }
 
-                    is PinVerifyResult.LockedOut -> {
-                        isError = true
-                        lockoutSeconds = result.remainingSeconds
-                        statusMessage = resources.getString(R.string.pin_err_locked_retry, result.remainingSeconds)
-                    }
+                        is PinVerifyResult.LockedOut -> {
+                            isError = true
+                            lockoutSeconds = result.remainingSeconds
+                            statusMessage = resources.getString(R.string.pin_err_locked_retry, result.remainingSeconds)
+                        }
 
-                    is PinVerifyResult.InvalidFormat -> {
-                        isError = true
-                        statusMessage = resources.getString(R.string.pin_err_format)
-                    }
+                        is PinVerifyResult.InvalidFormat -> {
+                            isError = true
+                            statusMessage = resources.getString(R.string.pin_err_format)
+                        }
 
-                    is PinVerifyResult.ResetRequired -> {
-                        enteredPin = ""
-                        isError = true
-                        statusMessage = resources.getString(R.string.pin_err_reset_required)
+                        is PinVerifyResult.ResetRequired -> {
+                            enteredPin = ""
+                            isError = true
+                            statusMessage = resources.getString(R.string.pin_err_reset_required)
+                        }
                     }
                 }
             }
@@ -220,7 +244,7 @@ fun PinDialog(
     }
 
     fun handleDigitInput(char: Char) {
-        if (lockoutSeconds > 0) return
+        if (lockoutSeconds > 0 || isVerifying) return
         if (enteredPin.length < PinHasher.MAX_PIN_LENGTH) {
             enteredPin += char
             isError = false
@@ -229,7 +253,7 @@ fun PinDialog(
     }
 
     fun handleDelete() {
-        if (lockoutSeconds > 0) return
+        if (lockoutSeconds > 0 || isVerifying) return
         if (enteredPin.isNotEmpty()) {
             enteredPin = enteredPin.dropLast(1)
             isError = false
@@ -442,6 +466,8 @@ fun PinDialog(
                             for ((colIndex, key) in row.withIndex()) {
                                 val flatIndex = rowIndex * 3 + colIndex
                                 val isOkKey = (key == "OK")
+                                val isOkReady = !isResetRequired && lockoutSeconds == 0 && enteredPin.length >= PinHasher.MIN_PIN_LENGTH
+                                val isKeyEnabled = if (isOkKey) isOkReady else (lockoutSeconds == 0 && !isVerifying)
 
                                 Surface(
                                     onClick = {
@@ -451,12 +477,13 @@ fun PinDialog(
                                             else -> handleDigitInput(key[0])
                                         }
                                     },
-                                    enabled = lockoutSeconds == 0,
+                                    enabled = isKeyEnabled,
                                     shape = ClickableSurfaceDefaults.shape(keyShape),
                                     scale = tvSurfaceScale(1.04f),
                                     colors = ClickableSurfaceDefaults.colors(
                                         containerColor = if (isOkKey) colorScheme.primary else colorScheme.surfaceVariant,
-                                        focusedContainerColor = if (isOkKey) colorScheme.primary else colorScheme.surfaceVariant
+                                        focusedContainerColor = if (isOkKey) colorScheme.primary else colorScheme.surfaceVariant,
+                                        disabledContainerColor = if (isOkKey) colorScheme.onSurface.copy(alpha = 0.12f) else colorScheme.surfaceVariant.copy(alpha = 0.5f)
                                     ),
                                     border = tvSelectableSurfaceBorder(selected = false, shape = keyShape),
                                     modifier = Modifier
@@ -487,12 +514,19 @@ fun PinDialog(
                                                 modifier = Modifier.size(20.dp)
                                             )
 
-                                            "OK" -> Icon(
-                                                imageVector = Icons.Default.Check,
-                                                contentDescription = stringResource(R.string.btn_done),
-                                                tint = Color.White,
-                                                modifier = Modifier.size(22.dp)
-                                            )
+                                            "OK" -> if (isVerifying) {
+                                                PinButtonSpinner(
+                                                    color = Color.White,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            } else {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = stringResource(R.string.btn_done),
+                                                    tint = if (isOkReady) Color.White else colorScheme.onSurface.copy(alpha = 0.35f),
+                                                    modifier = Modifier.size(22.dp)
+                                                )
+                                            }
 
                                             else -> Text(
                                                 text = key,
@@ -542,5 +576,40 @@ fun PinDialog(
             }
         }
     }
+    }
+}
+
+@Composable
+private fun PinButtonSpinner(
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "pin_verify_spinner")
+    val angle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "pin_spinner_angle"
+    )
+
+    Canvas(modifier = modifier) {
+        val stroke = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+        drawArc(
+            color = color.copy(alpha = 0.25f),
+            startAngle = 0f,
+            sweepAngle = 360f,
+            useCenter = false,
+            style = stroke
+        )
+        drawArc(
+            color = color,
+            startAngle = angle,
+            sweepAngle = 110f,
+            useCenter = false,
+            style = stroke
+        )
     }
 }
