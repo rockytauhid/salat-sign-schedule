@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,6 +59,8 @@ import com.salatsign.tv.engine.ScreensaverDefaults
 import com.salatsign.tv.engine.ScreensaverRotationEngine
 import com.salatsign.tv.engine.ScreensaverSlideKind
 import com.salatsign.tv.ui.common.LocaleHelper
+import com.salatsign.tv.ui.common.PrayerTimeIcon
+import com.salatsign.tv.ui.common.SunriseTimeIcon
 import com.salatsign.tv.ui.common.labelRes
 import com.salatsign.tv.ui.common.overscanPadding
 import com.salatsign.tv.ui.slides.QuranVerseSlide
@@ -474,6 +477,12 @@ private fun ScreensaverScheduleSlide(slide: ScreensaverSlideState.Schedule) {
                                 color = if (isCurrent) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.85f)
                             )
                         )
+                        PrayerTimeIcon(
+                            prayer = item.prayer,
+                            contentDescription = stringResource(item.prayer.labelRes(isFriday = false)),
+                            tint = colorScheme.onSurface.copy(alpha = if (isCurrent) 0.72f else 0.50f),
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
 
                     // Sunrise card placed chronologically right after Fajr (Subuh) and before Dhuhr (Zuhur)
@@ -509,6 +518,11 @@ private fun ScreensaverScheduleSlide(slide: ScreensaverSlideState.Schedule) {
                                     fontWeight = FontWeight.SemiBold,
                                     color = colorScheme.onSurface.copy(alpha = 0.72f)
                                 )
+                            )
+                            SunriseTimeIcon(
+                                contentDescription = stringResource(R.string.prayer_sunrise),
+                                tint = colorScheme.onSurface.copy(alpha = 0.48f),
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }

@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Maghrib: half-sun over horizon with three thin downward-pointing ray triangles -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,7.2L13.7,2.4L10.3,2.4Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M8.3,9.6L6.1,4.8L3.7,7.2Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M15.7,9.6L20.3,7.2L17.9,4.8Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5,16H19A7,7 0 0,0 5,16Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M2,18H22V20H2Z" />
+</vector>

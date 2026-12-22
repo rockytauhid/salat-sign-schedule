@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Dawn Horizon: single dot above three horizon bars fading upward -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10.6,6.2A1.4,1.4 0 1,0 13.4,6.2A1.4,1.4 0 1,0 10.6,6.2Z" />
+    <path
+        android:fillAlpha="0.45"
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M7.9,10.8H16.1A0.9,0.9 0 0,1 17,11.7A0.9,0.9 0 0,1 16.1,12.6H7.9A0.9,0.9 0 0,1 7,11.7A0.9,0.9 0 0,1 7.9,10.8Z" />
+    <path
+        android:fillAlpha="0.72"
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5,14.2H19A1,1 0 0,1 20,15.2A1,1 0 0,1 19,16.2H5A1,1 0 0,1 4,15.2A1,1 0 0,1 5,14.2Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M3,18H21A1,1 0 0,1 22,19A1,1 0 0,1 21,20H3A1,1 0 0,1 2,19A1,1 0 0,1 3,18Z" />
+</vector>

@@ -16,12 +16,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.BrightnessMedium
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -137,10 +139,9 @@ private fun SunriseCard(
                 )
             )
 
-            Icon(
-                imageVector = Icons.Default.WbSunny,
+            SunriseTimeIcon(
                 contentDescription = stringResource(R.string.prayer_sunrise),
-                tint = accentSecondary,
+                tint = colorScheme.onSurface.copy(alpha = if (isDark) 0.52f else 0.55f),
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -323,8 +324,72 @@ fun PrayerCard(
                     )
                 }
             } else {
-                Spacer(modifier = Modifier.height(18.dp))
+                PrayerTimeIcon(
+                    prayer = item.prayer,
+                    contentDescription = prayerLabel,
+                    tint = colorScheme.onSurface.copy(alpha = if (isDark) 0.52f else 0.55f),
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
+    }
+}
+
+@Composable
+fun SunriseTimeIcon(
+    contentDescription: String,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Icon(
+        painter = painterResource(R.drawable.ic_prayer_sunrise),
+        contentDescription = contentDescription,
+        tint = tint,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun PrayerTimeIcon(
+    prayer: Prayer,
+    contentDescription: String,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    when (prayer) {
+        Prayer.SUBUH -> Icon(
+            painter = painterResource(R.drawable.ic_prayer_subuh),
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = modifier
+        )
+
+        Prayer.ZUHUR -> Icon(
+            imageVector = Icons.Default.LightMode,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = modifier
+        )
+
+        Prayer.ASHR -> Icon(
+            imageVector = Icons.Default.BrightnessMedium,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = modifier
+        )
+
+        Prayer.MAGRIB -> Icon(
+            painter = painterResource(R.drawable.ic_prayer_maghrib),
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = modifier
+        )
+
+        Prayer.ISYA -> Icon(
+            painter = painterResource(R.drawable.ic_prayer_isha),
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = modifier
+        )
     }
 }
