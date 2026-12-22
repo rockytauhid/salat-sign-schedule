@@ -49,8 +49,8 @@ class SlideTemplatePreviewTest {
         Assume.assumeTrue(System.getProperty("generateTemplatePreviews") == "true")
         val outDir = File("build/outputs/template-previews").apply { mkdirs() }
         val baseContext = TemplateRenderContext(
-            mosqueName = "Sample Community Mosque",
-            mosqueSubtitle = "123 Example Street",
+            mosqueName = "Islamic Society of Jamboree Heights",
+            mosqueSubtitle = "Welcome to our community",
             appLanguage = AppLanguage.EN
         )
         val templates = SlideTemplateRegistry.all
@@ -99,8 +99,8 @@ class SlideTemplatePreviewTest {
         Assume.assumeTrue(System.getProperty("generateTemplatePreviews") == "true")
         val outDir = File("build/outputs/template-previews").apply { mkdirs() }
         val baseContext = TemplateRenderContext(
-            mosqueName = "Sample Community Mosque",
-            mosqueSubtitle = "123 Example Street",
+            mosqueName = "Islamic Society of Jamboree Heights",
+            mosqueSubtitle = "Welcome to our community",
             appLanguage = AppLanguage.EN,
             isDarkTheme = isDark
         )

@@ -42,32 +42,32 @@ class SalatScheduleScreenshotTest {
     val composeTestRule = createComposeRule()
 
     private fun sampleUiState(): HomeUiState {
-        val date = LocalDate.of(2026, 6, 15)
-        val zuhur = PrayerTimeItem(Prayer.ZUHUR, LocalTime.of(12, 0), isNext = true)
-        val subuh = PrayerTimeItem(Prayer.SUBUH, LocalTime.of(5, 25))
+        val date = LocalDate.of(2026, 12, 22)
+        val maghrib = PrayerTimeItem(Prayer.MAGRIB, LocalTime.of(18, 43))
+        val isha = PrayerTimeItem(Prayer.ISYA, LocalTime.of(20, 10), isNext = true)
         val day = PrayerTimesDay(
             date = date,
-            hijriDate = "29 Dhu al-Hijjah 1447 AH",
-            gregorianDate = "Monday, 15 June 2026",
+            hijriDate = "14 Rajab 1448 H",
+            gregorianDate = "Tuesday, 22 December 2026",
             prayers = listOf(
-                subuh,
-                zuhur,
-                PrayerTimeItem(Prayer.ASHR, LocalTime.of(14, 45)),
-                PrayerTimeItem(Prayer.MAGRIB, LocalTime.of(17, 10)),
-                PrayerTimeItem(Prayer.ISYA, LocalTime.of(18, 35))
+                PrayerTimeItem(Prayer.SUBUH, LocalTime.of(3, 17)),
+                PrayerTimeItem(Prayer.ZUHUR, LocalTime.of(11, 47)),
+                PrayerTimeItem(Prayer.ASHR, LocalTime.of(15, 15)),
+                maghrib,
+                isha
             ),
-            sunrise = LocalTime.of(6, 55),
-            nextPrayer = zuhur,
-            activePrayer = subuh,
-            secondsUntilNext = 3600L
+            sunrise = LocalTime.of(4, 50),
+            nextPrayer = isha,
+            activePrayer = maghrib,
+            secondsUntilNext = 1800L
         )
         return HomeUiState(
             selectedDate = date,
-            isViewingToday = false,
+            isViewingToday = true,
             prayerTimesDay = day,
             settings = AppSettings(
-                cityName = "Sydney",
-                zoneId = "Australia/Sydney",
+                cityName = "Brisbane",
+                zoneId = "Australia/Brisbane",
                 showNextEventOnHome = false
             )
         )
@@ -81,7 +81,7 @@ class SalatScheduleScreenshotTest {
     fun homeScreenDark1080pTv() {
         composeTestRule.mainClock.autoAdvance = false
         composeTestRule.setContent {
-            CompositionLocalProvider(LocalLiveClockOverride provides LocalTime.of(10, 30)) {
+            CompositionLocalProvider(LocalLiveClockOverride provides LocalTime.of(19, 40)) {
                 SalatSignTheme(isDark = true) {
                     HomeScreen(
                         uiState = sampleUiState(),
@@ -102,7 +102,7 @@ class SalatScheduleScreenshotTest {
     fun homeScreenLight1080pTv() {
         composeTestRule.mainClock.autoAdvance = false
         composeTestRule.setContent {
-            CompositionLocalProvider(LocalLiveClockOverride provides LocalTime.of(10, 30)) {
+            CompositionLocalProvider(LocalLiveClockOverride provides LocalTime.of(19, 40)) {
                 SalatSignTheme(isDark = false) {
                     HomeScreen(
                         uiState = sampleUiState(),
