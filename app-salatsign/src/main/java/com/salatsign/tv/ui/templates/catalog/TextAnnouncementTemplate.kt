@@ -37,7 +37,7 @@ import com.salatsign.tv.ui.theme.TvTypography
 /** Heading plus up to 8 styled message rows (per-row alignment and size). */
 object TextAnnouncementTemplate : SlideTemplate {
     override val id = "text_announcement"
-    override val name = LocalizedText("Text Announcement", "Pengumuman Teks")
+    override val name = LocalizedText("General Announcement", "Pengumuman Umum")
     override val description = LocalizedText(
         "A heading with up to 8 message rows. Each row has its own alignment and size.",
         "Judul dengan hingga 8 baris pesan. Setiap baris punya perataan dan ukuran sendiri."
