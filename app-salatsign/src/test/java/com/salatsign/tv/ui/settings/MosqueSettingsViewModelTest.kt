@@ -60,7 +60,7 @@ class MosqueSettingsViewModelTest {
     }
 
     @Test
-    fun enforcesSixSlideRotationBudgetAcrossAnnouncementsAndBuiltIns() = runTest {
+    fun allowsMoreThanSixActiveSlidesAcrossAnnouncementsAndBuiltIns() = runTest {
         val settingsRepo = FakeSettingsRepository(
             AppSettings(
                 islamicCalendarSlideEnabled = false,
@@ -82,19 +82,15 @@ class MosqueSettingsViewModelTest {
             viewModel.settings.collect()
         }
 
-        repeat(6) { index ->
+        repeat(8) { index ->
             assertTrue(viewModel.addTextSlide("Slide $index", "Body", 15))
         }
         assertFalse(viewModel.slideLimitError.value)
 
-        // 7th slide must be rejected by SlideBudget (D20)
-        assertFalse(viewModel.addTextSlide("Overflow Slide", "Body", 15))
-        assertTrue(viewModel.slideLimitError.value)
-
-        // Built-in slide also respects the same 6-slot budget
-        viewModel.clearSlideLimitError()
-        assertFalse(viewModel.setIslamicCalendarSlideEnabled(true))
-        assertTrue(viewModel.slideLimitError.value)
+        // Built-in slides can also be enabled freely (no hard 6-slide cap, D20)
+        assertTrue(viewModel.setIslamicCalendarSlideEnabled(true))
+        assertTrue(viewModel.setQuranVerseEnabled(true))
+        assertFalse(viewModel.slideLimitError.value)
 
         collectJob.cancel()
     }

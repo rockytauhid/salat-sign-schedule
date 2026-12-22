@@ -36,10 +36,11 @@
     <string name="settings_silent_done">Selesai</string>
 
     <!-- 6-Slide Rotation Limit (SalatSign only) -->
-    <string name="settings_slides_in_rotation">Slide dalam rotasi: %1$d dari %2$d</string>
+    <string name="settings_slides_in_rotation">Slide aktif: %1$d  •  siklus %2$s</string>
     <string name="settings_slides_stored_library">Pengumuman tersimpan: %1$d dari %2$d</string>
-    <string name="settings_slides_limit_refused">Tayangan slide dibatasi hingga 6 slide, termasuk slide bawaan. Nonaktifkan atau hapus slide terlebih dahulu.</string>
-    <string name="settings_slides_over_limit_warning">%1$d slide tidak ditampilkan karena batas 6 slide: %2$s</string>
+    <string name="settings_slides_limit_refused">Penyimpanan pengumuman penuh (maksimal 30 pengumuman). Hapus pengumuman terlebih dahulu.</string>
+    <string name="settings_slides_long_cycle_warning">Rotasi panjang (%1$s) — jamaah mungkin menunggu cukup lama untuk melihat jadwal shalat lagi. Pertimbangkan mempersingkat durasi slide atau menonaktifkan slide lama.</string>
+    <string name="settings_slides_over_limit_warning">%1$d slide tidak ditampilkan: %2$s</string>
     <string name="settings_slides_add_disabled">Tambah Slide Teks (Nonaktif)</string>
     <string name="settings_slides_status_enabled">Aktif</string>
     <string name="settings_slides_status_disabled">Nonaktif</string>
@@ -65,7 +66,7 @@
     <!-- Offline Quran Verse Slide (SalatSign only) -->
     <string name="settings_section_quran_slide">Slide Ayat Al-Qur\'an</string>
     <string name="settings_quran_enable_title">Tampilkan Slide Ayat Al-Qur\'an di Rotasi</string>
-    <string name="settings_quran_enable_desc">Menampilkan satu ayat per siklus dari 63 ayat pilihan offline (menggunakan 1 dari 6 slot).</string>
+    <string name="settings_quran_enable_desc">Menampilkan satu ayat per siklus dari 63 ayat pilihan offline.</string>
     <string name="settings_quran_show_translation_title">Tampilkan Terjemahan</string>
     <string name="settings_quran_show_translation_desc">Tampilkan terjemahan di bawah ayat Arab (nonaktifkan untuk Arab saja).</string>
     <string name="settings_quran_duration_label">Durasi slide</string>

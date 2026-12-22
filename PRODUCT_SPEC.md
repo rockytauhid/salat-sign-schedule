@@ -44,8 +44,8 @@
 1. **White-Label Branding:**
    - Completely strips all app titles, app icons, and watermarks on the live display.
    - Displays user-configured **Mosque Name**, **Mosque Icon/Logo** (loaded from local storage/USB or uploaded via Phone Controller), and optional **Subtitle/Tagline**.
-2. **Configurable Slideshow Loop (6-Slot Rotation Limit, D20):**
-   - Rotates between the Prayer Schedule (`T_schedule`, default 60s) and up to 6 active slides: text announcements (with per-row alignment, font size, and offline `qrc:` QR code rows), image posters, built-in Islamic Calendar, and Offline Quran Verses.
+2. **Configurable Slideshow Loop (Soft Cycle-Length Guidance, D20):**
+   - Rotates between the Prayer Schedule (`T_schedule`, default 60s) and any enabled slides (up to 30 stored announcements plus built-in Islamic Calendar and Offline Quran Verses): text announcements (with per-row alignment, font size, and offline `qrc:` QR code rows), image posters, and slide templates. Shows a non-blocking amber warning when the total loop exceeds 3 minutes (`180s`).
    - Multi-TV groups stay visually aligned via pure offline wall-clock scheduling (`epochSeconds % totalCycleSeconds`, Decision D25).
 3. **Silent Exact-Time Alert Banner & Silent Screen (D19):**
    - When prayer time arrives, pauses slides and displays a 5-minute glowing visual Prayer-Time Alert Banner featuring Surah An-Nisa' 4:103.

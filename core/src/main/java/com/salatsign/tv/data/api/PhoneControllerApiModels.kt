@@ -396,6 +396,7 @@ data class SlidesResponse(
     val configVersion: Long,
     val usedSlots: Int,
     val maxRotationSlides: Int,
+    val recommendedMaxCycleSeconds: Int = 180,
     val slides: List<SlideDto>
 )
 

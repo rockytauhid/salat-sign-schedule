@@ -23,32 +23,50 @@ class SlideBudgetTest {
         )
 
     @Test
-    fun slideBudget_allCombinationsOfBuiltInsAndAnnouncements() {
-        for (builtIns in 0..2) {
-            assertEquals(6 - builtIns, SlideBudget.allowedAnnouncements(builtIns))
-            for (announcements in 0..8) {
-                val used = SlideBudget.usedSlots(announcements, builtIns)
-                assertEquals(announcements + builtIns, used)
-                val expectedCanAdd = (used + 1) <= 6
-                assertEquals(expectedCanAdd, SlideBudget.canEnableOrAddAnnouncement(announcements, builtIns))
-                assertEquals(expectedCanAdd, SlideBudget.canEnableBuiltIn(announcements, builtIns))
-            }
-        }
+    fun usedSlots_sumsEnabledAnnouncementsAndBuiltIns() {
+        assertEquals(0, SlideBudget.usedSlots(0, 0))
+        assertEquals(3, SlideBudget.usedSlots(2, 1))
+        assertEquals(10, SlideBudget.usedSlots(8, 2))
+        assertEquals(2, SlideBudget.usedSlots(-1, 2))
     }
 
     @Test
-    fun enablingBuiltIn_refusedAtLimit_allowedAfterDisablingAnnouncement() {
-        // 6 enabled announcements, 0 built-ins -> cannot enable built-in
-        assertFalse(SlideBudget.canEnableBuiltIn(enabledAnnouncements = 6, enabledBuiltIns = 0))
-        // Disable 1 announcement -> 5 enabled announcements -> can enable 1 built-in
-        assertTrue(SlideBudget.canEnableBuiltIn(enabledAnnouncements = 5, enabledBuiltIns = 0))
-        // With 1 built-in enabled (used = 6) -> cannot enable 2nd built-in or add announcement
-        assertFalse(SlideBudget.canEnableBuiltIn(enabledAnnouncements = 5, enabledBuiltIns = 1))
-        assertFalse(SlideBudget.canEnableOrAddAnnouncement(enabledAnnouncements = 5, enabledBuiltIns = 1))
-        // With both built-ins enabled, max 4 announcements allowed
-        assertEquals(4, SlideBudget.allowedAnnouncements(enabledBuiltIns = 2))
-        assertTrue(SlideBudget.canEnableOrAddAnnouncement(enabledAnnouncements = 3, enabledBuiltIns = 2))
-        assertFalse(SlideBudget.canEnableOrAddAnnouncement(enabledAnnouncements = 4, enabledBuiltIns = 2))
+    fun formatCycleDuration_formatsSecondsAndMinutes() {
+        assertEquals("0s", SlideBudget.formatCycleDuration(0))
+        assertEquals("45s", SlideBudget.formatCycleDuration(45))
+        assertEquals("2m", SlideBudget.formatCycleDuration(120))
+        assertEquals("3m 20s", SlideBudget.formatCycleDuration(200))
+    }
+
+    @Test
+    fun calculateTotalCycleSeconds_respectsReturnToSchedule() {
+        val slides = listOf(
+            RotationSlideItem.Announcement(slide("a1", enabled = true, sortOrder = 1).copy(durationSeconds = 20)),
+            RotationSlideItem.BuiltIn(BuiltInSlideId.ISLAMIC_CALENDAR),
+            RotationSlideItem.BuiltIn(BuiltInSlideId.QURAN_VERSE)
+        )
+        // Normal cycle: 60 + 20 + 15 + 25 (auto Quran) = 120s
+        assertEquals(
+            120,
+            SlideBudget.calculateTotalCycleSeconds(
+                scheduleDurationSeconds = 60,
+                returnToScheduleAfterEachSlide = false,
+                runtimeItems = slides,
+                islamicCalendarDurationSeconds = 15,
+                quranVerseDurationSeconds = 0
+            )
+        )
+        // Return-to-schedule cycle: (60+20) + (60+15) + (60+25) = 240s
+        assertEquals(
+            240,
+            SlideBudget.calculateTotalCycleSeconds(
+                scheduleDurationSeconds = 60,
+                returnToScheduleAfterEachSlide = true,
+                runtimeItems = slides,
+                islamicCalendarDurationSeconds = 15,
+                quranVerseDurationSeconds = 0
+            )
+        )
     }
 
     @Test
@@ -126,7 +144,7 @@ class SlideBudgetTest {
     }
 
     @Test
-    fun emptyBuiltIn_skippedAtRuntime_butStillConsumesItsSlot() {
+    fun emptyBuiltIn_skippedAtRuntime_withoutHidingOtherSlides() {
         val slides = (1..5).map { slide("a$it", enabled = true, sortOrder = it) }
         val builtIns = listOf(
             BuiltInSlideRegistration(BuiltInSlideId.ISLAMIC_CALENDAR, enabled = true, hasContent = false, displayName = "Islamic Calendar"),
@@ -134,30 +152,24 @@ class SlideBudgetTest {
         )
 
         val plan = SlideshowRotationBuilder.build(slides, builtIns)
-        // 5 announcements + 1 Islamic Calendar (empty, skipped at runtime) = 6 slots used; Quran Verse is pushed over limit!
-        assertEquals(6, plan.allocatedCount)
-        assertEquals(5, plan.runtimeItems.size) // Islamic calendar skipped at runtime
-        assertTrue(plan.isOverLimit)
-        assertEquals(1, plan.hiddenBuiltIns.size)
-        assertEquals(BuiltInSlideId.QURAN_VERSE, plan.hiddenBuiltIns[0].id)
+        assertEquals(7, plan.allocatedCount)
+        assertEquals(6, plan.runtimeItems.size) // Islamic calendar skipped at runtime
+        assertFalse(plan.isOverLimit)
+        assertTrue(plan.hiddenBuiltIns.isEmpty())
     }
 
     @Test
-    fun legacyOverLimitData_neverDeletes_usesFirstSixSlotsAndListsHidden() {
-        val slides = (1..8).map { slide("legacy$it", enabled = true, sortOrder = it) }
+    fun moreThanSixEnabledSlides_allIncludedInRotation() {
+        val slides = (1..8).map { slide("slide$it", enabled = true, sortOrder = it) }
         val builtIns = listOf(
             BuiltInSlideRegistration(BuiltInSlideId.ISLAMIC_CALENDAR, enabled = true, hasContent = true, displayName = "Islamic Calendar")
         )
 
         val plan = SlideshowRotationBuilder.build(slides, builtIns)
-        assertEquals(6, plan.allocatedCount)
-        assertEquals(6, plan.runtimeItems.size)
+        assertEquals(9, plan.allocatedCount)
+        assertEquals(9, plan.runtimeItems.size)
         assertEquals(9, plan.totalEnabledCount)
-        assertTrue(plan.isOverLimit)
-        assertEquals(3, plan.hiddenCount)
-        assertEquals(listOf("legacy7", "legacy8"), plan.hiddenAnnouncements.map { it.id })
-        assertEquals(listOf(BuiltInSlideId.ISLAMIC_CALENDAR), plan.hiddenBuiltIns.map { it.id })
-        // Original input list untouched
-        assertEquals(8, slides.size)
+        assertFalse(plan.isOverLimit)
+        assertEquals(0, plan.hiddenCount)
     }
 }

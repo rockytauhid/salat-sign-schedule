@@ -209,9 +209,9 @@ This document tracks test cases that require real Android TV hardware or emulato
 
 ---
 
-## MT-6.2: Islamic Calendar Events & 6-Slide Rotation Limit
+## MT-6.2: Islamic Calendar Events & Slideshow Loop Duration
 
-**Objective:** Verify the navigable Islamic Calendar screen in **SalatSchedule** (`com.salatschedule.tv`), the read-only Islamic Calendar built-in slide in **SalatSign** (`com.salatsign.tv`), and the 6-slide rotation limit across announcements and built-in slides.
+**Objective:** Verify the navigable Islamic Calendar screen in **SalatSchedule** (`com.salatschedule.tv`), the read-only Islamic Calendar built-in slide in **SalatSign** (`com.salatsign.tv`), and uncapped active rotation with the 3-minute soft loop-duration warning (D20).
 
 ### Test Procedure A: SalatSchedule Home Islamic Calendar Screen (Human Tasks C2, C3)
 1. Launch **SalatSchedule** and verify the **"Islamic Calendar"** button appears in the header beside Settings (and the subtle `"Next: …"` summary line appears below the header).
@@ -219,12 +219,12 @@ This document tracks test cases that require real Android TV hardware or emulato
 3. Press Left/Right D-pad to browse ±3 Hijri years -> **Verify:** Clamped at ±3 years with limit notice; **Today** button returns to the current Hijri year.
 4. Open Settings -> **Islamic Calendar Events**, toggle events on/off, and change **Hijri Date Offset** (`-2..+2`) -> **Verify:** Calendar dates shift accurately and match local community dates (`C2`).
 
-### Test Procedure B: SalatSign Islamic Calendar Slide & 6-Slide Budget (Human Task C4)
-1. Launch **SalatSign**, open Admin Settings, and scroll to **Slides in rotation**.
-2. Enable **Islamic Calendar Slide** (`15s` default) -> **Verify:** Counter updates (e.g., `Slides in rotation: 1 of 6 (Islamic calendar)`).
+### Test Procedure B: SalatSign Islamic Calendar Slide & Loop-Duration Warning (Human Task C4)
+1. Launch **SalatSign**, open Admin Settings, and scroll to **Slideshow**.
+2. Enable **Islamic Calendar Slide** (`15s` default) -> **Verify:** Header updates to show active slide count and total loop duration (e.g., `Active slides: 1 • 1m 15s loop`).
 3. Close Settings -> **Verify:** After the Prayer Schedule and any enabled announcement slides, the read-only Islamic Calendar slide appears with at most 6 rows, clear TODAY/NEXT/PAST marks, readable from the back of the hall (`C4`), and no truncated event names.
-4. Disable all 16 Islamic events -> **Verify:** Slide is skipped cleanly at runtime (no blank slide) while still occupying 1 slot until the slide toggle itself is disabled.
-5. Add/enable announcements until reaching 6 total slots -> **Verify:** Trying to add/enable a 7th slot shows the refusal message, while saving as **Disabled** is still allowed up to 30 stored announcements.
+4. Disable all 16 Islamic events -> **Verify:** Slide is skipped cleanly at runtime (no blank slide).
+5. Enable more than 6 slides or increase durations so the total loop exceeds 3 minutes -> **Verify:** All enabled slides are allowed (no refusal error), and both TV Settings and the Phone Controller show a calm amber warning about the long rotation. Stored announcements remain bounded at 30.
 
 ---
 

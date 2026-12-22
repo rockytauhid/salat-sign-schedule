@@ -3134,16 +3134,6 @@ class SalatSignLocalServer(
         }
 
         writeReq.slides?.let { incomingSlides ->
-            val currentSettings = settingsRepository.appSettingsFlow.first()
-            val enabledBuiltIns = BuiltInSlideRegistry.registrationsFor(currentSettings).count { it.enabled }
-            val enabledAnnouncements = incomingSlides.count { it.enabled }
-            if (SlideBudget.usedSlots(enabledAnnouncements, enabledBuiltIns) > SlideBudget.MAX_ROTATION_SLIDES) {
-                return errorResponse(
-                    409, "Conflict",
-                    "slide_limit_reached",
-                    "The slideshow is limited to 6 slides, including built-in slides. Disable or remove a slide first."
-                )
-            }
             val mapped = incomingSlides.mapIndexed { idx, dto ->
                 val slideType = runCatching { SlideType.valueOf(dto.type.uppercase(Locale.ROOT)) }.getOrDefault(SlideType.TEXT)
                 val parsedLines = parseSlideLineDtos(dto.lines)
@@ -3245,26 +3235,6 @@ class SalatSignLocalServer(
         current: AppSettings,
         bumpVersion: Boolean
     ): HttpResponse? {
-        // Enforce 6-slide rotation budget if enabling built-in slides via PATCH
-        val wantCalEnabled = patch.islamicCalendarSlideEnabled
-        val wantQuranEnabled = patch.quranVerseEnabled
-        if (wantCalEnabled == true || wantQuranEnabled == true) {
-            val enabledAnnouncements = contentRepository.slidesFlow.value.slides.count { it.enabled }
-            val nextCal = wantCalEnabled ?: current.islamicCalendarSlideEnabled
-            val nextQuran = wantQuranEnabled ?: current.quranVerseEnabled
-            val nextBuiltIns = (if (nextCal) 1 else 0) + (if (nextQuran) 1 else 0)
-            val currentBuiltIns = (if (current.islamicCalendarSlideEnabled) 1 else 0) + (if (current.quranVerseEnabled) 1 else 0)
-            if (nextBuiltIns > currentBuiltIns &&
-                SlideBudget.usedSlots(enabledAnnouncements, nextBuiltIns) > SlideBudget.MAX_ROTATION_SLIDES
-            ) {
-                return errorResponse(
-                    409, "Conflict",
-                    "slide_limit_reached",
-                    "The slideshow is limited to 6 slides, including built-in slides. Disable or remove a slide first."
-                )
-            }
-        }
-
         if (patch.deviceName != null || patch.roomGroup != null) {
             settingsRepository.setDeviceIdentity(
                 name = patch.deviceName ?: current.deviceName,
@@ -3364,7 +3334,7 @@ class SalatSignLocalServer(
         patch.iqamahMagrib?.let { settingsRepository.setIqamahOffset(Prayer.MAGRIB, it.coerceIn(0, 60)) }
         patch.iqamahIsya?.let { settingsRepository.setIqamahOffset(Prayer.ISYA, it.coerceIn(0, 60)) }
 
-        wantCalEnabled?.let { settingsRepository.setIslamicCalendarSlideEnabled(it) }
+        patch.islamicCalendarSlideEnabled?.let { settingsRepository.setIslamicCalendarSlideEnabled(it) }
         patch.islamicCalendarSlideDurationSeconds?.let {
             settingsRepository.setIslamicCalendarSlideDurationSeconds(it.coerceIn(10, 60))
         }
@@ -3372,7 +3342,7 @@ class SalatSignLocalServer(
             val valid = rawIds.filter { it in IslamicEventDefinitions.byId }.toSet()
             settingsRepository.setEnabledIslamicEventIds(valid)
         }
-        wantQuranEnabled?.let { settingsRepository.setQuranVerseEnabled(it) }
+        patch.quranVerseEnabled?.let { settingsRepository.setQuranVerseEnabled(it) }
         patch.quranShowTranslation?.let { settingsRepository.setQuranShowTranslation(it) }
         patch.quranVerseDurationSeconds?.let {
             settingsRepository.setQuranVerseDurationSeconds(if (it <= 0) 0 else it.coerceIn(10, 60))
@@ -3415,7 +3385,8 @@ class SalatSignLocalServer(
                 revision = container.revision,
                 configVersion = settings.configVersion,
                 usedSlots = SlideBudget.usedSlots(enabledAnnouncements, enabledBuiltIns),
-                maxRotationSlides = SlideBudget.MAX_ROTATION_SLIDES,
+                maxRotationSlides = SlideBudget.MAX_STORED_ANNOUNCEMENTS,
+                recommendedMaxCycleSeconds = SlideBudget.RECOMMENDED_MAX_CYCLE_SECONDS,
                 slides = container.slides.map(::slideToDto)
             ),
             etag = "\"${settings.configVersion}\""
@@ -3473,13 +3444,6 @@ class SalatSignLocalServer(
         val language = settings.appLanguage.takeIf { it != AppLanguage.SYSTEM } ?: AppLanguage.EN
 
         if (existing != null) {
-            if (enabled && !existing.enabled && !SlideBudget.canEnableOrAddAnnouncement(enabledAnnouncements, enabledBuiltIns)) {
-                return errorResponse(
-                    409, "Conflict",
-                    "slide_limit_reached",
-                    "The slideshow is limited to 6 slides, including built-in slides. Disable or remove a slide first."
-                )
-            }
             val updated = SlideTemplateRegistry.buildAnnouncementSlide(
                 slideId = slideId,
                 template = template,
@@ -3519,13 +3483,6 @@ class SalatSignLocalServer(
             }
         }
 
-        if (enabled && !SlideBudget.canEnableOrAddAnnouncement(enabledAnnouncements, enabledBuiltIns)) {
-            return errorResponse(
-                409, "Conflict",
-                "slide_limit_reached",
-                "The slideshow is limited to 6 slides, including built-in slides. Disable or remove a slide first."
-            )
-        }
         val slide = SlideTemplateRegistry.buildAnnouncementSlide(
             slideId = slideId,
             template = template,
@@ -3619,13 +3576,6 @@ class SalatSignLocalServer(
         val enabledAnnouncements = existingSlides.count { it.enabled }
 
         if (existing != null) {
-            if (enabled && !existing.enabled && !SlideBudget.canEnableOrAddAnnouncement(enabledAnnouncements, enabledBuiltIns)) {
-                return errorResponse(
-                    409, "Conflict",
-                    "slide_limit_reached",
-                    "The slideshow is limited to 6 slides, including built-in slides. Disable or remove a slide first."
-                )
-            }
             val duration = (durationRaw ?: existing.durationSeconds).coerceIn(3, 120)
             val textAlign = textAlignRaw?.let { raw ->
                 runCatching { SlideTextAlign.valueOf(raw.uppercase(Locale.ROOT)) }.getOrNull()
@@ -3669,13 +3619,6 @@ class SalatSignLocalServer(
             }
         }
 
-        if (enabled && !SlideBudget.canEnableOrAddAnnouncement(enabledAnnouncements, enabledBuiltIns)) {
-            return errorResponse(
-                409, "Conflict",
-                "slide_limit_reached",
-                "The slideshow is limited to 6 slides, including built-in slides. Disable or remove a slide first."
-            )
-        }
         val duration = (durationRaw ?: 15).coerceIn(3, 120)
         val textAlign = textAlignRaw?.let { raw ->
             runCatching { SlideTextAlign.valueOf(raw.uppercase(Locale.ROOT)) }.getOrNull()
@@ -3764,15 +3707,6 @@ class SalatSignLocalServer(
             }
         }
         val enabled = req.queryParams["enabled"]?.equals("false", ignoreCase = true)?.not() ?: true
-        val enabledBuiltIns = BuiltInSlideRegistry.registrationsFor(settings).count { it.enabled }
-        val enabledAnnouncements = contentRepository.slidesFlow.value.slides.count { it.enabled }
-        if (enabled && !SlideBudget.canEnableOrAddAnnouncement(enabledAnnouncements, enabledBuiltIns)) {
-            return errorResponse(
-                409, "Conflict",
-                "slide_limit_reached",
-                "The slideshow is limited to 6 slides, including built-in slides. Disable or remove a slide first."
-            )
-        }
         val title = req.queryParams["title"]?.takeIf { it.isNotBlank() } ?: "Poster"
         val duration = (req.queryParams["duration"]?.toIntOrNull() ?: 15).coerceIn(3, 120)
         val imported = slideImageImporter.importImage(req.body, ImageTargetType.SLIDE)
@@ -3815,17 +3749,6 @@ class SalatSignLocalServer(
             ?: return errorResponse(404, "Not Found", "not_found", "Slide not found")
         val patch = PhoneControllerJson.decode<PatchSlideRequest>(req.body.toString(StandardCharsets.UTF_8))
         val targetEnabled = patch.enabled ?: current.enabled
-        if (targetEnabled && !current.enabled) {
-            val enabledBuiltIns = BuiltInSlideRegistry.registrationsFor(settings).count { it.enabled }
-            val enabledAnnouncements = contentRepository.slidesFlow.value.slides.count { it.enabled }
-            if (!SlideBudget.canEnableOrAddAnnouncement(enabledAnnouncements, enabledBuiltIns)) {
-                return errorResponse(
-                    409, "Conflict",
-                    "slide_limit_reached",
-                    "The slideshow is limited to 6 slides, including built-in slides. Disable or remove a slide first."
-                )
-            }
-        }
         val targetTitle = patch.title?.trim() ?: current.title
         val hasLinesPatch = patch.lines != null
         val targetLines = if (hasLinesPatch) parseSlideLineDtos(patch.lines) else current.lines

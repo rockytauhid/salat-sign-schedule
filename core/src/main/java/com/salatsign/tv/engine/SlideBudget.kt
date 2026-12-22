@@ -42,27 +42,57 @@ sealed interface RotationSlideItem {
 }
 
 /**
- * Pure-Kotlin 6-slide rotation budget rules shared across TV Settings, Slideshow ViewModel,
- * and Local Phone Controller API (no Android types).
+ * Pure-Kotlin slideshow rotation budget and cycle-duration helpers shared across
+ * TV Settings, Slideshow ViewModel, and Local Phone Controller API (no Android types).
+ *
+ * There is no hard cap on active slides beyond the 30-slide library capacity; instead,
+ * [RECOMMENDED_MAX_CYCLE_SECONDS] drives a soft, non-blocking warning when the full
+ * rotation loop becomes long.
  */
 object SlideBudget {
-    const val MAX_ROTATION_SLIDES: Int = 6
     const val MAX_STORED_ANNOUNCEMENTS: Int = 30
+    const val RECOMMENDED_MAX_CYCLE_SECONDS: Int = 180
 
     fun usedSlots(enabledAnnouncements: Int, enabledBuiltIns: Int): Int {
         return enabledAnnouncements.coerceAtLeast(0) + enabledBuiltIns.coerceAtLeast(0)
     }
 
-    fun canEnableBuiltIn(enabledAnnouncements: Int, enabledBuiltIns: Int): Boolean {
-        return usedSlots(enabledAnnouncements, enabledBuiltIns) + 1 <= MAX_ROTATION_SLIDES
+    fun calculateTotalCycleSeconds(
+        scheduleDurationSeconds: Int,
+        returnToScheduleAfterEachSlide: Boolean,
+        runtimeItems: List<RotationSlideItem>,
+        islamicCalendarDurationSeconds: Int,
+        quranVerseDurationSeconds: Int
+    ): Int {
+        val effectiveQuranSeconds = WallClockSlideshowScheduler.resolveQuranSlotDurationSeconds(
+            quranVerseDurationSeconds
+        )
+        val slideSlots = runtimeItems.map { item ->
+            val duration = when (item) {
+                is RotationSlideItem.Announcement -> item.slide.durationSeconds.coerceAtLeast(1)
+                is RotationSlideItem.BuiltIn -> when (item.id) {
+                    BuiltInSlideId.ISLAMIC_CALENDAR -> islamicCalendarDurationSeconds.coerceAtLeast(1)
+                    BuiltInSlideId.QURAN_VERSE -> effectiveQuranSeconds
+                }
+            }
+            WallClockSlot(slotId = item.slotKey, durationSeconds = duration)
+        }
+        return WallClockSlideshowScheduler.buildSlots(
+            scheduleDurationSeconds = scheduleDurationSeconds,
+            slideSlots = slideSlots,
+            returnToScheduleAfterEachSlide = returnToScheduleAfterEachSlide
+        ).sumOf { it.durationSeconds }
     }
 
-    fun canEnableOrAddAnnouncement(enabledAnnouncements: Int, enabledBuiltIns: Int): Boolean {
-        return usedSlots(enabledAnnouncements, enabledBuiltIns) + 1 <= MAX_ROTATION_SLIDES
-    }
-
-    fun allowedAnnouncements(enabledBuiltIns: Int): Int {
-        return (MAX_ROTATION_SLIDES - enabledBuiltIns.coerceAtLeast(0)).coerceAtLeast(0)
+    fun formatCycleDuration(totalSeconds: Int): String {
+        val safe = totalSeconds.coerceAtLeast(0)
+        val minutes = safe / 60
+        val seconds = safe % 60
+        return when {
+            minutes == 0 -> "${seconds}s"
+            seconds == 0 -> "${minutes}m"
+            else -> "${minutes}m ${seconds}s"
+        }
     }
 }
 
@@ -83,12 +113,11 @@ data class SlideshowRotationPlan(
 }
 
 /**
- * Single source of truth for SalatSign slideshow rotation order and the 6-slide cap:
+ * Single source of truth for SalatSign slideshow rotation order:
  * Prayer schedule screen (outside this list) -> enabled announcements (by sortOrder)
  * -> enabled built-in slides in registration order (Islamic Calendar, then Quran Verse).
  *
- * Legacy installs with > 6 enabled slides are never deleted; only the first 6 slots run,
- * and excess items are reported in [SlideshowRotationPlan.hiddenAnnouncements] / [SlideshowRotationPlan.hiddenBuiltIns].
+ * All enabled slides are included in the rotation (no hard active-slide cap).
  */
 object SlideshowRotationBuilder {
 
@@ -139,24 +168,17 @@ object SlideshowRotationBuilder {
         var slotsUsed = 0
 
         for (candidate in orderedCandidates) {
-            if (slotsUsed < SlideBudget.MAX_ROTATION_SLIDES) {
-                slotsUsed++
-                when (candidate) {
-                    is Candidate.Ann -> {
-                        runtimeItems.add(RotationSlideItem.Announcement(candidate.slide))
-                    }
-
-                    is Candidate.Bi -> {
-                        // Built-in occupies 1 slot while enabled; skip at runtime if it has nothing to show
-                        if (candidate.reg.hasContent) {
-                            runtimeItems.add(RotationSlideItem.BuiltIn(candidate.reg.id))
-                        }
-                    }
+            slotsUsed++
+            when (candidate) {
+                is Candidate.Ann -> {
+                    runtimeItems.add(RotationSlideItem.Announcement(candidate.slide))
                 }
-            } else {
-                when (candidate) {
-                    is Candidate.Ann -> hiddenAnnouncements.add(candidate.slide)
-                    is Candidate.Bi -> hiddenBuiltIns.add(candidate.reg)
+
+                is Candidate.Bi -> {
+                    // Built-in occupies 1 active slot while enabled; skip at runtime if it has nothing to show
+                    if (candidate.reg.hasContent) {
+                        runtimeItems.add(RotationSlideItem.BuiltIn(candidate.reg.id))
+                    }
                 }
             }
         }

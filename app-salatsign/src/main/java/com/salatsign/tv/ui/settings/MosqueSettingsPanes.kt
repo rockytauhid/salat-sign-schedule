@@ -694,10 +694,16 @@ fun MosqueSlideshowPane(
 
     val builtIns = BuiltInSlideRegistry.registrationsFor(settings)
     val rotationPlan = SlideshowRotationBuilder.build(slides, builtIns, settings.slideRotationOrder)
-    val canAddEnabledSlide = SlideBudget.canEnableOrAddAnnouncement(
-        enabledAnnouncements = rotationPlan.enabledAnnouncementCount,
-        enabledBuiltIns = rotationPlan.enabledBuiltInCount
+    val canAddEnabledSlide = true
+    val totalCycleSeconds = SlideBudget.calculateTotalCycleSeconds(
+        scheduleDurationSeconds = settings.scheduleDurationSeconds,
+        returnToScheduleAfterEachSlide = settings.returnToScheduleAfterEachSlide,
+        runtimeItems = rotationPlan.runtimeItems,
+        islamicCalendarDurationSeconds = settings.islamicCalendarSlideDurationSeconds,
+        quranVerseDurationSeconds = settings.quranVerseDurationSeconds
     )
+    val totalCycleLabel = SlideBudget.formatCycleDuration(totalCycleSeconds)
+    val isLongCycle = totalCycleSeconds > SlideBudget.RECOMMENDED_MAX_CYCLE_SECONDS
 
     val addImageFocusRequester = remember { FocusRequester() }
     val slideActionShape = RoundedCornerShape(8.dp)
@@ -717,7 +723,7 @@ fun MosqueSlideshowPane(
                 text = stringResource(
                     AppR.string.settings_slides_in_rotation,
                     rotationPlan.allocatedCount,
-                    SlideBudget.MAX_ROTATION_SLIDES
+                    totalCycleLabel
                 ),
                 style = TvTypography.CardTitle.copy(color = colorScheme.secondary)
             )
@@ -785,9 +791,7 @@ fun MosqueSlideshowPane(
         }
     }
 
-    if (rotationPlan.isOverLimit) {
-        val hiddenNames = (rotationPlan.hiddenAnnouncements.map { it.title.ifBlank { "(Untitled)" } } +
-            rotationPlan.hiddenBuiltIns.map { it.displayName }).joinToString(", ")
+    if (isLongCycle) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -796,7 +800,7 @@ fun MosqueSlideshowPane(
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             Text(
-                text = stringResource(AppR.string.settings_slides_over_limit_warning, rotationPlan.hiddenCount, hiddenNames),
+                text = stringResource(AppR.string.settings_slides_long_cycle_warning, totalCycleLabel),
                 style = TvTypography.BodyLabel.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
             )
         }

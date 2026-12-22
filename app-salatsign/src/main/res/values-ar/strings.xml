@@ -36,10 +36,11 @@
     <string name="settings_silent_done">تم</string>
 
     <!-- 6-Slide Rotation Limit (SalatSign only) -->
-    <string name="settings_slides_in_rotation">الشرائح في العرض: %1$d من %2$d</string>
+    <string name="settings_slides_in_rotation">الشرائح النشطة: %1$d  •  دورة %2$s</string>
     <string name="settings_slides_stored_library">الإعلانات المحفوظة: %1$d من %2$d</string>
-    <string name="settings_slides_limit_refused">العرض محدود بـ 6 شرائح، بما في ذلك الشرائح المدمجة. عطل أو احذف شريحة أولاً.</string>
-    <string name="settings_slides_over_limit_warning">%1$d شريحة غير معروضة بسبب حد 6 شرائح: %2$s</string>
+    <string name="settings_slides_limit_refused">مكتبة الإعلانات ممتلئة (الحد الأقصى 30 إعلاناً). احذف إعلاناً أولاً.</string>
+    <string name="settings_slides_long_cycle_warning">دورة عرض طويلة (%1$s) — قد ينتظر المصلون وقتاً طويلاً لرؤية أوقات الصلاة مجدداً. يُنصح بتقصير مدة الشرائح أو إيقاف الشرائح القديمة.</string>
+    <string name="settings_slides_over_limit_warning">%1$d شريحة غير معروضة: %2$s</string>
     <string name="settings_slides_add_disabled">إضافة شريحة نصية (معطلة)</string>
     <string name="settings_slides_status_enabled">نشط</string>
     <string name="settings_slides_status_disabled">معطل</string>
@@ -65,7 +66,7 @@
     <!-- Offline Quran Verse Slide (SalatSign only) -->
     <string name="settings_section_quran_slide">شريحة الآية القرآنية</string>
     <string name="settings_quran_enable_title">عرض شريحة الآية القرآنية في الدورة</string>
-    <string name="settings_quran_enable_desc">يعرض آية واحدة في كل دورة من 63 آية مختارة بدون إنترنت (تستخدم خانة واحدة من 6).</string>
+    <string name="settings_quran_enable_desc">يعرض آية واحدة في كل دورة من 63 آية مختارة بدون إنترنت.</string>
     <string name="settings_quran_show_translation_title">عرض الترجمة</string>
     <string name="settings_quran_show_translation_desc">عرض الترجمة أسفل الآية العربية (عطلها للعرض بالعربية فقط).</string>
     <string name="settings_quran_duration_label">مدة الشريحة</string>

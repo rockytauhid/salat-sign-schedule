@@ -770,11 +770,7 @@ async function loadAll() {
   const sl = await api('/api/v1/slides');
   if (sl.ok) {
     cachedSlides = sl.data.slides || [];
-    const used = sl.data.usedSlots ?? 0;
-    const max = sl.data.maxRotationSlides ?? 6;
-    const b = document.getElementById('slideBudgetBadge');
-    b.textContent = used + ' / ' + max + ' active';
-    b.className = 'pill ' + (used >= max ? 'warn' : 'idle');
+    window.__recommendedMaxCycleSeconds = sl.data.recommendedMaxCycleSeconds || 180;
     renderSlides(cachedSlides);
     renderRotationOrder(cachedSlides, window.__cachedSettings || {});
   }
@@ -1050,30 +1046,44 @@ async function setSchedDur(sec) {
   showMsg(res.ok ? 'Schedule duration set to ' + sec + 's.' : (res.data.message || 'Save failed.'), res.ok);
 }
 
+function formatCycleDuration(totalSeconds) {
+  const safe = Math.max(0, Math.round(totalSeconds || 0));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  if (m === 0) return s + 's';
+  if (s === 0) return m + 'm';
+  return m + 'm ' + s + 's';
+}
+
 function buildOrderedActiveRotation(slides, settings) {
   const candidates = [];
   (slides || []).filter(s => s.enabled).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).forEach(s => {
+    const dur = Math.max(1, Number(s.durationSeconds) || 15);
     candidates.push({
       slotKey: 'announcement:' + s.id,
       tag: s.type === 'IMAGE' ? 'IMG' : 'TXT',
       title: s.title || '(Untitled)',
-      durationText: (s.durationSeconds || 15) + 's'
+      durationSeconds: dur,
+      durationText: dur + 's'
     });
   });
   if (settings.islamicCalendarSlideEnabled) {
+    const dur = Math.max(1, Number(settings.islamicCalendarSlideDurationSeconds) || 20);
     candidates.push({
       slotKey: 'builtin:ISLAMIC_CALENDAR',
       tag: 'CAL',
       title: 'Islamic Calendar',
-      durationText: (settings.islamicCalendarSlideDurationSeconds || 20) + 's'
+      durationSeconds: dur,
+      durationText: dur + 's'
     });
   }
   if (settings.quranVerseEnabled) {
-    const qDur = (settings.quranVerseDurationSeconds || 0) <= 0 ? 25 : settings.quranVerseDurationSeconds;
+    const qDur = (settings.quranVerseDurationSeconds || 0) <= 0 ? 25 : Math.min(90, Math.max(10, Number(settings.quranVerseDurationSeconds) || 25));
     candidates.push({
       slotKey: 'builtin:QURAN_VERSE',
       tag: 'QUR',
       title: 'Quran Verse',
+      durationSeconds: qDur,
       durationText: qDur + 's'
     });
   }
@@ -1087,7 +1097,7 @@ function buildOrderedActiveRotation(slides, settings) {
       return ra - rb;
     });
   }
-  return candidates.slice(0, 6);
+  return candidates;
 }
 
 const UP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg>';
@@ -1098,8 +1108,34 @@ function renderRotationOrder(slides, settings) {
   const list = document.getElementById('rotationOrderList');
   const preview = document.getElementById('cyclePreview');
   if (!list) return;
-  const schedDur = settings.scheduleDurationSeconds || 60;
+  const schedDur = Math.max(10, Number(settings.scheduleDurationSeconds) || 60);
   const active = buildOrderedActiveRotation(slides, settings);
+
+  let totalCycleSeconds = schedDur;
+  if (active.length === 1) {
+    totalCycleSeconds = schedDur + active[0].durationSeconds;
+  } else if (active.length >= 2) {
+    if (settings.returnToScheduleAfterEachSlide) {
+      totalCycleSeconds = active.reduce((sum, item) => sum + schedDur + item.durationSeconds, 0);
+    } else {
+      totalCycleSeconds = schedDur + active.reduce((sum, item) => sum + item.durationSeconds, 0);
+    }
+  }
+  const loopLabel = formatCycleDuration(totalCycleSeconds);
+  const recMax = window.__recommendedMaxCycleSeconds || 180;
+  const isLongCycle = totalCycleSeconds > recMax;
+  const badge = document.getElementById('slideBudgetBadge');
+  if (badge) {
+    badge.textContent = active.length + ' active · ' + loopLabel + ' loop';
+    badge.className = 'pill ' + (isLongCycle ? 'warn' : 'idle');
+  }
+  const warnEl = document.getElementById('longCycleWarning');
+  if (warnEl) {
+    warnEl.classList.toggle('hidden', !isLongCycle);
+    warnEl.textContent = isLongCycle
+      ? 'Long rotation (' + loopLabel + ') — worshipers may wait a while to see prayer times again. Consider shortening slide durations or pausing older slides.'
+      : '';
+  }
 
   if (preview) {
     const schedToken = 'Schedule (' + schedDur + 's)';

@@ -216,14 +216,6 @@ class MosqueSettingsViewModel(
     fun toggleSlideEnabled(slideId: String): Boolean {
         val current = contentRepository.slidesFlow.value.slides.firstOrNull { it.id == slideId } ?: return false
         val targetEnabled = !current.enabled
-        if (targetEnabled && !SlideBudget.canEnableOrAddAnnouncement(
-                enabledAnnouncements = currentEnabledAnnouncementCount(),
-                enabledBuiltIns = currentEnabledBuiltInCount()
-            )
-        ) {
-            _slideLimitError.value = true
-            return false
-        }
         _slideLimitError.value = false
         viewModelScope.launch { contentRepository.updateSlide(current.copy(enabled = targetEnabled)) }
         return true
@@ -237,14 +229,6 @@ class MosqueSettingsViewModel(
         textAlign: SlideTextAlign = SlideTextAlign.CENTER,
         lines: List<com.salatsign.tv.data.model.SlideTextLine> = emptyList()
     ): Boolean {
-        if (enabled && !SlideBudget.canEnableOrAddAnnouncement(
-                enabledAnnouncements = currentEnabledAnnouncementCount(),
-                enabledBuiltIns = currentEnabledBuiltInCount()
-            )
-        ) {
-            _slideLimitError.value = true
-            return false
-        }
         _slideLimitError.value = false
         viewModelScope.launch {
             val nextOrder = (contentRepository.slidesFlow.value.slides.maxOfOrNull { it.sortOrder } ?: -1) + 1
@@ -271,17 +255,7 @@ class MosqueSettingsViewModel(
         enabled: Boolean = true
     ): Boolean {
         val template = com.salatsign.tv.ui.templates.SlideTemplateRegistry.findById(templateId) ?: return false
-        val effectiveEnabled = if (enabled && !SlideBudget.canEnableOrAddAnnouncement(
-                enabledAnnouncements = currentEnabledAnnouncementCount(),
-                enabledBuiltIns = currentEnabledBuiltInCount()
-            )
-        ) {
-            _slideLimitError.value = true
-            false
-        } else {
-            _slideLimitError.value = false
-            enabled
-        }
+        _slideLimitError.value = false
         viewModelScope.launch {
             val nextOrder = (contentRepository.slidesFlow.value.slides.maxOfOrNull { it.sortOrder } ?: -1) + 1
             contentRepository.addSlide(
@@ -290,13 +264,13 @@ class MosqueSettingsViewModel(
                     template = template,
                     rawData = templateData,
                     durationSeconds = durationSeconds,
-                    enabled = effectiveEnabled,
+                    enabled = enabled,
                     sortOrder = nextOrder,
                     language = settings.value.appLanguage.takeIf { it != AppLanguage.SYSTEM } ?: AppLanguage.EN
                 )
             )
         }
-        return effectiveEnabled
+        return enabled
     }
 
     fun updateTemplateSlide(
@@ -321,17 +295,7 @@ class MosqueSettingsViewModel(
     }
 
     fun addImageSlide(title: String, imageFile: String, durationSeconds: Int, enabled: Boolean = true): Boolean {
-        val effectiveEnabled = if (enabled && !SlideBudget.canEnableOrAddAnnouncement(
-                enabledAnnouncements = currentEnabledAnnouncementCount(),
-                enabledBuiltIns = currentEnabledBuiltInCount()
-            )
-        ) {
-            _slideLimitError.value = true
-            false
-        } else {
-            _slideLimitError.value = false
-            enabled
-        }
+        _slideLimitError.value = false
         viewModelScope.launch {
             val nextOrder = (contentRepository.slidesFlow.value.slides.maxOfOrNull { it.sortOrder } ?: -1) + 1
             val slide = AnnouncementSlide(
@@ -340,12 +304,12 @@ class MosqueSettingsViewModel(
                 title = title,
                 imageFile = imageFile,
                 durationSeconds = durationSeconds.coerceIn(3, 120),
-                enabled = effectiveEnabled,
+                enabled = enabled,
                 sortOrder = nextOrder
             )
             contentRepository.addSlide(slide)
         }
-        return effectiveEnabled
+        return enabled
     }
 
     fun updateSlide(slide: AnnouncementSlide) {
@@ -436,16 +400,6 @@ class MosqueSettingsViewModel(
     }
 
     fun setIslamicCalendarSlideEnabled(enabled: Boolean): Boolean {
-        if (enabled && !settings.value.islamicCalendarSlideEnabled) {
-            if (!SlideBudget.canEnableBuiltIn(
-                    enabledAnnouncements = currentEnabledAnnouncementCount(),
-                    enabledBuiltIns = currentEnabledBuiltInCount()
-                )
-            ) {
-                _slideLimitError.value = true
-                return false
-            }
-        }
         _slideLimitError.value = false
         viewModelScope.launch { repository.setIslamicCalendarSlideEnabled(enabled) }
         return true
@@ -462,16 +416,6 @@ class MosqueSettingsViewModel(
     }
 
     fun setQuranVerseEnabled(enabled: Boolean): Boolean {
-        if (enabled && !settings.value.quranVerseEnabled) {
-            if (!SlideBudget.canEnableBuiltIn(
-                    enabledAnnouncements = currentEnabledAnnouncementCount(),
-                    enabledBuiltIns = currentEnabledBuiltInCount()
-                )
-            ) {
-                _slideLimitError.value = true
-                return false
-            }
-        }
         _slideLimitError.value = false
         viewModelScope.launch { repository.setQuranVerseEnabled(enabled) }
         return true

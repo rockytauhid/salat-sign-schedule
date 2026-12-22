@@ -38,10 +38,11 @@
     <string name="settings_silent_done">Done</string>
 
     <!-- 6-Slide Rotation Limit (SalatSign only) -->
-    <string name="settings_slides_in_rotation">Slides in rotation: %1$d of %2$d</string>
+    <string name="settings_slides_in_rotation">Active slides: %1$d  •  %2$s loop</string>
     <string name="settings_slides_stored_library">Stored announcements: %1$d of %2$d</string>
-    <string name="settings_slides_limit_refused">The slideshow is limited to 6 slides, including built-in slides. Disable or remove a slide first.</string>
-    <string name="settings_slides_over_limit_warning">%1$d slide(s) are not shown because of the 6-slide limit: %2$s</string>
+    <string name="settings_slides_limit_refused">The slideshow library is full (30 announcements max). Remove an announcement first.</string>
+    <string name="settings_slides_long_cycle_warning">Long rotation (%1$s) — worshipers may wait a while to see prayer times again. Consider shortening slide durations or pausing older slides.</string>
+    <string name="settings_slides_over_limit_warning">%1$d slide(s) are not shown: %2$s</string>
     <string name="settings_slides_add_disabled">Add Text Slide (Disabled)</string>
     <string name="settings_slides_status_enabled">Active</string>
     <string name="settings_slides_status_disabled">Disabled</string>
@@ -67,7 +68,7 @@
     <!-- Offline Quran Verse Slide (SalatSign only) -->
     <string name="settings_section_quran_slide">Quran Verse Slide</string>
     <string name="settings_quran_enable_title">Show Quran Verse Slide in Rotation</string>
-    <string name="settings_quran_enable_desc">Displays one verse per cycle from 63 curated offline verses (uses 1 of 6 slots).</string>
+    <string name="settings_quran_enable_desc">Displays one verse per cycle from 63 curated offline verses.</string>
     <string name="settings_quran_show_translation_title">Show Translation</string>
     <string name="settings_quran_show_translation_desc">Show translation below the Arabic verse (disable for Arabic only).</string>
     <string name="settings_quran_duration_label">Slide duration</string>

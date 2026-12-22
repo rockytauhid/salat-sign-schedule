@@ -179,6 +179,14 @@ fun MosqueSettingsScreen(
         if (dailyOn > 0) append(" • $dailyOn daily")
     }
 
+    val slideshowCycleSeconds = SlideBudget.calculateTotalCycleSeconds(
+        scheduleDurationSeconds = settings.scheduleDurationSeconds,
+        returnToScheduleAfterEachSlide = settings.returnToScheduleAfterEachSlide,
+        runtimeItems = rotationPlan.runtimeItems,
+        islamicCalendarDurationSeconds = settings.islamicCalendarSlideDurationSeconds,
+        quranVerseDurationSeconds = settings.quranVerseDurationSeconds
+    )
+
     val categories = listOf(
         SettingsHubCategory(
             id = MosqueSettingsCategoryIds.DISPLAY,
@@ -207,8 +215,9 @@ fun MosqueSettingsScreen(
         SettingsHubCategory(
             id = MosqueSettingsCategoryIds.SLIDESHOW,
             title = stringResource(R.string.settings_hub_cat_slideshow),
-            subtitle = "${rotationPlan.allocatedCount}/${SlideBudget.MAX_ROTATION_SLIDES} active • ${settings.scheduleDurationSeconds}s",
-            icon = Icons.Default.Slideshow
+            subtitle = "${rotationPlan.allocatedCount} active • ${SlideBudget.formatCycleDuration(slideshowCycleSeconds)} loop",
+            icon = Icons.Default.Slideshow,
+            badgeWarning = slideshowCycleSeconds > SlideBudget.RECOMMENDED_MAX_CYCLE_SECONDS
         ),
         SettingsHubCategory(
             id = MosqueSettingsCategoryIds.SILENT,
