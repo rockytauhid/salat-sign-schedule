@@ -57,6 +57,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -233,10 +234,14 @@ fun MosqueSignageScreen(
                 )
                 Text(
                     text = when {
-                        okHoldSecondsRemaining > 0 -> stringResource(R.string.mosque_hold_ok_countdown, okHoldSecondsRemaining)
-                        backHoldSecondsRemaining > 0 -> stringResource(R.string.mosque_hold_back_countdown, backHoldSecondsRemaining)
-                        showExitHint -> stringResource(R.string.mosque_hold_back_exit_toast)
-                        else -> stringResource(R.string.mosque_hold_ok_toast)
+                        okHoldSecondsRemaining > 0 ->
+                            pluralStringResource(R.plurals.mosque_hold_ok_toast, okHoldSecondsRemaining, okHoldSecondsRemaining)
+                        backHoldSecondsRemaining > 0 ->
+                            pluralStringResource(R.plurals.mosque_hold_back_exit_toast, backHoldSecondsRemaining, backHoldSecondsRemaining)
+                        showExitHint ->
+                            pluralStringResource(R.plurals.mosque_hold_back_exit_toast, 3, 3)
+                        else ->
+                            pluralStringResource(R.plurals.mosque_hold_ok_toast, 3, 3)
                     },
                     style = TvTypography.BodyLabel.copy(
                         fontSize = 16.sp,

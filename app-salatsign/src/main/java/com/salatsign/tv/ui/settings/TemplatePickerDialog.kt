@@ -101,7 +101,8 @@ fun TemplatePickerDialog(
                     Column(
                         modifier = Modifier
                             .weight(0.45f)
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         templates.forEachIndexed { index, template ->

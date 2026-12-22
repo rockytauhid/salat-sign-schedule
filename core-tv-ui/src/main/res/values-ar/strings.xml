@@ -95,10 +95,18 @@
     <string name="mosque_name_placeholder">مثال: المركز الإسلامي</string>
     <string name="mosque_name_required_error">يرجى إدخال اسم المسجد قبل المتابعة.</string>
     <string name="mosque_default_subtitle">استووا وتراصوا</string>
-    <string name="mosque_hold_ok_toast">اضغط مطولاً على موافق لمدة 3 ثوانٍ أو اضغط على القائمة لفتح الإعدادات</string>
-    <string name="mosque_hold_back_exit_toast">اضغط مطولاً على زر الرجوع لمدة 3 ثوانٍ للخروج</string>
-    <string name="mosque_hold_ok_countdown">فتح الإعدادات خلال %1$dث…</string>
-    <string name="mosque_hold_back_countdown">الخروج خلال %1$dث…</string>
+    <plurals name="mosque_hold_ok_toast">
+        <item quantity="one">اضغط مطولاً على موافق لمدة ثانية واحدة أو اضغط على القائمة لفتح الإعدادات</item>
+        <item quantity="two">اضغط مطولاً على موافق لمدة ثانيتين أو اضغط على القائمة لفتح الإعدادات</item>
+        <item quantity="few">اضغط مطولاً على موافق لمدة %1$d ثوانٍ أو اضغط على القائمة لفتح الإعدادات</item>
+        <item quantity="other">اضغط مطولاً على موافق لمدة %1$d ثانية أو اضغط على القائمة لفتح الإعدادات</item>
+    </plurals>
+    <plurals name="mosque_hold_back_exit_toast">
+        <item quantity="one">اضغط مطولاً على زر الرجوع لمدة ثانية واحدة للخروج</item>
+        <item quantity="two">اضغط مطولاً على زر الرجوع لمدة ثانيتين للخروج</item>
+        <item quantity="few">اضغط مطولاً على زر الرجوع لمدة %1$d ثوانٍ للخروج</item>
+        <item quantity="other">اضغط مطولاً على زر الرجوع لمدة %1$d ثانية للخروج</item>
+    </plurals>
 
     <!-- Notifications & Services -->
     <string name="notif_channel_adhan_name">تشغيل الأذان</string>

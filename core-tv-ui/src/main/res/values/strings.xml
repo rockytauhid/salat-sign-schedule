@@ -96,10 +96,14 @@
     <string name="mosque_name_placeholder">e.g., Canberra Islamic Centre</string>
     <string name="mosque_name_required_error">Please enter your mosque name before continuing.</string>
     <string name="mosque_default_subtitle">Straighten and close the prayer rows</string>
-    <string name="mosque_hold_ok_toast">Hold OK for 3 seconds or press Menu to open Admin Settings</string>
-    <string name="mosque_hold_back_exit_toast">Hold Back for 3 seconds to exit</string>
-    <string name="mosque_hold_ok_countdown">Opening Admin Settings in %1$ds…</string>
-    <string name="mosque_hold_back_countdown">Exiting in %1$ds…</string>
+    <plurals name="mosque_hold_ok_toast">
+        <item quantity="one">Hold OK for %1$d second or press Menu to open Admin Settings</item>
+        <item quantity="other">Hold OK for %1$d seconds or press Menu to open Admin Settings</item>
+    </plurals>
+    <plurals name="mosque_hold_back_exit_toast">
+        <item quantity="one">Hold Back for %1$d second to exit</item>
+        <item quantity="other">Hold Back for %1$d seconds to exit</item>
+    </plurals>
 
     <!-- Notifications & Services -->
     <string name="notif_channel_adhan_name">Adhan Playback</string>
