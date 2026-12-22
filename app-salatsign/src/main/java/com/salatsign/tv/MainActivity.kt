@@ -303,7 +303,7 @@ private fun SalatSignMainContent(
     when {
         !isSettingsLoaded -> {
             com.salatsign.tv.ui.common.AppLaunchLoadingScreen(
-                appIconRes = com.salatsign.tv.R.mipmap.ic_launcher
+                appIconRes = com.salatsign.tv.R.drawable.ic_launcher_foreground
             )
         }
 

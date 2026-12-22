@@ -201,7 +201,7 @@ private fun SalatScheduleMainContent(
         when {
             !isSettingsLoaded -> {
                 com.salatsign.tv.ui.common.AppLaunchLoadingScreen(
-                    appIconRes = com.salatschedule.tv.R.mipmap.ic_launcher
+                    appIconRes = com.salatschedule.tv.R.drawable.ic_launcher_foreground
                 )
             }
 
