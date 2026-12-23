@@ -600,6 +600,7 @@ fun MosqueSettingsScreen(
                     onChangeAdminPin(newPin)
                     showChangePinDialog = false
                 },
+                onUserInteraction = recordInteraction,
                 onDismiss = { showChangePinDialog = false }
             )
         }

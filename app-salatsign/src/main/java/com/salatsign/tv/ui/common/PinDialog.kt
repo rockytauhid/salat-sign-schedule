@@ -34,9 +34,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,8 +99,17 @@ fun PinDialog(
     onPinFailure: (newFailedAttempts: Int, lockedUntilEpochMillis: Long) -> Unit = { _, _ -> },
     onPinSuccess: () -> Unit = {},
     onUpgradePinHash: (String) -> Unit = {},
+    onUserInteraction: () -> Unit = {},
+    inactivityTimeoutMillis: Long = 60_000L,
     onDismiss: () -> Unit
 ) {
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val currentOnUserInteraction by rememberUpdatedState(onUserInteraction)
+    var lastInteractionTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val recordInteraction = {
+        lastInteractionTime = System.currentTimeMillis()
+        currentOnUserInteraction()
+    }
     val resources = LocalResources.current
     val colorScheme = MaterialTheme.colorScheme
     val keypadFocusRequesters = remember { List(12) { FocusRequester() } }
@@ -136,12 +147,20 @@ fun PinDialog(
         }
     }
 
+    LaunchedEffect(lastInteractionTime, isVerifying, inactivityTimeoutMillis) {
+        if (inactivityTimeoutMillis > 0L && !isVerifying) {
+            delay(inactivityTimeoutMillis)
+            currentOnDismiss()
+        }
+    }
+
     LaunchedEffect(Unit) {
         val target = if (lockoutSeconds > 0) cancelFocusRequester else keypadFocusRequesters[0]
         runCatching { target.requestFocus() }
     }
 
     fun submitPin() {
+        recordInteraction()
         if (isResetRequired || lockoutSeconds > 0 || isVerifying) return
 
         if (!PinHasher.validatePinFormat(enteredPin)) {
@@ -244,6 +263,7 @@ fun PinDialog(
     }
 
     fun handleDigitInput(char: Char) {
+        recordInteraction()
         if (lockoutSeconds > 0 || isVerifying) return
         if (enteredPin.length < PinHasher.MAX_PIN_LENGTH) {
             enteredPin += char
@@ -253,6 +273,7 @@ fun PinDialog(
     }
 
     fun handleDelete() {
+        recordInteraction()
         if (lockoutSeconds > 0 || isVerifying) return
         if (enteredPin.isNotEmpty()) {
             enteredPin = enteredPin.dropLast(1)
@@ -288,6 +309,7 @@ fun PinDialog(
                             if (event.nativeKeyEvent.repeatCount > 0 && event.key !in pressedConfirmKeys) {
                                 true
                             } else {
+                                recordInteraction()
                                 pressedConfirmKeys = pressedConfirmKeys + event.key
                                 false
                             }
@@ -310,6 +332,7 @@ fun PinDialog(
                 }
 
                 if (event.type == KeyEventType.KeyDown) {
+                    recordInteraction()
                     when (event.key) {
                         Key.Zero, Key.NumPad0 -> { handleDigitInput('0'); true }
 
