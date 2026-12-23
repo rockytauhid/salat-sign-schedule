@@ -751,7 +751,7 @@ class SalatSignLocalServerTest {
     }
 
     @Test
-    fun slideBudget_refusesSeventhEnabledSlide_allowsDisabledAndReEnableAfterDisable() = runBlocking {
+    fun slideBudget_allowsSeventhEnabledSlide_andReportsLibraryCapacityAndSoftCycleLimit() = runBlocking {
         val (server, _, contentRepo) = createServer()
         val session = authenticate(server)
 
@@ -766,32 +766,32 @@ class SalatSignLocalServerTest {
             }
         }
 
-        // 7th enabled slide is refused with 409 Conflict
-        assertEquals(
-            409,
-            server.handleRequest(
-                signedReq(session, "POST", "/api/v1/slides/text", """{"title":"S7","body":"B7","enabled":true}""".toByteArray())
-            ).statusCode
+        // 7th enabled slide is now allowed (no hard 6-slide cap; soft cycle warning applies instead)
+        val seventh = server.handleRequest(
+            signedReq(session, "POST", "/api/v1/slides/text", """{"title":"S7","body":"B7","enabled":true}""".toByteArray())
         )
-
-        // 7th slide saved as disabled is allowed
-        val seventhDisabled = server.handleRequest(
-            signedReq(session, "POST", "/api/v1/slides/text", """{"title":"S7","body":"B7","enabled":false}""".toByteArray())
-        )
-        assertEquals(201, seventhDisabled.statusCode)
-        val seventhId = PhoneControllerJson.decode<CreateSlideResponse>(seventhDisabled.body.toString(StandardCharsets.UTF_8)).id
+        assertEquals(201, seventh.statusCode)
+        val seventhId = PhoneControllerJson.decode<CreateSlideResponse>(seventh.body.toString(StandardCharsets.UTF_8)).id
         assertEquals(7, contentRepo.slidesFlow.value.slides.size)
 
-        // Trying to enable 7th while 6 are enabled -> refused (409)
-        assertEquals(
-            409,
-            server.handleRequest(signedReq(session, "PATCH", "/api/v1/slides/$seventhId", """{"enabled":true}""".toByteArray())).statusCode
+        // GET /api/v1/slides reports library capacity and recommended max cycle seconds
+        val listResp = server.handleRequest(signedReq(session, "GET", "/api/v1/slides"))
+        assertEquals(200, listResp.statusCode)
+        val listed = PhoneControllerJson.decode<com.salatsign.tv.data.api.SlidesResponse>(
+            listResp.body.toString(StandardCharsets.UTF_8)
         )
+        assertEquals(com.salatsign.tv.engine.SlideBudget.MAX_STORED_ANNOUNCEMENTS, listed.maxRotationSlides)
+        assertEquals(com.salatsign.tv.engine.SlideBudget.RECOMMENDED_MAX_CYCLE_SECONDS, listed.recommendedMaxCycleSeconds)
+        assertEquals(7, listed.usedSlots)
 
-        // Disable 1st slide, then enable 7th -> succeeds (200)
+        // Disabling and re-enabling slides succeeds
         assertEquals(
             200,
             server.handleRequest(signedReq(session, "PATCH", "/api/v1/slides/$firstSlideId", """{"enabled":false}""".toByteArray())).statusCode
+        )
+        assertEquals(
+            200,
+            server.handleRequest(signedReq(session, "PATCH", "/api/v1/slides/$seventhId", """{"enabled":false}""".toByteArray())).statusCode
         )
         assertEquals(
             200,
