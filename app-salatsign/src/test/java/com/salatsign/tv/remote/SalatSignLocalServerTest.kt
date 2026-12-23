@@ -1945,4 +1945,25 @@ class SalatSignLocalServerTest {
         assertEquals(35, patched.durationSeconds)
         assertEquals("https://example.org/eid", patched.templateData?.text("qrPayload"))
     }
+
+    @Test
+    fun urgentNoticePresets_returnsCorePresets() = runBlocking {
+        val (server, _, _) = createServer()
+        val session = authenticate(server)
+
+        val resp = server.handleRequest(signedReq(session, "GET", "/api/v1/notices/presets"))
+        assertEquals(200, resp.statusCode)
+        val body = PhoneControllerJson.decode<com.salatsign.tv.data.api.UrgentNoticePresetsResponse>(
+            String(resp.body, StandardCharsets.UTF_8)
+        )
+        assertEquals(
+            com.salatsign.tv.data.model.DefaultUrgentNoticePresets.map { it.id },
+            body.presets.map { it.id }
+        )
+        val driveway = body.presets.first { it.id == "driveway" }
+        assertEquals("Driveway blocked", driveway.chipLabel.en)
+        assertEquals("Parking Notice", driveway.title.en)
+        assertTrue(driveway.message.en.isNotBlank())
+        assertTrue(driveway.message.id.isNotBlank())
+    }
 }

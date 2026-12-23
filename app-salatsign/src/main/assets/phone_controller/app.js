@@ -786,6 +786,11 @@ async function loadAll() {
     locationPresets = locRes.data.cities;
     populateCityPresets();
   }
+  const npRes = await api('/api/v1/notices/presets');
+  if (npRes.ok && Array.isArray(npRes.data.presets)) {
+    noticePresets = npRes.data.presets;
+    renderNoticePresets();
+  }
   await loadNoticeAndPeers();
 }
 
@@ -886,6 +891,25 @@ async function loadNoticeAndPeers() {
       listEl.appendChild(box);
     });
   }
+}
+
+let noticePresets = [];
+
+function renderNoticePresets() {
+  const container = document.getElementById('noticePresetsContainer');
+  if (!container) return;
+  container.innerHTML = '';
+  noticePresets.forEach(p => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chip';
+    btn.dataset.presetId = p.id;
+    btn.textContent = resolveLocalized(p.chipLabel) || p.id;
+    btn.addEventListener('click', () => {
+      useNoticePreset(resolveLocalized(p.title), resolveLocalized(p.message));
+    });
+    container.appendChild(btn);
+  });
 }
 
 function useNoticePreset(title, msg) {
@@ -2757,9 +2781,6 @@ const CLICK_ACTIONS = {
   saveSilentSettings: () => { saveSilentSettings(); },
   saveBranding: () => { saveBranding(); },
   uploadLogo: () => { uploadLogo(); },
-  presetDriveway: () => { useNoticePreset('Parking Notice','Please move the vehicle blocking the driveway.'); },
-  presetWudu: () => { useNoticePreset('Facility Notice','Wudu area is temporarily closed for cleaning.'); },
-  presetSafety: () => { useNoticePreset('Safety Notice','Please keep all exits and walkways clear.'); },
   sendUrgentNotice: () => { sendUrgentNotice(); },
   clearUrgentNotice: () => { clearUrgentNotice(); },
   pushConfigToPeers: () => { pushConfigToPeers(); },

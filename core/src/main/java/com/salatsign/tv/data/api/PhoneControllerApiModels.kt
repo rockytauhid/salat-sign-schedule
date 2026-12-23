@@ -661,6 +661,19 @@ data class PeerNoticeMessage(
 )
 
 @Serializable
+data class UrgentNoticePresetDto(
+    val id: String,
+    val chipLabel: LocalizedText,
+    val title: LocalizedText,
+    val message: LocalizedText
+)
+
+@Serializable
+data class UrgentNoticePresetsResponse(
+    val presets: List<UrgentNoticePresetDto>
+)
+
+@Serializable
 data class UrgentNoticeResponse(
     val active: Boolean,
     val notice: com.salatsign.tv.security.UrgentNoticeRecord? = null,

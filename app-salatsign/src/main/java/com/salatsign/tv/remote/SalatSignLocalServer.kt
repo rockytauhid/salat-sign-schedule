@@ -929,6 +929,10 @@ class SalatSignLocalServer(
                     handleGetNotice(currentSettings)
                 }
 
+                method == "GET" && path == "/api/v1/notices/presets" -> {
+                    handleGetNoticePresets()
+                }
+
                 method == "POST" && path == "/api/v1/notices" -> {
                     handleSendNotice(effectiveReq, currentSettings)
                 }
@@ -2316,6 +2320,18 @@ class SalatSignLocalServer(
         if (record.message.isNotBlank()) {
             settingsRepository.setActiveUrgentNotice(record)
         }
+    }
+
+    private fun handleGetNoticePresets(): HttpResponse {
+        val presets = com.salatsign.tv.data.model.DefaultUrgentNoticePresets.map {
+            com.salatsign.tv.data.api.UrgentNoticePresetDto(
+                id = it.id,
+                chipLabel = it.chipLabel,
+                title = it.title,
+                message = it.message
+            )
+        }
+        return typedJsonResponse(200, "OK", com.salatsign.tv.data.api.UrgentNoticePresetsResponse(presets = presets))
     }
 
     private fun handleGetNotice(settings: AppSettings): HttpResponse {
