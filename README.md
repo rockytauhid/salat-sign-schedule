@@ -31,15 +31,15 @@ An interactive, 100% offline Android TV prayer timetable and screensaver designe
 
 | | |
 | :---: | :---: |
-| <img src="docs/screenshots/salatschedule/dark/01-main-schedule.png" width="420" alt="SalatSchedule main prayer schedule with live countdown"> | <img src="docs/screenshots/salatschedule/dark/02-islamic-calendar.png" width="420" alt="SalatSchedule Islamic calendar screen"> |
+| <img src="docs/screenshots/salatschedule/dark/main-schedule.png" width="420" alt="SalatSchedule main prayer schedule with live countdown"> | <img src="docs/screenshots/salatschedule/dark/islamic-calendar.png" width="420" alt="SalatSchedule Islamic calendar screen"> |
 | *Main Prayer Schedule & Countdown* | *Islamic Calendar* |
-| <img src="docs/screenshots/salatschedule/dark/03-settings-main.png" width="420" alt="SalatSchedule main settings screen"> | <img src="docs/screenshots/salatschedule/dark/04-settings-adhan.png" width="420" alt="SalatSchedule Adhan and reminder settings"> |
+| <img src="docs/screenshots/salatschedule/dark/settings-main.png" width="420" alt="SalatSchedule main settings screen"> | <img src="docs/screenshots/salatschedule/dark/settings-adhan.png" width="420" alt="SalatSchedule Adhan and reminder settings"> |
 | *Settings Overview* | *Adhan & 15-Min Reminder Settings* |
-| <img src="docs/screenshots/salatschedule/dark/05-settings-screensaver.png" width="420" alt="SalatSchedule screensaver settings"> | <img src="docs/screenshots/salatschedule/dark/06-screensaver-schedule.png" width="420" alt="SalatSchedule screensaver prayer schedule slide"> |
+| <img src="docs/screenshots/salatschedule/dark/settings-screensaver.png" width="420" alt="SalatSchedule screensaver settings"> | <img src="docs/screenshots/salatschedule/dark/screensaver-schedule.png" width="420" alt="SalatSchedule screensaver prayer schedule slide"> |
 | *Screensaver Settings* | *Screensaver: Prayer Schedule* |
-| <img src="docs/screenshots/salatschedule/dark/07-screensaver-calendar.png" width="420" alt="SalatSchedule screensaver Islamic calendar slide"> | <img src="docs/screenshots/salatschedule/dark/08-screensaver-quran.png" width="420" alt="SalatSchedule screensaver Quran verse slide"> |
+| <img src="docs/screenshots/salatschedule/dark/screensaver-calendar.png" width="420" alt="SalatSchedule screensaver Islamic calendar slide"> | <img src="docs/screenshots/salatschedule/dark/screensaver-quran.png" width="420" alt="SalatSchedule screensaver Quran verse slide"> |
 | *Screensaver: Islamic Calendar* | *Screensaver: Offline Quran Verse* |
-| <img src="docs/screenshots/salatschedule/dark/09-setup-wizard.png" width="420" alt="SalatSchedule initial setup wizard"> | |
+| <img src="docs/screenshots/salatschedule/dark/setup-wizard.png" width="420" alt="SalatSchedule initial setup wizard"> | |
 | *Initial Setup Wizard (Step 1)* | |
 
 ---
@@ -65,17 +65,17 @@ A **strictly silent**, white-label digital signage kiosk engineered for mosques,
 
 | | |
 | :---: | :---: |
-| <img src="docs/screenshots/salatsign/dark/01-main-schedule.png" width="420" alt="SalatSign white-label mosque prayer schedule"> | <img src="docs/screenshots/salatsign/dark/02-admin-pin-dialog.png" width="420" alt="SalatSign Admin PIN dialog"> |
+| <img src="docs/screenshots/salatsign/dark/main-schedule.png" width="420" alt="SalatSign white-label mosque prayer schedule"> | <img src="docs/screenshots/salatsign/dark/admin-pin-dialog.png" width="420" alt="SalatSign Admin PIN dialog"> |
 | *White-Label Mosque Prayer Schedule* | *Admin PIN Protection* |
-| <img src="docs/screenshots/salatsign/dark/03-settings.png" width="420" alt="SalatSign TV Settings screen"> | <img src="docs/screenshots/salatsign/dark/04-islamic-calendar.png" width="420" alt="SalatSign built-in Islamic calendar slide"> |
+| <img src="docs/screenshots/salatsign/dark/settings.png" width="420" alt="SalatSign TV Settings screen"> | <img src="docs/screenshots/salatsign/dark/islamic-calendar.png" width="420" alt="SalatSign built-in Islamic calendar slide"> |
 | *Mosque Admin Settings* | *Built-In Islamic Calendar Slide* |
-| <img src="docs/screenshots/salatsign/dark/05-quran-verse.png" width="420" alt="SalatSign offline Quran verse slide"> | <img src="docs/screenshots/salatsign/dark/06-donation-qr-image.png" width="420" alt="SalatSign image announcement slide with demo donation QR code"> |
-| *Offline Quran Verse Slide* | *Donation QR Image Slide (Demo)* |
-| <img src="docs/screenshots/salatsign/dark/07-donation-qr-text.png" width="420" alt="SalatSign text slide with inline qrc: QR code row"> | <img src="docs/screenshots/salatsign/dark/08-announcement.png" width="420" alt="SalatSign formatted text announcement slide"> |
-| *Text Slide with Inline `qrc:` QR Code* | *Formatted Text Announcement Slide* |
-| <img src="docs/screenshots/salatsign/dark/09-urgent-notice.png" width="420" alt="SalatSign full-screen Urgent Notice with Clears in countdown"> | <img src="docs/screenshots/salatsign/dark/10-phone-controller.png" width="240" alt="SalatSign browser-based Phone Controller"> |
+| <img src="docs/screenshots/salatsign/dark/quran-verse.png" width="420" alt="SalatSign offline Quran verse slide"> | <img src="docs/screenshots/salatsign/dark/template-donation-qr.png" width="420" alt="SalatSign Donation QR appeal template slide"> |
+| *Offline Quran Verse Slide* | *Donation / QR Appeal Template* |
+| <img src="docs/screenshots/salatsign/dark/template-fundraising-progress.png" width="420" alt="SalatSign Fundraising Progress template slide"> | <img src="docs/screenshots/salatsign/dark/template-imam-contact.png" width="420" alt="SalatSign Imam and Committee Contact template slide"> |
+| *Fundraising Progress Template* | *Imam & Committee Contact Template* |
+| <img src="docs/screenshots/salatsign/dark/urgent-notice.png" width="420" alt="SalatSign full-screen Urgent Notice with Clears in countdown"> | <img src="docs/screenshots/salatsign/dark/phone-controller.png" width="240" alt="SalatSign browser-based Phone Controller"> |
 | *Full-Screen Urgent Notice* | *Browser-Based Phone Controller* |
-| <img src="docs/screenshots/salatsign/dark/11-setup-wizard.png" width="420" alt="SalatSign initial setup wizard"> | |
+| <img src="docs/screenshots/salatsign/dark/setup-wizard.png" width="420" alt="SalatSign initial setup wizard"> | |
 | *Initial Setup Wizard (Step 1)* | |
 
 ---

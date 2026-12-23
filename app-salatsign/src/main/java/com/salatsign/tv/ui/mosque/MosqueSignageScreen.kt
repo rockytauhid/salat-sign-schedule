@@ -234,14 +234,21 @@ fun MosqueSignageScreen(
                 )
                 Text(
                     text = when {
-                        okHoldSecondsRemaining > 0 ->
+                        okHoldSecondsRemaining > 0 -> {
                             pluralStringResource(R.plurals.mosque_hold_ok_toast, okHoldSecondsRemaining, okHoldSecondsRemaining)
-                        backHoldSecondsRemaining > 0 ->
+                        }
+
+                        backHoldSecondsRemaining > 0 -> {
                             pluralStringResource(R.plurals.mosque_hold_back_exit_toast, backHoldSecondsRemaining, backHoldSecondsRemaining)
-                        showExitHint ->
+                        }
+
+                        showExitHint -> {
                             pluralStringResource(R.plurals.mosque_hold_back_exit_toast, 3, 3)
-                        else ->
+                        }
+
+                        else -> {
                             pluralStringResource(R.plurals.mosque_hold_ok_toast, 3, 3)
+                        }
                     },
                     style = TvTypography.BodyLabel.copy(
                         fontSize = 16.sp,

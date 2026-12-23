@@ -76,11 +76,15 @@ class SlideTemplatePreviewTest {
         for (t in templates) {
             val data = TemplateSchema.defaultDataFor(t.fields)
             current = PreviewFrame(t, data, true)
+            composeTestRule.runOnIdle {}
             composeTestRule.mainClock.advanceTimeByFrame()
+            composeTestRule.waitForIdle()
             composeTestRule.onRoot().captureRoboImage(File(outDir, "${t.id}_dark.png"))
 
             current = PreviewFrame(t, data, false)
+            composeTestRule.runOnIdle {}
             composeTestRule.mainClock.advanceTimeByFrame()
+            composeTestRule.waitForIdle()
             composeTestRule.onRoot().captureRoboImage(File(outDir, "${t.id}_light.png"))
         }
     }

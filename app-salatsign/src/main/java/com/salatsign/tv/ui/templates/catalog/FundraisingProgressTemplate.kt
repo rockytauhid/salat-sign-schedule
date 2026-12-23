@@ -130,7 +130,18 @@ object FundraisingProgressTemplate : SlideTemplate {
                 "Short milestone or construction update...",
                 "Pembaruan singkat progres pembangunan..."
             ),
-            defaultValue = "Phase 2 roofing and electrical works are underway. Thank you for helping us keep the project on schedule.",
+            defaultValue = "Phase 2 roofing and electrical works are underway.",
+            maxLength = 220,
+            multiline = true
+        ),
+        TemplateField.Text(
+            key = "projectUpdate2",
+            label = LocalizedText("Project update 2 (optional)", "Pembaruan proyek 2 (opsional)"),
+            placeholder = LocalizedText(
+                "Optional second line of update...",
+                "Baris kedua pembaruan (opsional)..."
+            ),
+            defaultValue = "Thank you for helping us keep the project on schedule.",
             maxLength = 220,
             multiline = true
         ),
@@ -181,9 +192,11 @@ object FundraisingProgressTemplate : SlideTemplate {
 
         val showRemaining = data.boolean("showRemaining", true) && target > 0.0
         val projectUpdate = data.text("projectUpdate").trim()
+        val projectUpdate2 = data.text("projectUpdate2").trim()
+        val hasProjectUpdate = projectUpdate.isNotBlank() || projectUpdate2.isNotBlank()
         val qrPayload = data.text("qrPayload").trim()
         val hasQr = qrPayload.isNotBlank()
-        val showBottomSection = projectUpdate.isNotBlank() || hasQr
+        val showBottomSection = hasProjectUpdate || hasQr
 
         val raisedLabel = LocalizedText("Raised", "Terkumpul").resolve(lang)
         val targetLabel = LocalizedText("Target", "Target").resolve(lang)
@@ -349,18 +362,36 @@ object FundraisingProgressTemplate : SlideTemplate {
                                 horizontalArrangement = Arrangement.spacedBy(20.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (projectUpdate.isNotBlank()) {
-                                    Text(
-                                        text = projectUpdate,
-                                        maxLines = if (hasQr) 3 else 2,
-                                        overflow = TextOverflow.Ellipsis,
+                                if (hasProjectUpdate) {
+                                    Column(
                                         modifier = Modifier.weight(1f),
-                                        style = TvTypography.BodyLabel.copy(
-                                            fontSize = if (hasQr) 18.sp else 21.sp,
-                                            lineHeight = if (hasQr) 25.sp else 28.sp,
-                                            color = colorScheme.onSurface.copy(alpha = 0.9f)
-                                        )
-                                    )
+                                        verticalArrangement = Arrangement.spacedBy(if (hasQr) 6.dp else 8.dp)
+                                    ) {
+                                        if (projectUpdate.isNotBlank()) {
+                                            Text(
+                                                text = projectUpdate,
+                                                maxLines = if (hasQr) 2 else 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = TvTypography.BodyLabel.copy(
+                                                    fontSize = if (hasQr) 18.sp else 21.sp,
+                                                    lineHeight = if (hasQr) 25.sp else 28.sp,
+                                                    color = colorScheme.onSurface.copy(alpha = 0.9f)
+                                                )
+                                            )
+                                        }
+                                        if (projectUpdate2.isNotBlank()) {
+                                            Text(
+                                                text = projectUpdate2,
+                                                maxLines = if (hasQr) 2 else 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = TvTypography.BodyLabel.copy(
+                                                    fontSize = if (hasQr) 18.sp else 21.sp,
+                                                    lineHeight = if (hasQr) 25.sp else 28.sp,
+                                                    color = colorScheme.onSurface.copy(alpha = 0.9f)
+                                                )
+                                            )
+                                        }
+                                    }
                                 } else {
                                     Spacer(modifier = Modifier.weight(1f))
                                 }

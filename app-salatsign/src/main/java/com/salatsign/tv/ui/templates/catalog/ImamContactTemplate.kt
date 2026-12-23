@@ -138,13 +138,6 @@ object ImamContactTemplate : SlideTemplate {
             defaultValue = "WhatsApp Broadcast",
             maxLength = 40
         ),
-        TemplateField.Text(
-            key = "qrHint",
-            label = LocalizedText("QR helper text (optional)", "Keterangan kode QR (opsional)"),
-            placeholder = LocalizedText("e.g. Scan for announcements", "mis. Pindai untuk pengumuman"),
-            defaultValue = "Scan for announcements & updates",
-            maxLength = 80
-        ),
         TemplateField.Toggle(
             key = "showMosqueFooter",
             label = LocalizedText("Show mosque name at the bottom", "Tampilkan nama masjid di bawah"),
@@ -172,7 +165,6 @@ object ImamContactTemplate : SlideTemplate {
         val qrPayload = data.text("qrPayload").trim()
         val hasQr = qrPayload.isNotBlank()
         val qrCaption = data.text("qrCaption").trim()
-        val qrHint = data.text("qrHint").trim()
         val footerNote = data.text("footerNote").trim()
         val showFooter = data.boolean("showMosqueFooter", true)
 
@@ -238,7 +230,7 @@ object ImamContactTemplate : SlideTemplate {
                                 .border(1.dp, qrCardBorder, qrCardShape)
                                 .padding(
                                     horizontal = if (compact) 14.dp else 18.dp,
-                                    vertical = if (compact) 14.dp else 20.dp
+                                    vertical = if (compact) 14.dp else 18.dp
                                 ),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(
@@ -248,7 +240,7 @@ object ImamContactTemplate : SlideTemplate {
                         ) {
                             TemplateQrCode(
                                 payload = qrPayload,
-                                size = if (compact) 156.dp else 180.dp
+                                size = if (compact) 184.dp else 212.dp
                             )
                             if (qrCaption.isNotBlank()) {
                                 Text(
@@ -260,19 +252,6 @@ object ImamContactTemplate : SlideTemplate {
                                         fontSize = if (compact) 17.sp else 19.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = colorScheme.secondary
-                                    )
-                                )
-                            }
-                            if (qrHint.isNotBlank()) {
-                                Text(
-                                    text = qrHint,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center,
-                                    style = TvTypography.BodyLabel.copy(
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Normal,
-                                        color = mutedText
                                     )
                                 )
                             }

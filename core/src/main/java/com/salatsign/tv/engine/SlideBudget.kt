@@ -70,6 +70,7 @@ object SlideBudget {
         val slideSlots = runtimeItems.map { item ->
             val duration = when (item) {
                 is RotationSlideItem.Announcement -> item.slide.durationSeconds.coerceAtLeast(1)
+
                 is RotationSlideItem.BuiltIn -> when (item.id) {
                     BuiltInSlideId.ISLAMIC_CALENDAR -> islamicCalendarDurationSeconds.coerceAtLeast(1)
                     BuiltInSlideId.QURAN_VERSE -> effectiveQuranSeconds

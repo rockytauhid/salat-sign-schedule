@@ -55,7 +55,7 @@ Accurately calculates daily prayer times (Fajr, Dhuhr, Asr, Maghrib, Isha) and S
 | **App Icon** | `512 x 512 px` | 32-bit PNG | Square, no rounded corners (`docs/salatschedule/assets/play-store-icon-512x512.png`). |
 | **Feature Graphic** | `1024 x 500 px` | JPG / 24-bit PNG | Highlight SalatSchedule emerald home prayer timetable (`docs/salatschedule/assets/play-store-feature-graphic-1024x500.png`). |
 | **TV Banner** | `1280 x 720 px` | JPG / 24-bit PNG | **Mandatory for Android TV** (`16:9`, `docs/salatschedule/assets/play-store-tv-banner-1280x720.png`). |
-| **TV Screenshots** | `1920 x 1080 px` | PNG / JPG | Reuse `docs/screenshots/salatschedule/dark/01-main-schedule.png` through `08-screensaver-quran.png` (and matching Light variants in `docs/screenshots/salatschedule/light/` for `01`–`05`; screensaver `06`–`08` is always dark mode). |
+| **TV Screenshots** | `1920 x 1080 px` | PNG / JPG | Reuse `docs/screenshots/salatschedule/dark/main-schedule.png` through `screensaver-quran.png` (and matching Light variants in `docs/screenshots/salatschedule/light/`; screensaver slides are always dark mode). |
 
 ---
 
