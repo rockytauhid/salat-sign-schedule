@@ -933,6 +933,10 @@ class SalatSignLocalServer(
                     handleGetNoticePresets()
                 }
 
+                method == "GET" && path == "/api/v1/meta" -> {
+                    handleGetMeta()
+                }
+
                 method == "POST" && path == "/api/v1/notices" -> {
                     handleSendNotice(effectiveReq, currentSettings)
                 }
@@ -2320,6 +2324,10 @@ class SalatSignLocalServer(
         if (record.message.isNotBlank()) {
             settingsRepository.setActiveUrgentNotice(record)
         }
+    }
+
+    private fun handleGetMeta(): HttpResponse {
+        return typedJsonResponse(200, "OK", com.salatsign.tv.data.api.PhoneControllerMetaRegistry.build())
     }
 
     private fun handleGetNoticePresets(): HttpResponse {

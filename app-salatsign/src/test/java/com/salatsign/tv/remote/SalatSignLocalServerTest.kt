@@ -1966,4 +1966,44 @@ class SalatSignLocalServerTest {
         assertTrue(driveway.message.en.isNotBlank())
         assertTrue(driveway.message.id.isNotBlank())
     }
+
+    @Test
+    fun meta_returnsOptionsDefaultsAndBoundsMatchingCore() = runBlocking {
+        val (server, _, _) = createServer()
+        val session = authenticate(server)
+
+        val resp = server.handleRequest(signedReq(session, "GET", "/api/v1/meta"))
+        assertEquals(200, resp.statusCode)
+        val meta = PhoneControllerJson.decode<com.salatsign.tv.data.api.PhoneControllerMetaResponse>(
+            String(resp.body, StandardCharsets.UTF_8)
+        )
+        assertEquals(com.salatsign.tv.data.api.ApiConstants.API_VERSION, meta.apiVersion)
+        assertEquals(com.salatsign.tv.data.model.MAX_MOSQUE_NAME_LENGTH, meta.bounds.mosqueNameMaxLength)
+        assertEquals(com.salatsign.tv.data.model.MAX_MOSQUE_TAGLINE_LENGTH, meta.bounds.mosqueSubtitleMaxLength)
+        assertEquals(
+            com.salatsign.tv.data.model.ThemeMode.entries.map { it.name },
+            meta.themeModes.map { it.value }
+        )
+        assertEquals(
+            com.salatsign.tv.data.model.JumuahMode.entries.map { it.name },
+            meta.jumuahModes.map { it.value }
+        )
+        assertEquals(
+            com.salatsign.tv.data.model.MosqueIconPreset.entries.map { it.name },
+            meta.mosqueIconPresets.map { it.value }
+        )
+        assertEquals(
+            com.salatsign.tv.data.model.MosqueFontPreset.entries.map { it.name },
+            meta.mosqueFontPresets.map { it.value }
+        )
+        assertEquals(
+            com.salatsign.tv.data.model.AppLanguage.ShippedLanguages.map { it.name },
+            meta.appLanguages.map { it.value }
+        )
+        assertTrue(meta.calculationMethods.any { it.value == meta.defaults.calculationMethodName })
+        assertTrue(meta.madhabs.any { it.value == meta.defaults.madhab })
+        assertTrue(meta.highLatitudeRules.any { it.value == meta.defaults.highLatitudeRule })
+        assertTrue(meta.slideDurations.any { it.value == meta.defaults.slideDurationSeconds.toString() })
+        assertTrue(meta.noticeDurations.any { it.value == meta.defaults.noticeDurationMinutes.toString() })
+    }
 }

@@ -134,14 +134,7 @@
           </div>
           <div id="textRowsContainer" class="u-s7"></div>
           <label for="slideDuration">Display duration</label>
-          <select id="slideDuration">
-            <option value="10">10s</option>
-            <option value="15" selected>15s</option>
-            <option value="20">20s</option>
-            <option value="30">30s</option>
-            <option value="45">45s</option>
-            <option value="60">60s</option>
-          </select>
+          <select id="slideDuration"></select>
           <div class="row u-s5">
             <button type="button" id="saveTextSlideBtn" data-action="saveTextSlide">Add text slide</button>
             <button type="button" id="cancelEditBtn" class="secondary hidden" data-action="cancelEditSlide">Cancel</button>
@@ -153,14 +146,7 @@
           <label for="imgSlideTitle">Slide title</label>
           <input id="imgSlideTitle" type="text" maxlength="80" placeholder="e.g. Ramadan Poster" />
           <label for="imgSlideDuration">Display duration</label>
-          <select id="imgSlideDuration">
-            <option value="10">10s</option>
-            <option value="15" selected>15s</option>
-            <option value="20">20s</option>
-            <option value="30">30s</option>
-            <option value="45">45s</option>
-            <option value="60">60s</option>
-          </select>
+          <select id="imgSlideDuration"></select>
           <div id="slideImageFileWrap">
             <label id="slideImageFileLabel" for="slideImageFile">Image file (JPG/PNG/WebP)</label>
             <input id="slideImageFile" type="file" accept="image/*" />
@@ -175,14 +161,7 @@
           <p id="tplDescription" class="sub u-s1"></p>
           <div id="tplFieldsContainer" class="u-s5"></div>
           <label for="tplSlideDuration">Display duration</label>
-          <select id="tplSlideDuration">
-            <option value="10">10s</option>
-            <option value="15" selected>15s</option>
-            <option value="20">20s</option>
-            <option value="30">30s</option>
-            <option value="45">45s</option>
-            <option value="60">60s</option>
-          </select>
+          <select id="tplSlideDuration"></select>
           <div class="row u-s5">
             <button type="button" id="saveTplSlideBtn" data-action="saveTemplateSlide">Add template slide</button>
             <button type="button" id="cancelTplEditBtn" class="secondary hidden" data-action="cancelEditSlide">Cancel</button>
@@ -221,10 +200,7 @@
                   <div class="row-title">Display duration</div>
                   <div class="row-meta">Upcoming Hijri dates (1 slot)</div>
                 </div>
-                <select id="calSlideDuration" class="compact-select">
-                  <option value="10">10s</option><option value="15">15s</option><option value="20">20s</option>
-                  <option value="30">30s</option><option value="45">45s</option><option value="60">60s</option>
-                </select>
+                <select id="calSlideDuration" class="compact-select"></select>
               </div>
             </div>
             <div class="sec-head u-s2-head">
@@ -249,10 +225,7 @@
                 <div class="row-title">Display duration</div>
                 <div class="row-meta">63 curated offline verses (1 slot)</div>
               </div>
-              <select id="quranDur" class="compact-select">
-                <option value="10">10s</option><option value="15">15s</option><option value="20">20s</option>
-                <option value="30">30s</option><option value="45">45s</option><option value="60">60s</option>
-              </select>
+              <select id="quranDur" class="compact-select"></select>
             </div>
           </div>
 
@@ -327,31 +300,15 @@
         <label for="locZoneId">Timezone (IANA)</label>
         <input id="locZoneId" type="text" maxlength="64" placeholder="e.g. Australia/Sydney" />
         <label for="locCalcMethod">Calculation method</label>
-        <select id="locCalcMethod">
-          <option value="SINGAPORE">Singapura / MABIMS</option>
-          <option value="MUSLIM_WORLD_LEAGUE">Muslim World League (MWL)</option>
-          <option value="UMM_AL_QURA">Umm al-Qura (Makkah)</option>
-          <option value="EGYPTIAN">Egyptian Authority</option>
-          <option value="KARACHI">Univ. of Karachi</option>
-          <option value="NORTH_AMERICA">ISNA</option>
-          <option value="DUBAI">Dubai (UAE)</option>
-        </select>
+        <select id="locCalcMethod"></select>
         <div class="grid2">
           <div>
             <label for="locMadhab">Asr madhab</label>
-            <select id="locMadhab">
-              <option value="SHAFI">Shafi'i / Standard</option>
-              <option value="HANAFI">Hanafi</option>
-            </select>
+            <select id="locMadhab"></select>
           </div>
           <div>
             <label for="locHighLatRule">High-latitude rule</label>
-            <select id="locHighLatRule">
-              <option value="NONE">None</option>
-              <option value="MIDDLE_OF_THE_NIGHT">Middle of the night</option>
-              <option value="SEVENTH_OF_THE_NIGHT">Seventh of the night</option>
-              <option value="TWILIGHT_ANGLE">Twilight angle</option>
-            </select>
+            <select id="locHighLatRule"></select>
           </div>
         </div>
       </div>
@@ -361,10 +318,7 @@
       </div>
       <div class="inset-group inset-pad">
         <label for="jumuahMode" class="u-s3">Calculation mode</label>
-        <select id="jumuahMode" data-change="jumuahMode">
-          <option value="FIXED">Fixed clock time (e.g. 13:00)</option>
-          <option value="AFTER_ZUHR">Minutes after Dhuhr (e.g. +45 min)</option>
-        </select>
+        <select id="jumuahMode" data-change="jumuahMode"></select>
         <div id="sittingsContainer"></div>
         <button type="button" id="addSittingBtn" class="secondary" data-action="addSitting">+ Add sitting (max 3)</button>
       </div>
@@ -391,11 +345,7 @@
       <div class="inset-group">
         <div class="inset-row">
           <div class="row-main"><div class="row-title">Hijri day offset</div></div>
-          <select id="hijriOffset" class="compact-select">
-            <option value="-2">-2 days</option><option value="-1">-1 day</option>
-            <option value="0">0 (Umm al-Qura)</option>
-            <option value="1">+1 day</option><option value="2">+2 days</option>
-          </select>
+          <select id="hijriOffset" class="compact-select"></select>
         </div>
         <div class="inset-row">
           <div class="row-main">
@@ -428,17 +378,11 @@
         </div>
         <div class="inset-row">
           <div class="row-main"><div class="row-title">Start before Jumu'ah</div></div>
-          <select id="silentJumuahLead" class="compact-select">
-            <option value="0">0 min</option><option value="5">5 min</option>
-            <option value="10">10 min</option><option value="15">15 min</option>
-          </select>
+          <select id="silentJumuahLead" class="compact-select"></select>
         </div>
         <div class="inset-row">
           <div class="row-main"><div class="row-title">Duration</div></div>
-          <select id="silentJumuahDur" class="compact-select">
-            <option value="30">30 min</option><option value="45">45 min</option>
-            <option value="60">60 min</option><option value="75">75 min</option><option value="90">90 min</option>
-          </select>
+          <select id="silentJumuahDur" class="compact-select"></select>
         </div>
         <div class="inset-row inset-row-block">
           <div class="row-title u-s8">Daily prayers (optional)</div>
@@ -482,11 +426,7 @@
         <div class="row">
           <div>
             <label for="noticeDuration">Duration</label>
-            <select id="noticeDuration">
-              <option value="5">5 minutes</option>
-              <option value="10" selected>10 minutes</option>
-              <option value="15">15 minutes</option>
-            </select>
+            <select id="noticeDuration"></select>
           </div>
           <div>
             <label for="noticeTargetScope">Target TVs</label>
@@ -514,45 +454,25 @@
         <div class="row">
           <div>
             <label for="mosqueIconPreset">Emblem preset</label>
-            <select id="mosqueIconPreset">
-              <option value="DOME_CRESCENT">Dome &amp; Crescent</option>
-              <option value="MINARET">Minaret</option>
-              <option value="MIHRAB">Mihrab Arch</option>
-              <option value="CUSTOM">Custom Logo</option>
-            </select>
+            <select id="mosqueIconPreset"></select>
           </div>
           <div>
             <label for="mosqueFontPreset">Name font</label>
-            <select id="mosqueFontPreset">
-              <option value="MODERN_SANS">Modern Sans</option>
-              <option value="TRADITIONAL_SERIF">Traditional Serif</option>
-              <option value="ELEGANT_DISPLAY">Elegant Display</option>
-              <option value="CLEAN_TECH">Clean Tech</option>
-            </select>
+            <select id="mosqueFontPreset"></select>
           </div>
         </div>
         <div class="row">
           <div>
             <label for="appLanguage">Language</label>
-            <select id="appLanguage">
-              <option value="EN">English</option>
-              <option value="ID">Bahasa Indonesia</option>
-            </select>
+            <select id="appLanguage"></select>
           </div>
           <div>
             <label for="themeMode">Theme mode</label>
-            <select id="themeMode">
-              <option value="ALWAYS_DARK">Always Dark</option>
-              <option value="ALWAYS_LIGHT">Always Light</option>
-              <option value="AUTO_DAY_NIGHT">Automatic (Day / Night)</option>
-            </select>
+            <select id="themeMode"></select>
           </div>
         </div>
         <label for="is24Hour">Time format</label>
-        <select id="is24Hour">
-          <option value="false">12-hour (AM/PM)</option>
-          <option value="true">24-hour (00:00)</option>
-        </select>
+        <select id="is24Hour"></select>
       </div>
 
       <div class="inset-group u-s5">

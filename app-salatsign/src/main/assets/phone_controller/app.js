@@ -678,7 +678,67 @@ async function logout() {
   loadStatus();
   showMsg('Signed out.', true);
 }
+let controllerMeta = null;
+
+function populateSelectOptions(id, options, preferredValue) {
+  const el = document.getElementById(id);
+  if (!el || !Array.isArray(options)) return;
+  const current = el.value;
+  el.innerHTML = '';
+  options.forEach(opt => {
+    const o = document.createElement('option');
+    o.value = String(opt.value);
+    o.textContent = resolveLocalized(opt.label) || String(opt.value);
+    el.appendChild(o);
+  });
+  const candidate = (preferredValue !== undefined && preferredValue !== null && preferredValue !== '')
+    ? String(preferredValue)
+    : current;
+  if (candidate && [...el.options].some(o => o.value === candidate)) {
+    el.value = candidate;
+  }
+}
+
+function applyControllerMeta(meta) {
+  if (!meta) return;
+  const def = meta.defaults || {};
+  populateSelectOptions('locCalcMethod', meta.calculationMethods, def.calculationMethodName);
+  populateSelectOptions('locMadhab', meta.madhabs, def.madhab);
+  populateSelectOptions('locHighLatRule', meta.highLatitudeRules, def.highLatitudeRule);
+  populateSelectOptions('jumuahMode', meta.jumuahModes, def.jumuahMode);
+  populateSelectOptions('hijriOffset', meta.hijriOffsets, def.hijriOffsetDays);
+  populateSelectOptions('silentJumuahLead', meta.silentJumuahLeads, def.silentJumuahLeadMinutes);
+  populateSelectOptions('silentJumuahDur', meta.silentJumuahDurations, def.silentJumuahDurationMinutes);
+  populateSelectOptions('noticeDuration', meta.noticeDurations, def.noticeDurationMinutes);
+  populateSelectOptions('mosqueIconPreset', meta.mosqueIconPresets, def.mosqueIconPreset);
+  populateSelectOptions('mosqueFontPreset', meta.mosqueFontPresets, def.mosqueFontPreset);
+  populateSelectOptions('appLanguage', meta.appLanguages, def.appLanguage);
+  populateSelectOptions('themeMode', meta.themeModes, def.themeMode);
+  populateSelectOptions('is24Hour', meta.timeFormats, String(!!def.is24HourFormat));
+  ['slideDuration', 'imgSlideDuration', 'tplSlideDuration', 'calSlideDuration', 'quranDur'].forEach(id => {
+    populateSelectOptions(id, meta.slideDurations, def.slideDurationSeconds);
+  });
+  const b = meta.bounds || {};
+  const setMaxLen = (id, val) => { const el = document.getElementById(id); if (el && val) el.maxLength = val; };
+  setMaxLen('mosqueName', b.mosqueNameMaxLength);
+  setMaxLen('mosqueSubtitle', b.mosqueSubtitleMaxLength);
+  setMaxLen('locCityName', b.cityNameMaxLength);
+  setMaxLen('locZoneId', b.zoneIdMaxLength);
+  setMaxLen('imgSlideTitle', b.slideTitleMaxLength);
+  setMaxLen('noticeTitle', b.noticeTitleMaxLength);
+  setMaxLen('noticeMessage', b.noticeMessageMaxLength);
+  const latEl = document.getElementById('locLatitude');
+  if (latEl && b.latitudeMin !== undefined) { latEl.min = b.latitudeMin; latEl.max = b.latitudeMax; }
+  const lonEl = document.getElementById('locLongitude');
+  if (lonEl && b.longitudeMin !== undefined) { lonEl.min = b.longitudeMin; lonEl.max = b.longitudeMax; }
+}
+
 async function loadAll() {
+  const metaRes = await api('/api/v1/meta');
+  if (metaRes.ok && metaRes.data) {
+    controllerMeta = metaRes.data;
+    applyControllerMeta(controllerMeta);
+  }
   const s = await api('/api/v1/settings');
   if (s.ok) {
     setOnlineStatus(true);
@@ -696,8 +756,9 @@ async function loadAll() {
     document.getElementById('mosqueIconPreset').value = d.mosqueIconPreset || 'DOME_CRESCENT';
     document.getElementById('mosqueFontPreset').value = d.mosqueFontPreset || 'MODERN_SANS';
     const appLang = (d.appLanguage === 'ID') ? 'ID' : 'EN';
-    document.getElementById('appLanguage').value = appLang;
     document.documentElement.lang = (appLang === 'ID') ? 'id' : 'en';
+    if (controllerMeta) applyControllerMeta(controllerMeta);
+    document.getElementById('appLanguage').value = appLang;
     updateThemeToggleUi(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
     document.getElementById('themeMode').value = d.themeMode || 'ALWAYS_DARK';
     document.getElementById('is24Hour').value = String(!!d.is24HourFormat);
@@ -1473,7 +1534,10 @@ function onTemplateSelectChange() {
   activeTplId = tpl.id;
   activeTplData = cloneDefaultTplData(tpl);
   const durEl = document.getElementById('tplSlideDuration');
-  if (durEl && [10, 15, 20, 30, 45, 60].includes(tpl.defaultDurationSeconds)) {
+  const allowedDurs = (controllerMeta && Array.isArray(controllerMeta.slideDurations))
+    ? controllerMeta.slideDurations.map(o => parseInt(o.value, 10))
+    : [10, 15, 20, 30, 45, 60];
+  if (durEl && allowedDurs.includes(tpl.defaultDurationSeconds)) {
     durEl.value = String(tpl.defaultDurationSeconds);
   }
   renderTemplateForm(tpl, activeTplData);
