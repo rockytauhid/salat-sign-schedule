@@ -114,13 +114,16 @@ object PhoneControllerMetaRegistry {
         "EGYPTIAN",
         "KARACHI",
         "NORTH_AMERICA",
-        "DUBAI"
+        "DUBAI",
+        "QATAR",
+        "KUWAIT",
+        "TURKEY"
     )
     val HIJRI_OFFSETS: List<Int> = listOf(-2, -1, 0, 1, 2)
     val SILENT_JUMUAH_LEADS_MINUTES: List<Int> = listOf(0, 5, 10, 15)
     val SILENT_JUMUAH_DURATIONS_MINUTES: List<Int> = listOf(30, 45, 60, 75, 90)
     val NOTICE_DURATIONS_MINUTES: List<Int> = listOf(5, 10, 15)
-    val SLIDE_DURATIONS_SECONDS: List<Int> = listOf(10, 15, 20, 30, 45, 60)
+    val SLIDE_DURATIONS_SECONDS: List<Int> = listOf(10, 15, 20, 25, 30, 45, 60)
     val SCHEDULE_DURATION_CHIPS_SECONDS: List<Int> = listOf(30, 45, 60, 90, 120)
 
     fun build(): PhoneControllerMetaResponse {
@@ -135,7 +138,10 @@ object PhoneControllerMetaRegistry {
                 MetaOptionDto("EGYPTIAN", LocalizedText("Egyptian Authority", "Otoritas Mesir")),
                 MetaOptionDto("KARACHI", LocalizedText("Univ. of Karachi", "Univ. Karachi")),
                 MetaOptionDto("NORTH_AMERICA", LocalizedText("ISNA", "ISNA")),
-                MetaOptionDto("DUBAI", LocalizedText("Dubai (UAE)", "Dubai (UEA)"))
+                MetaOptionDto("DUBAI", LocalizedText("Dubai (UAE)", "Dubai (UEA)")),
+                MetaOptionDto("QATAR", LocalizedText("Qatar", "Qatar")),
+                MetaOptionDto("KUWAIT", LocalizedText("Kuwait", "Kuwait")),
+                MetaOptionDto("TURKEY", LocalizedText("Turkey (Diyanet)", "Turki (Diyanet)"))
             ),
             madhabs = listOf(
                 MetaOptionDto("SHAFI", LocalizedText("Shafi'i / Standard", "Syafi'i / Standar")),
