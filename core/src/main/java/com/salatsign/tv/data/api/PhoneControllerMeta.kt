@@ -95,6 +95,7 @@ data class PhoneControllerMetaResponse(
     val timeFormats: List<MetaOptionDto>,
     val slideDurations: List<MetaOptionDto>,
     val scheduleDurationChips: List<Int>,
+    val dailySilentDurationOptions: List<Int>,
     val bounds: MetaBoundsDto,
     val defaults: MetaDefaultsDto
 )
@@ -124,7 +125,8 @@ object PhoneControllerMetaRegistry {
     val SILENT_JUMUAH_DURATIONS_MINUTES: List<Int> = listOf(30, 45, 60, 75, 90)
     val NOTICE_DURATIONS_MINUTES: List<Int> = listOf(5, 10, 15)
     val SLIDE_DURATIONS_SECONDS: List<Int> = listOf(10, 15, 20, 25, 30, 45, 60)
-    val SCHEDULE_DURATION_CHIPS_SECONDS: List<Int> = listOf(30, 45, 60, 90, 120)
+    val SCHEDULE_DURATION_CHIPS_SECONDS: List<Int> = listOf(30, 60, 90, 120)
+    val DAILY_SILENT_DURATIONS_MINUTES: List<Int> = listOf(10, 15, 20, 30)
 
     fun build(): PhoneControllerMetaResponse {
         val defaults = AppSettings()
@@ -224,6 +226,7 @@ object PhoneControllerMetaRegistry {
                 MetaOptionDto(secs.toString(), LocalizedText("${secs}s", "${secs}d"))
             },
             scheduleDurationChips = SCHEDULE_DURATION_CHIPS_SECONDS,
+            dailySilentDurationOptions = DAILY_SILENT_DURATIONS_MINUTES,
             bounds = bounds,
             defaults = MetaDefaultsDto(
                 calculationMethodName = defaults.calculationMethodName,

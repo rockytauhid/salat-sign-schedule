@@ -15,6 +15,7 @@ import com.salatsign.tv.data.model.MAX_MOSQUE_TAGLINE_LENGTH
 import com.salatsign.tv.data.model.MosqueFontPreset
 import com.salatsign.tv.data.model.MosqueIconPreset
 import com.salatsign.tv.data.model.PopularCityPresets
+import com.salatsign.tv.data.model.PrayerSilentConfig
 import com.salatsign.tv.data.model.SilentScreenConfig
 import com.salatsign.tv.data.model.ThemeMode
 import com.salatsign.tv.ui.templates.SlideTemplateRegistry
@@ -115,6 +116,20 @@ class PhoneControllerContractTest {
             assertTrue(
                 "silentJumuahDuration $mins out of SilentScreenConfig bounds",
                 mins in SilentScreenConfig.MIN_JUMUAH_DURATION_MINUTES..SilentScreenConfig.MAX_JUMUAH_DURATION_MINUTES
+            )
+        }
+        assertTrue(meta.dailySilentDurationOptions.isNotEmpty())
+        meta.dailySilentDurationOptions.forEach { mins ->
+            assertTrue(
+                "dailySilentDurationOption $mins out of PrayerSilentConfig bounds",
+                mins in PrayerSilentConfig.MIN_DURATION_MINUTES..PrayerSilentConfig.MAX_DURATION_MINUTES
+            )
+        }
+        assertTrue(meta.scheduleDurationChips.isNotEmpty())
+        meta.scheduleDurationChips.forEach { secs ->
+            assertTrue(
+                "scheduleDurationChip $secs out of bounds",
+                secs in meta.bounds.scheduleDurationMinSeconds..meta.bounds.scheduleDurationMaxSeconds
             )
         }
     }

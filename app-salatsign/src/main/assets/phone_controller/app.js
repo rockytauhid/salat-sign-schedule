@@ -731,6 +731,12 @@ function applyControllerMeta(meta) {
   if (latEl && b.latitudeMin !== undefined) { latEl.min = b.latitudeMin; latEl.max = b.latitudeMax; }
   const lonEl = document.getElementById('locLongitude');
   if (lonEl && b.longitudeMin !== undefined) { lonEl.min = b.longitudeMin; lonEl.max = b.longitudeMax; }
+  const offsetHelp = document.getElementById('prayerOffsetsHelp');
+  if (offsetHelp && b.prayerOffsetMinMinutes !== undefined && b.prayerOffsetMaxMinutes !== undefined) {
+    offsetHelp.textContent = 'Fine-tune calculated times by ' +
+      b.prayerOffsetMinMinutes + ' to +' + b.prayerOffsetMaxMinutes + ' minutes.';
+  }
+  renderSchedDurChips();
 }
 
 async function loadAll() {
@@ -1115,9 +1121,20 @@ async function leavePeerGroup() {
 }
 
 function renderSchedDurChips() {
-  const chips = document.querySelectorAll('#schedDurChips .chip');
-  [30, 60, 90, 120].forEach((val, idx) => {
-    if (chips[idx]) chips[idx].classList.toggle('sel', currentSchedDur === val);
+  const container = document.getElementById('schedDurChips');
+  if (!container) return;
+  const chipsList = (controllerMeta && Array.isArray(controllerMeta.scheduleDurationChips) && controllerMeta.scheduleDurationChips.length)
+    ? controllerMeta.scheduleDurationChips
+    : [30, 60, 90, 120];
+  container.innerHTML = '';
+  chipsList.forEach(val => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chip' + (currentSchedDur === val ? ' sel' : '');
+    btn.dataset.durationSeconds = String(val);
+    btn.textContent = val + 's';
+    btn.addEventListener('click', () => { setSchedDur(val); });
+    container.appendChild(btn);
   });
 }
 async function setSchedDur(sec) {
@@ -2422,9 +2439,12 @@ function onCityPresetChange() {
 function renderPrayerOffsets() {
   const container = document.getElementById('prayerOffsetsContainer');
   if (!container) return;
+  const b = (controllerMeta && controllerMeta.bounds) || {};
+  const minOff = (b.prayerOffsetMinMinutes !== undefined) ? b.prayerOffsetMinMinutes : -30;
+  const maxOff = (b.prayerOffsetMaxMinutes !== undefined) ? b.prayerOffsetMaxMinutes : 30;
   container.innerHTML = '';
   OFFSET_PRAYERS.forEach(p => {
-    const val = Math.max(-30, Math.min(30, prayerOffsetValues[p.key] || 0));
+    const val = Math.max(minOff, Math.min(maxOff, prayerOffsetValues[p.key] || 0));
     const row = document.createElement('div');
     row.className = 'iq-row';
     const left = document.createElement('div');
@@ -2438,7 +2458,7 @@ function renderPrayerOffsets() {
     minus.className = 'chip';
     minus.textContent = '-1';
     minus.onclick = () => {
-      prayerOffsetValues[p.key] = Math.max(-30, (prayerOffsetValues[p.key] || 0) - 1);
+      prayerOffsetValues[p.key] = Math.max(minOff, (prayerOffsetValues[p.key] || 0) - 1);
       markPaneDirty('schedule');
       renderPrayerOffsets();
     };
@@ -2450,7 +2470,7 @@ function renderPrayerOffsets() {
     plus.className = 'chip';
     plus.textContent = '+1';
     plus.onclick = () => {
-      prayerOffsetValues[p.key] = Math.min(30, (prayerOffsetValues[p.key] || 0) + 1);
+      prayerOffsetValues[p.key] = Math.min(maxOff, (prayerOffsetValues[p.key] || 0) + 1);
       markPaneDirty('schedule');
       renderPrayerOffsets();
     };
@@ -2552,7 +2572,9 @@ function renderDailySilent() {
       dur.className = 'chip';
       dur.textContent = cfg.durationMinutes + 'm';
       dur.onclick = () => {
-        const opts = [10, 15, 20, 30];
+        const opts = (controllerMeta && Array.isArray(controllerMeta.dailySilentDurationOptions) && controllerMeta.dailySilentDurationOptions.length)
+          ? controllerMeta.dailySilentDurationOptions
+          : [10, 15, 20, 30];
         const i = opts.indexOf(cfg.durationMinutes);
         cfg.durationMinutes = opts[(i + 1) % opts.length];
         markPaneDirty('silentSchedule');
@@ -2824,10 +2846,6 @@ const CLICK_ACTIONS = {
   tabSilent: () => { openTab('silent'); },
   tabTvs: () => { openTab('notice'); },
   tabBranding: () => { openTab('branding'); },
-  schedDur30: () => { setSchedDur(30); },
-  schedDur60: () => { setSchedDur(60); },
-  schedDur90: () => { setSchedDur(90); },
-  schedDur120: () => { setSchedDur(120); },
   addTextRow: () => { addTextRow('', ''); },
   addBulletRow: () => { addTextRow('• ', 'LEFT'); },
   addNumberedRow: () => { addNumberedRow(); },
