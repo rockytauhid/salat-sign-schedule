@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,13 +35,13 @@ import com.salatsign.tv.ui.templates.kit.TemplateQrCode
 import com.salatsign.tv.ui.templates.kit.TemplateScaffold
 import com.salatsign.tv.ui.theme.TvTypography
 
-/** Donation appeal with bank transfer details on the left and an optional large QR code on the right. */
+/** Donation appeal with a centered title/subtitle, bank transfer details, and an optional large QR code. */
 object DonationQrTemplate : SlideTemplate {
     override val id = "donation_qr"
     override val name = LocalizedText("Donation / QR Appeal", "Ajakan Donasi / QR")
     override val description = LocalizedText(
-        "Title, subtitle and bank details on the left with an optional large scannable QR code on the right.",
-        "Judul, subjudul, dan detail bank di kiri dengan kode QR besar opsional di kanan."
+        "Centered title and subtitle at the top, bank details on the left, and an optional large scannable QR code on the right.",
+        "Judul dan subjudul di tengah atas, detail bank di kiri, dan kode QR besar opsional di kanan."
     )
     override val category = TemplateCategory.DONATION
     override val defaultDurationSeconds = 20
@@ -58,15 +57,7 @@ object DonationQrTemplate : SlideTemplate {
         TemplateField.Text(
             key = "subtitle",
             label = LocalizedText("Subtitle", "Subjudul"),
-            defaultValue = "Your generous contribution helps maintain our mosque",
-            maxLength = 160,
-            multiline = true
-        ),
-        TemplateField.Text(
-            key = "subtitle2",
-            label = LocalizedText("Subtitle 2 (optional)", "Subjudul 2 (opsional)"),
-            placeholder = LocalizedText("Optional second line of subtitle", "Baris kedua subjudul (opsional)"),
-            defaultValue = "and support our ongoing community programs.",
+            defaultValue = "Your generous contribution helps maintain our mosque and support our ongoing community programs.",
             maxLength = 160,
             multiline = true
         ),
@@ -144,7 +135,6 @@ object DonationQrTemplate : SlideTemplate {
         val language = context.appLanguage
         val heading = data.text("heading")
         val subtitle = data.text("subtitle").trim()
-        val subtitle2 = data.text("subtitle2").trim()
         val closingNote = data.text("closingNote").trim()
         val qrPayload = data.text("qrPayload").trim()
         val hasQr = qrPayload.isNotBlank()
@@ -168,74 +158,48 @@ object DonationQrTemplate : SlideTemplate {
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Text(
+                    text = heading,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    style = TvTypography.HeaderTitle.copy(
+                        fontSize = 42.sp,
+                        lineHeight = 48.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = colorScheme.primary
+                    )
+                )
+                if (subtitle.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = subtitle,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.widthIn(max = 960.dp),
+                        style = TvTypography.BodyLabel.copy(
+                            fontSize = 20.sp,
+                            lineHeight = 27.sp,
+                            color = colorScheme.onBackground.copy(alpha = 0.85f)
+                        )
+                    )
+                }
+
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(40.dp),
+                        .fillMaxWidth()
+                        .padding(top = if (dense) 20.dp else 28.dp),
+                    horizontalArrangement = Arrangement.spacedBy(48.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .padding(
-                                top = if (dense) 8.dp else 12.dp,
-                                bottom = if (dense) 4.dp else 12.dp
-                            ),
+                        modifier = Modifier.weight(1f),
                         horizontalAlignment = if (hasQr) Alignment.Start else Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Top
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        Text(
-                            text = heading,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = if (hasQr) TextAlign.Start else TextAlign.Center,
-                            style = TvTypography.HeaderTitle.copy(
-                                fontSize = 42.sp,
-                                lineHeight = 48.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = colorScheme.primary
-                            )
-                        )
-                        if (subtitle.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = subtitle,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = if (hasQr) TextAlign.Start else TextAlign.Center,
-                                style = TvTypography.BodyLabel.copy(
-                                    fontSize = 20.sp,
-                                    lineHeight = 27.sp,
-                                    color = colorScheme.onBackground.copy(alpha = 0.85f)
-                                )
-                            )
-                        }
-                        if (subtitle2.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = subtitle2,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = if (hasQr) TextAlign.Start else TextAlign.Center,
-                                style = TvTypography.BodyLabel.copy(
-                                    fontSize = 20.sp,
-                                    lineHeight = 27.sp,
-                                    color = colorScheme.onBackground.copy(alpha = 0.85f)
-                                )
-                            )
-                        }
                         if (bankDetails.isNotEmpty()) {
-                            Spacer(
-                                modifier = Modifier.height(
-                                    when {
-                                        dense -> 34.dp
-                                        compact -> 40.dp
-                                        else -> 48.dp
-                                    }
-                                )
-                            )
                             Column(
                                 modifier = if (hasQr) Modifier.fillMaxWidth() else Modifier.width(IntrinsicSize.Max),
                                 verticalArrangement = Arrangement.spacedBy(
@@ -279,7 +243,7 @@ object DonationQrTemplate : SlideTemplate {
                             }
                         }
                         if (closingNote.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(if (dense) 36.dp else 38.dp))
+                            Spacer(modifier = Modifier.height(if (dense) 24.dp else 28.dp))
                             Text(
                                 text = closingNote,
                                 maxLines = 2,
