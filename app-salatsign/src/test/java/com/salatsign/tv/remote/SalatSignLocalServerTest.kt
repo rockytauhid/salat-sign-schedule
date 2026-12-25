@@ -88,6 +88,7 @@ class SalatSignLocalServerTest {
 
         override suspend fun setSetupCompleted(completed: Boolean) { state.value = state.value.copy(isSetupCompleted = completed) }
         override suspend fun setThemeMode(mode: ThemeMode) { state.value = state.value.copy(themeMode = mode) }
+        override suspend fun setScheduleThemeId(themeId: String) { state.value = state.value.copy(scheduleThemeId = themeId.trim()) }
         override suspend fun selectCity(city: CityPreset) { state.value = state.value.copy(cityName = city.name) }
         override suspend fun updateLocation(latitude: Double, longitude: Double, cityName: String, method: String?, zoneId: String?) {
             state.value = state.value.copy(

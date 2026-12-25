@@ -65,6 +65,7 @@ fun MosqueSettingsScreen(
     settings: AppSettings,
     slides: List<AnnouncementSlide> = emptyList(),
     onSetThemeMode: (ThemeMode) -> Unit,
+    onSetScheduleThemeId: (String) -> Unit = {},
     onSelectCity: (CityPreset) -> Unit,
     onSetCalculationMethod: (String) -> Unit,
     onSetMadhab: (String) -> Unit,
@@ -263,6 +264,8 @@ fun MosqueSettingsScreen(
                         onSetShowArabicPrayerNames = onSetShowArabicPrayerNames,
                         onSetShowStrikeHighlight = onSetShowStrikeHighlight,
                         onSetThemeMode = onSetThemeMode,
+                        host = com.salatsign.tv.ui.themes.contract.ScheduleHost.SALATSIGN,
+                        onSetScheduleThemeId = onSetScheduleThemeId,
                         bannerDescriptionRes = R.string.settings_prayer_alert_banner_desc_mosque
                     )
                 }

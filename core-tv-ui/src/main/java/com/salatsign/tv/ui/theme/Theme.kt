@@ -49,10 +49,9 @@ val LocalIsDarkTheme = compositionLocalOf { true }
 @Composable
 fun SalatSignTheme(
     isDark: Boolean = true,
+    colorScheme: ColorScheme = if (isDark) DarkTvColorScheme else LightTvColorScheme,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (isDark) DarkTvColorScheme else LightTvColorScheme
-
     CompositionLocalProvider(LocalIsDarkTheme provides isDark) {
         MaterialTheme(
             colorScheme = colorScheme,

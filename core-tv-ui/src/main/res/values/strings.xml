@@ -165,7 +165,8 @@
     <string name="settings_pin_warning_desc">The public mosque TV display is accessible to anyone. Change to a custom 4–8 digit PIN immediately.</string>
     <string name="settings_section_language">Display Language</string>
     <string name="settings_section_time_display">Time &amp; Display</string>
-    <string name="settings_section_theme">Display Theme (Dark / Light)</string>
+    <string name="settings_section_schedule_theme">Theme</string>
+    <string name="settings_section_theme">Brightness (Dark / Light)</string>
     <string name="settings_section_calc_method">Prayer Calculation Method</string>
     <string name="settings_section_madhab">Asr Prayer Madhab</string>
     <string name="settings_madhab_standard">Standard (Shafi\'i, Maliki, Hanbali)</string>

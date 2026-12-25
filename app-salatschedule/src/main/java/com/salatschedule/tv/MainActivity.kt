@@ -121,13 +121,19 @@ class MainActivity : ComponentActivity() {
                 onLanguageChanged = { recreate() }
             )
 
-            val isDark = rememberResolvedDarkTheme(
+            val resolvedDark = rememberResolvedDarkTheme(
                 themeMode = settings.themeMode,
                 prayerTimesDay = homeUiState.prayerTimesDay,
                 zoneId = settings.zoneId
             )
+            val activeTheme = com.salatsign.tv.ui.themes.ScheduleThemeRegistry.resolve(
+                settings.scheduleThemeId,
+                com.salatsign.tv.ui.themes.contract.ScheduleHost.SALATSCHEDULE
+            )
+            val isDark = com.salatsign.tv.ui.themes.ScheduleThemeRegistry.resolveEffectiveDarkTheme(activeTheme, resolvedDark)
+            val colorScheme = com.salatsign.tv.ui.themes.ScheduleThemeRegistry.resolveColorScheme(activeTheme, isDark)
 
-            SalatSignTheme(isDark = isDark) {
+            SalatSignTheme(isDark = isDark, colorScheme = colorScheme) {
                 SalatScheduleMainContent(
                     homeViewModel = homeViewModel,
                     settingsViewModel = settingsViewModel,
@@ -222,6 +228,7 @@ private fun SalatScheduleMainContent(
                 HomeSettingsScreen(
                     settings = settings,
                     onSetThemeMode = { settingsViewModel.setThemeMode(it) },
+                    onSetScheduleThemeId = { settingsViewModel.setScheduleThemeId(it) },
                     onSelectCity = { settingsViewModel.selectCity(it) },
                     onSetCalculationMethod = { settingsViewModel.setCalculationMethod(it) },
                     onSetMadhab = { settingsViewModel.setMadhab(it) },

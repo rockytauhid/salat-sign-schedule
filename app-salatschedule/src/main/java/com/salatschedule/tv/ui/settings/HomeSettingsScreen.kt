@@ -113,6 +113,7 @@ private object HomeSettingsCategoryIds {
 fun HomeSettingsScreen(
     settings: AppSettings,
     onSetThemeMode: (ThemeMode) -> Unit,
+    onSetScheduleThemeId: (String) -> Unit = {},
     onSelectCity: (CityPreset) -> Unit,
     onSetCalculationMethod: (String) -> Unit,
     onSetMadhab: (String) -> Unit,
@@ -235,7 +236,9 @@ fun HomeSettingsScreen(
                         onSet24HourFormat = onSet24HourFormat,
                         onSetShowArabicPrayerNames = onSetShowArabicPrayerNames,
                         onSetShowStrikeHighlight = onSetShowStrikeHighlight,
-                        onSetThemeMode = onSetThemeMode
+                        onSetThemeMode = onSetThemeMode,
+                        host = com.salatsign.tv.ui.themes.contract.ScheduleHost.SALATSCHEDULE,
+                        onSetScheduleThemeId = onSetScheduleThemeId
                     )
                 }
 

@@ -712,6 +712,7 @@ function applyControllerMeta(meta) {
   populateSelectOptions('noticeDuration', meta.noticeDurations, def.noticeDurationMinutes);
   populateSelectOptions('mosqueIconPreset', meta.mosqueIconPresets, def.mosqueIconPreset);
   populateSelectOptions('mosqueFontPreset', meta.mosqueFontPresets, def.mosqueFontPreset);
+  populateSelectOptions('scheduleThemeId', meta.scheduleThemes, def.scheduleThemeId);
   populateSelectOptions('appLanguage', meta.appLanguages, def.appLanguage);
   populateSelectOptions('themeMode', meta.themeModes, def.themeMode);
   populateSelectOptions('is24Hour', meta.timeFormats, String(!!def.is24HourFormat));
@@ -761,6 +762,8 @@ async function loadAll() {
     document.getElementById('mosqueSubtitle').value = d.mosqueSubtitle || '';
     document.getElementById('mosqueIconPreset').value = d.mosqueIconPreset || 'DOME_CRESCENT';
     document.getElementById('mosqueFontPreset').value = d.mosqueFontPreset || 'MODERN_SANS';
+    const schedThemeEl = document.getElementById('scheduleThemeId');
+    if (schedThemeEl) schedThemeEl.value = d.scheduleThemeId || 'classic';
     const appLang = (d.appLanguage === 'ID') ? 'ID' : 'EN';
     document.documentElement.lang = (appLang === 'ID') ? 'id' : 'en';
     if (controllerMeta) applyControllerMeta(controllerMeta);
@@ -2640,6 +2643,7 @@ async function saveBranding() {
       mosqueSubtitle: document.getElementById('mosqueSubtitle').value.trim(),
       mosqueIconPreset: document.getElementById('mosqueIconPreset').value,
       mosqueFontPreset: document.getElementById('mosqueFontPreset').value,
+      scheduleThemeId: document.getElementById('scheduleThemeId').value,
       appLanguage: document.getElementById('appLanguage').value,
       themeMode: document.getElementById('themeMode').value,
       is24HourFormat: document.getElementById('is24Hour').value === 'true',

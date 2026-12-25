@@ -55,6 +55,10 @@ class HomeSettingsViewModel(
         viewModelScope.launch { repository.setThemeMode(mode) }
     }
 
+    fun setScheduleThemeId(themeId: String) {
+        viewModelScope.launch { repository.setScheduleThemeId(themeId) }
+    }
+
     fun selectCity(city: CityPreset) {
         viewModelScope.launch {
             repository.selectCity(city)

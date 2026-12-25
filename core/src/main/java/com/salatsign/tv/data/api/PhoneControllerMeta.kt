@@ -5,6 +5,7 @@ package com.salatsign.tv.data.api
 
 import com.salatsign.tv.data.model.AppLanguage
 import com.salatsign.tv.data.model.AppSettings
+import com.salatsign.tv.data.model.DEFAULT_SCHEDULE_THEME_ID
 import com.salatsign.tv.data.model.JumuahMode
 import com.salatsign.tv.data.model.LocalizedText
 import com.salatsign.tv.data.model.MAX_MOSQUE_NAME_LENGTH
@@ -66,6 +67,7 @@ data class MetaDefaultsDto(
     val noticeDurationMinutes: Int,
     val mosqueIconPreset: String,
     val mosqueFontPreset: String,
+    val scheduleThemeId: String = DEFAULT_SCHEDULE_THEME_ID,
     val appLanguage: String,
     val themeMode: String,
     val is24HourFormat: Boolean,
@@ -90,6 +92,7 @@ data class PhoneControllerMetaResponse(
     val noticeDurations: List<MetaOptionDto>,
     val mosqueIconPresets: List<MetaOptionDto>,
     val mosqueFontPresets: List<MetaOptionDto>,
+    val scheduleThemes: List<MetaOptionDto> = emptyList(),
     val appLanguages: List<MetaOptionDto>,
     val themeModes: List<MetaOptionDto>,
     val timeFormats: List<MetaOptionDto>,
@@ -128,7 +131,11 @@ object PhoneControllerMetaRegistry {
     val SCHEDULE_DURATION_CHIPS_SECONDS: List<Int> = listOf(30, 60, 90, 120)
     val DAILY_SILENT_DURATIONS_MINUTES: List<Int> = listOf(10, 15, 20, 30)
 
-    fun build(): PhoneControllerMetaResponse {
+    fun build(
+        scheduleThemes: List<MetaOptionDto> = listOf(
+            MetaOptionDto(DEFAULT_SCHEDULE_THEME_ID, LocalizedText("Classic Emerald", "Klasik Zamrud"))
+        )
+    ): PhoneControllerMetaResponse {
         val defaults = AppSettings()
         val bounds = MetaBoundsDto()
         return PhoneControllerMetaResponse(
@@ -203,6 +210,7 @@ object PhoneControllerMetaRegistry {
                     MosqueFontPreset.CLEAN_TECH -> MetaOptionDto(preset.name, LocalizedText("Clean Tech", "Clean Tech"))
                 }
             },
+            scheduleThemes = scheduleThemes,
             appLanguages = AppLanguage.ShippedLanguages.map { lang ->
                 when (lang) {
                     AppLanguage.EN -> MetaOptionDto(lang.name, LocalizedText("English", "English"))
@@ -239,6 +247,7 @@ object PhoneControllerMetaRegistry {
                 noticeDurationMinutes = 10,
                 mosqueIconPreset = defaults.mosqueIconPreset.name,
                 mosqueFontPreset = defaults.mosqueFontPreset.name,
+                scheduleThemeId = defaults.scheduleThemeId,
                 appLanguage = if (defaults.appLanguage in AppLanguage.ShippedLanguages) defaults.appLanguage.name else AppLanguage.EN.name,
                 themeMode = defaults.themeMode.name,
                 is24HourFormat = defaults.is24HourFormat,

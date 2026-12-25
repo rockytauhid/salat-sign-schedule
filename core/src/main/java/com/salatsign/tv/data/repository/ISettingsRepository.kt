@@ -26,6 +26,7 @@ interface ISettingsRepository {
 
     suspend fun setSetupCompleted(completed: Boolean)
     suspend fun setThemeMode(mode: ThemeMode)
+    suspend fun setScheduleThemeId(themeId: String)
     suspend fun selectCity(city: CityPreset)
     suspend fun updateLocation(
         latitude: Double,

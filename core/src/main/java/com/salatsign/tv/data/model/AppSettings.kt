@@ -181,10 +181,13 @@ val PopularCityPresets = listOf(
 
 const val MAX_MOSQUE_NAME_LENGTH = 36
 const val MAX_MOSQUE_TAGLINE_LENGTH = 60
+const val DEFAULT_SCHEDULE_THEME_ID = "classic"
+val SCHEDULE_THEME_ID_REGEX: Regex = Regex("^[a-z0-9_]{3,48}$")
 
 data class AppSettings(
     val isSetupCompleted: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.ALWAYS_DARK,
+    val scheduleThemeId: String = DEFAULT_SCHEDULE_THEME_ID,
     val latitude: Double = -35.2809,
     val longitude: Double = 149.1300,
     val cityName: String = "Canberra, ACT, Australia",

@@ -91,6 +91,7 @@ class PhoneControllerContractTest {
         assertEquals(settings.silentScreen.jumuahDurationMinutes, meta.defaults.silentJumuahDurationMinutes)
         assertEquals(settings.mosqueIconPreset.name, meta.defaults.mosqueIconPreset)
         assertEquals(settings.mosqueFontPreset.name, meta.defaults.mosqueFontPreset)
+        assertEquals(settings.scheduleThemeId, meta.defaults.scheduleThemeId)
         assertEquals(settings.themeMode.name, meta.defaults.themeMode)
         assertEquals(settings.is24HourFormat, meta.defaults.is24HourFormat)
         assertEquals(settings.scheduleDurationSeconds, meta.defaults.scheduleDurationSeconds)
@@ -240,6 +241,7 @@ class PhoneControllerContractTest {
             "noticeDuration",
             "mosqueIconPreset",
             "mosqueFontPreset",
+            "scheduleThemeId",
             "appLanguage",
             "themeMode",
             "is24Hour"

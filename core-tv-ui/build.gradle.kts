@@ -4,6 +4,25 @@
 plugins {
     alias(libs.plugins.salatsign.android.library)
     alias(libs.plugins.salatsign.android.compose)
+    alias(libs.plugins.roborazzi)
+}
+
+val generateScheduleThemeRegistry = tasks.register<GenerateCatalogRegistryTask>("generateScheduleThemeRegistry") {
+    catalogDir.set(layout.projectDirectory.dir("src/main/java/com/salatsign/tv/ui/themes/catalog"))
+    interfaceName.set("ScheduleTheme")
+    interfaceFqn.set("com.salatsign.tv.ui.themes.contract.ScheduleTheme")
+    generatedPackage.set("com.salatsign.tv.ui.themes")
+    generatedObjectName.set("GeneratedScheduleThemeRegistry")
+    outputDir.set(layout.buildDirectory.dir("generated/source/scheduleThemes"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.java?.addGeneratedSourceDirectory(
+            generateScheduleThemeRegistry,
+            GenerateCatalogRegistryTask::outputDir
+        )
+    }
 }
 
 android {
@@ -11,6 +30,18 @@ android {
 
     lint {
         error.add("MissingTranslation")
+    }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+}
+
+tasks.withType<Test>().configureEach {
+    project.findProperty("generateThemePreviews")?.toString()?.let {
+        systemProperty("generateThemePreviews", it)
     }
 }
 
@@ -42,4 +73,10 @@ dependencies {
     api(libs.coil.compose)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

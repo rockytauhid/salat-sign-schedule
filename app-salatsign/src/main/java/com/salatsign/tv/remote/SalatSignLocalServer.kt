@@ -214,7 +214,10 @@ class SalatSignLocalServer(
     private val slideImagesDir: File? = null,
     private val logoImagesDir: File? = null,
     private val onDevicePaired: (PairedDeviceRecord) -> Unit = {},
-    private val slideTemplatesProvider: () -> List<SlideTemplate> = { SlideTemplateRegistry.all }
+    private val slideTemplatesProvider: () -> List<SlideTemplate> = { SlideTemplateRegistry.all },
+    private val scheduleThemesProvider: () -> List<com.salatsign.tv.ui.themes.contract.ScheduleTheme> = {
+        com.salatsign.tv.ui.themes.ScheduleThemeRegistry.forHost(com.salatsign.tv.ui.themes.contract.ScheduleHost.SALATSIGN)
+    }
 ) {
     companion object {
         private const val TAG = "SalatSignLocalServer"
@@ -2327,7 +2330,10 @@ class SalatSignLocalServer(
     }
 
     private fun handleGetMeta(): HttpResponse {
-        return typedJsonResponse(200, "OK", com.salatsign.tv.data.api.PhoneControllerMetaRegistry.build())
+        val themeOptions = scheduleThemesProvider().map {
+            com.salatsign.tv.data.api.MetaOptionDto(it.id, it.name)
+        }
+        return typedJsonResponse(200, "OK", com.salatsign.tv.data.api.PhoneControllerMetaRegistry.build(themeOptions))
     }
 
     private fun handleGetNoticePresets(): HttpResponse {
@@ -3046,6 +3052,7 @@ class SalatSignLocalServer(
             mosqueLogoUri = s.mosqueLogoUri,
             mosqueIconPreset = s.mosqueIconPreset.name,
             mosqueFontPreset = s.mosqueFontPreset.name,
+            scheduleThemeId = s.scheduleThemeId,
             appLanguage = s.appLanguage.name,
             cityName = s.cityName,
             latitude = s.latitude,
@@ -3327,6 +3334,17 @@ class SalatSignLocalServer(
             runCatching { MosqueFontPreset.valueOf(raw.uppercase(Locale.ROOT)) }.getOrNull()?.let {
                 settingsRepository.setMosqueFontPreset(it)
             }
+        }
+        patch.scheduleThemeId?.let { raw ->
+            val trimmed = raw.trim()
+            val knownTheme = scheduleThemesProvider().firstOrNull { it.id == trimmed }
+                ?: return errorResponse(
+                    400,
+                    "Bad Request",
+                    "invalid_schedule_theme",
+                    "Unknown schedule theme id: '$trimmed'."
+                )
+            settingsRepository.setScheduleThemeId(knownTheme.id)
         }
         patch.themeMode?.let { raw ->
             runCatching { ThemeMode.valueOf(raw.uppercase(Locale.ROOT)) }.getOrNull()?.let {

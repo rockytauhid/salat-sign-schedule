@@ -92,6 +92,10 @@ import com.salatsign.tv.ui.theme.AccentEmerald
 import com.salatsign.tv.ui.theme.AccentGold
 import com.salatsign.tv.ui.theme.EmeraldLight
 import com.salatsign.tv.ui.theme.TvTypography
+import com.salatsign.tv.ui.themes.ScheduleThemeRegistry
+import com.salatsign.tv.ui.themes.contract.ScheduleHost
+import com.salatsign.tv.ui.themes.contract.ScheduleThemeSlots
+import com.salatsign.tv.ui.themes.contract.ScheduleThemeState
 
 @Composable
 fun MosqueSignageScreen(
@@ -267,17 +271,26 @@ fun MosqueScheduleView(
 ) {
     val prayerTimes = uiState.prayerTimesDay
     val colorScheme = MaterialTheme.colorScheme
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colorScheme.background)
-            .overscanPadding()
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
+    val activeTheme = remember(uiState.settings.scheduleThemeId) {
+        ScheduleThemeRegistry.resolve(uiState.settings.scheduleThemeId, ScheduleHost.SALATSIGN)
+    }
+    val state = ScheduleThemeState(
+        host = ScheduleHost.SALATSIGN,
+        prayerTimesDay = prayerTimes,
+        isViewingToday = true,
+        strikePrayer = uiState.interruptedActivePrayer,
+        is24HourFormat = uiState.settings.is24HourFormat,
+        showArabicPrayerNames = uiState.settings.showArabicPrayerNames,
+        isDarkTheme = LocalIsDarkTheme.current,
+        appLanguage = uiState.settings.appLanguage,
+        cityName = uiState.settings.cityName,
+        zoneId = uiState.settings.zoneId,
+        mosqueName = uiState.settings.mosqueName,
+        mosqueSubtitle = uiState.settings.mosqueSubtitle,
+        mosqueLogoUri = uiState.settings.mosqueLogoUri
+    )
+    val slots = ScheduleThemeSlots(
+        header = { modifier ->
             // White-Label Header with Custom Mosque Icon & Font Presets
             LiveClockHeader(
                 isMosqueSignage = true,
@@ -291,11 +304,12 @@ fun MosqueScheduleView(
                 mosqueIconPreset = uiState.settings.mosqueIconPreset,
                 mosqueFontPreset = uiState.settings.mosqueFontPreset,
                 isViewingToday = true,
-                is24HourFormat = uiState.settings.is24HourFormat
+                is24HourFormat = uiState.settings.is24HourFormat,
+                modifier = modifier
             )
-
+        },
+        hero = { modifier ->
             if (prayerTimes != null) {
-                // Mosque Big Next / Active Prayer Banner
                 val nextPrayerItem = prayerTimes.nextPrayer
                 if (uiState.interruptedActivePrayer != null) {
                     // Exact-Time Strike Pulsing Banner
@@ -304,9 +318,7 @@ fun MosqueScheduleView(
                             ?: prayerTimes.prayers.first(),
                         is24HourFormat = uiState.settings.is24HourFormat,
                         showArabicPrayerNames = uiState.settings.showArabicPrayerNames,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1.3f)
+                        modifier = modifier
                     )
                 } else if (nextPrayerItem != null) {
                     MosqueNextPrayerBanner(
@@ -315,14 +327,13 @@ fun MosqueScheduleView(
                         countdown = prayerTimes.countdownFormatted,
                         is24HourFormat = uiState.settings.is24HourFormat,
                         showArabicPrayerNames = uiState.settings.showArabicPrayerNames,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1.3f)
+                        modifier = modifier
                     )
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
+            }
+        },
+        prayerCards = { modifier ->
+            if (prayerTimes != null) {
                 // 5 Daily Prayers + Sunrise Row
                 PrayerCardsRow(
                     prayers = prayerTimes.prayers,
@@ -330,12 +341,23 @@ fun MosqueScheduleView(
                     is24HourFormat = uiState.settings.is24HourFormat,
                     showArabicPrayerNames = uiState.settings.showArabicPrayerNames,
                     isMosqueSignage = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1.0f)
+                    modifier = modifier
                 )
             }
         }
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colorScheme.background)
+            .overscanPadding()
+    ) {
+        activeTheme.Render(
+            state = state,
+            slots = slots,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
 
@@ -512,23 +534,22 @@ fun MosqueNextPrayerBanner(
     val bannerShape = RoundedCornerShape(20.dp)
     val isDark = LocalIsDarkTheme.current
     val panelBg = if (isDark) colorScheme.surfaceVariant else colorScheme.surface
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .clip(bannerShape)
             .background(panelBg, bannerShape)
             .border(width = 1.5.dp, color = accentPrimary.copy(alpha = 0.45f), shape = bannerShape)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 32.dp, vertical = 18.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        val isCompactWidth = maxWidth < 600.dp
+        val secondaryNote = heroPrayer.secondaryTimeNote
+        val formattedIqamah = heroPrayer.formattedIqamahTime(is24HourFormat)
+
+        if (isCompactWidth) {
             Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 24.dp),
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp, vertical = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
                 Box(
@@ -537,7 +558,7 @@ fun MosqueNextPrayerBanner(
                             if (isShowingCurrent) accentSecondary.copy(alpha = 0.18f) else accentPrimary.copy(alpha = 0.16f),
                             RoundedCornerShape(8.dp)
                         )
-                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .padding(horizontal = 14.dp, vertical = 5.dp)
                 ) {
                     Text(
                         text = if (isShowingCurrent) {
@@ -545,6 +566,9 @@ fun MosqueNextPrayerBanner(
                         } else {
                             stringResource(R.string.mosque_next_prayer_badge)
                         },
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         style = TvTypography.BodyLabel.copy(
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
@@ -553,54 +577,54 @@ fun MosqueNextPrayerBanner(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Text(
-                        text = heroLabel,
-                        maxLines = 1,
-                        style = TvTypography.HeaderTitle.copy(
-                            fontSize = 42.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = colorScheme.onSurfaceVariant
-                        )
+                Text(
+                    text = heroLabel,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    style = TvTypography.HeaderTitle.copy(
+                        fontSize = 40.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = colorScheme.onSurfaceVariant
                     )
-                    if (showArabicPrayerNames) {
-                        Text(
-                            text = heroPrayer.prayer.arabicName,
-                            maxLines = 1,
-                            style = TvTypography.ArabicTitle.copy(fontSize = 30.sp, color = accentSecondary)
-                        )
-                    }
+                )
+                if (showArabicPrayerNames) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = heroPrayer.prayer.arabicName,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        style = TvTypography.ArabicTitle.copy(fontSize = 28.sp, color = accentSecondary)
+                    )
                 }
 
-                val secondaryNote = heroPrayer.secondaryTimeNote
                 if (secondaryNote != null) {
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = secondaryNote,
                         maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         style = TvTypography.Subtitle.copy(
-                            fontSize = 18.sp,
+                            fontSize = 17.sp,
                             fontWeight = FontWeight.Medium,
                             color = accentSecondary
                         )
                     )
                 }
 
-                val formattedIqamah = heroPrayer.formattedIqamahTime(is24HourFormat)
                 if (formattedIqamah != null) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Box(
                         modifier = Modifier
                             .background(accentPrimary.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                            .padding(horizontal = 14.dp, vertical = 5.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.mosque_iqamah_prefix, formattedIqamah),
                             maxLines = 1,
+                            softWrap = false,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             style = TvTypography.BodyLabel.copy(
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
@@ -609,18 +633,15 @@ fun MosqueNextPrayerBanner(
                         )
                     }
                 }
-            }
 
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.Center
-            ) {
+                Spacer(modifier = Modifier.height(20.dp))
+
                 Text(
                     text = countdown,
                     maxLines = 1,
                     softWrap = false,
                     style = TvTypography.ActivePrayerTime.copy(
-                        fontSize = 58.sp,
+                        fontSize = 54.sp,
                         color = colorScheme.onSurfaceVariant
                     )
                 )
@@ -628,13 +649,131 @@ fun MosqueNextPrayerBanner(
                 Text(
                     text = stringResource(R.string.schedule_until_prayer, nextLabel),
                     maxLines = 1,
-                    softWrap = false,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     style = TvTypography.CountdownText.copy(
-                        fontSize = 22.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.onSurfaceVariant
+                        color = colorScheme.onSurfaceVariant.copy(alpha = 0.88f)
                     )
                 )
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 32.dp, vertical = 18.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 24.dp),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                if (isShowingCurrent) accentSecondary.copy(alpha = 0.18f) else accentPrimary.copy(alpha = 0.16f),
+                                RoundedCornerShape(8.dp)
+                            )
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = if (isShowingCurrent) {
+                                stringResource(R.string.home_badge_active_prayer)
+                            } else {
+                                stringResource(R.string.mosque_next_prayer_badge)
+                            },
+                            style = TvTypography.BodyLabel.copy(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isShowingCurrent) accentSecondary else accentPrimary
+                            )
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Text(
+                            text = heroLabel,
+                            maxLines = 1,
+                            style = TvTypography.HeaderTitle.copy(
+                                fontSize = 42.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = colorScheme.onSurfaceVariant
+                            )
+                        )
+                        if (showArabicPrayerNames) {
+                            Text(
+                                text = heroPrayer.prayer.arabicName,
+                                maxLines = 1,
+                                style = TvTypography.ArabicTitle.copy(fontSize = 30.sp, color = accentSecondary)
+                            )
+                        }
+                    }
+
+                    if (secondaryNote != null) {
+                        Text(
+                            text = secondaryNote,
+                            maxLines = 1,
+                            style = TvTypography.Subtitle.copy(
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = accentSecondary
+                            )
+                        )
+                    }
+
+                    if (formattedIqamah != null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .background(accentPrimary.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.mosque_iqamah_prefix, formattedIqamah),
+                                maxLines = 1,
+                                style = TvTypography.BodyLabel.copy(
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accentPrimary
+                                )
+                            )
+                        }
+                    }
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = countdown,
+                        maxLines = 1,
+                        softWrap = false,
+                        style = TvTypography.ActivePrayerTime.copy(
+                            fontSize = 58.sp,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.schedule_until_prayer, nextLabel),
+                        maxLines = 1,
+                        softWrap = false,
+                        style = TvTypography.CountdownText.copy(
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    )
+                }
             }
         }
     }

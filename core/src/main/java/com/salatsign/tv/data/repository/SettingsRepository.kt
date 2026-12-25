@@ -50,6 +50,7 @@ class SettingsRepository(
     private object PreferencesKeys {
         val IS_SETUP_COMPLETED = booleanPreferencesKey("is_setup_completed")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val SCHEDULE_THEME_ID = stringPreferencesKey("schedule_theme_id")
         val LATITUDE = doublePreferencesKey("latitude")
         val LONGITUDE = doublePreferencesKey("longitude")
         val CITY_NAME = stringPreferencesKey("city_name")
@@ -177,6 +178,15 @@ class SettingsRepository(
             val isSetupCompleted = preferences[PreferencesKeys.IS_SETUP_COMPLETED] ?: false
             val themeModeStr = preferences[PreferencesKeys.THEME_MODE] ?: ThemeMode.ALWAYS_DARK.name
             val themeMode = runCatching { ThemeMode.valueOf(themeModeStr) }.getOrDefault(ThemeMode.ALWAYS_DARK)
+            val rawScheduleThemeId = preferences[PreferencesKeys.SCHEDULE_THEME_ID]?.trim()
+            val scheduleThemeId = if (
+                rawScheduleThemeId != null &&
+                com.salatsign.tv.data.model.SCHEDULE_THEME_ID_REGEX.matches(rawScheduleThemeId)
+            ) {
+                rawScheduleThemeId
+            } else {
+                com.salatsign.tv.data.model.DEFAULT_SCHEDULE_THEME_ID
+            }
 
             val latitude = preferences[PreferencesKeys.LATITUDE] ?: -35.2809
             val longitude = preferences[PreferencesKeys.LONGITUDE] ?: 149.1300
@@ -314,6 +324,7 @@ class SettingsRepository(
             AppSettings(
                 isSetupCompleted = isSetupCompleted,
                 themeMode = themeMode,
+                scheduleThemeId = scheduleThemeId,
                 latitude = latitude,
                 longitude = longitude,
                 cityName = cityName,
@@ -667,6 +678,16 @@ class SettingsRepository(
     override suspend fun setMosqueFontPreset(preset: MosqueFontPreset) {
         context.dataStore.edit { prefs ->
             prefs[PreferencesKeys.MOSQUE_FONT_PRESET] = preset.name
+        }
+    }
+
+    override suspend fun setScheduleThemeId(themeId: String) {
+        val trimmed = themeId.trim()
+        require(com.salatsign.tv.data.model.SCHEDULE_THEME_ID_REGEX.matches(trimmed)) {
+            "Invalid schedule theme id: '$themeId'"
+        }
+        context.dataStore.edit { prefs ->
+            prefs[PreferencesKeys.SCHEDULE_THEME_ID] = trimmed
         }
     }
 

@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.WbSunny
@@ -63,6 +63,10 @@ import com.salatsign.tv.ui.theme.AccentGold
 import com.salatsign.tv.ui.theme.EmeraldLight
 import com.salatsign.tv.ui.theme.LocalIsDarkTheme
 import com.salatsign.tv.ui.theme.TvTypography
+import com.salatsign.tv.ui.themes.ScheduleThemeRegistry
+import com.salatsign.tv.ui.themes.contract.ScheduleHost
+import com.salatsign.tv.ui.themes.contract.ScheduleThemeSlots
+import com.salatsign.tv.ui.themes.contract.ScheduleThemeState
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -103,19 +107,31 @@ fun HomeScreen(
         initialFocusRequester.requestFocus()
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colorScheme.background)
-            .overscanPadding()
-    ) {
-        val prayerTimes = uiState.prayerTimesDay
+    val prayerTimes = uiState.prayerTimesDay
+    val activeTheme = remember(uiState.settings.scheduleThemeId) {
+        ScheduleThemeRegistry.resolve(uiState.settings.scheduleThemeId, ScheduleHost.SALATSCHEDULE)
+    }
+    val themeState = ScheduleThemeState(
+        host = ScheduleHost.SALATSCHEDULE,
+        prayerTimesDay = prayerTimes,
+        isViewingToday = uiState.isViewingToday,
+        strikePrayer = uiState.activeStrikePrayer,
+        is24HourFormat = uiState.settings.is24HourFormat,
+        showArabicPrayerNames = uiState.settings.showArabicPrayerNames,
+        isDarkTheme = LocalIsDarkTheme.current,
+        appLanguage = uiState.settings.appLanguage,
+        cityName = uiState.settings.cityName,
+        zoneId = uiState.settings.zoneId
+    )
+    val nextEventSummary = nextIslamicEvent?.let { event ->
+        val eventName = stringResource(islamicEventNameRes(event.occurrence.eventId))
+        val rel = formatRelativeDaysLabel(event.daysRelativeToToday, context)
+        stringResource(R.string.islamic_cal_next_summary, eventName, rel)
+    }
 
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            // Dual Header (Branding + Gregorian/Hijri date + Live clock)
+    val themeSlots = ScheduleThemeSlots(
+        header = { modifier ->
+            // Dual Header (Round Icon + Nav Buttons + Next Event + Location + Live clock)
             LiveClockHeader(
                 isMosqueSignage = false,
                 gregorianDate = prayerTimes?.gregorianDate ?: "",
@@ -124,43 +140,17 @@ fun HomeScreen(
                 zoneId = uiState.settings.zoneId,
                 isViewingToday = uiState.isViewingToday,
                 is24HourFormat = uiState.settings.is24HourFormat,
+                nextEventSummary = nextEventSummary,
                 onPreviousDay = onPreviousDay,
                 onNextDay = onNextDay,
                 onTodayClick = onTodayClick,
                 onCalendarClick = onOpenCalendar,
                 onSettingsClick = onOpenSettings,
-                initialFocusRequester = initialFocusRequester
+                initialFocusRequester = initialFocusRequester,
+                modifier = modifier
             )
-
-            // Optional subtle next Islamic event line
-            if (nextIslamicEvent != null) {
-                val eventName = stringResource(islamicEventNameRes(nextIslamicEvent.occurrence.eventId))
-                val rel = formatRelativeDaysLabel(nextIslamicEvent.daysRelativeToToday, context)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CalendarMonth,
-                        contentDescription = null,
-                        tint = colorScheme.secondary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.islamic_cal_next_summary, eventName, rel),
-                        maxLines = 1,
-                        style = TvTypography.BodyLabel.copy(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colorScheme.onBackground.copy(alpha = 0.85f)
-                        )
-                    )
-                }
-            }
-
+        },
+        hero = { modifier ->
             if (prayerTimes != null) {
                 val activePrayerItem = prayerTimes.prayers.firstOrNull { it.isActive }
                 val nextPrayerItem = prayerTimes.nextPrayer
@@ -172,9 +162,7 @@ fun HomeScreen(
                         prayer = strikeItem,
                         is24HourFormat = uiState.settings.is24HourFormat,
                         showArabicPrayerNames = uiState.settings.showArabicPrayerNames,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1.3f)
+                        modifier = modifier
                     )
                 } else if (uiState.isViewingToday && nextPrayerItem != null) {
                     NextPrayerSpotlightCard(
@@ -185,34 +173,42 @@ fun HomeScreen(
                         adhanType = uiState.settings.adhanFor(nextPrayerItem.prayer).type,
                         is24HourFormat = uiState.settings.is24HourFormat,
                         showArabicPrayerNames = uiState.settings.showArabicPrayerNames,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1.3f)
+                        modifier = modifier
                     )
                 } else {
                     // Non-today summary header
                     NonTodaySummaryCard(
                         dateFormatted = prayerTimes.gregorianDate,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(0.7f)
+                        modifier = modifier
                     )
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
+            }
+        },
+        prayerCards = { modifier ->
+            if (prayerTimes != null) {
                 // 5 Daily Prayers + Sunrise Row
                 PrayerCardsRow(
                     prayers = prayerTimes.prayers,
                     sunriseTime = prayerTimes.formattedSunrise(uiState.settings.is24HourFormat),
                     is24HourFormat = uiState.settings.is24HourFormat,
                     showArabicPrayerNames = uiState.settings.showArabicPrayerNames,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1.0f)
+                    modifier = modifier
                 )
             }
         }
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colorScheme.background)
+            .overscanPadding()
+    ) {
+        activeTheme.Render(
+            state = themeState,
+            slots = themeSlots,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
 
@@ -371,25 +367,21 @@ fun NextPrayerSpotlightCard(
 
     // Non-focusable display panel: spotlight is informational only
     val spotlightShape = RoundedCornerShape(20.dp)
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .clip(spotlightShape)
             .background(panelBg, spotlightShape)
             .border(1.5.dp, accentPrimary.copy(alpha = 0.45f), spotlightShape)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 32.dp, vertical = 18.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Left: Current Active Prayer (or Next Prayer between Sunrise & Dhuhr) + Ticking Countdown
+        val isCompactWidth = maxWidth < 600.dp
+
+        if (isCompactWidth) {
             Column(
-                verticalArrangement = Arrangement.Center,
                 modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 24.dp)
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp, vertical = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
                 Box(
                     modifier = Modifier
@@ -397,7 +389,7 @@ fun NextPrayerSpotlightCard(
                             if (isShowingCurrent) accentSecondary.copy(alpha = 0.18f) else accentPrimary.copy(alpha = 0.16f),
                             RoundedCornerShape(8.dp)
                         )
-                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .padding(horizontal = 14.dp, vertical = 5.dp)
                 ) {
                     Text(
                         text = if (isShowingCurrent) {
@@ -405,6 +397,9 @@ fun NextPrayerSpotlightCard(
                         } else {
                             stringResource(R.string.home_badge_next_prayer)
                         },
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         style = TvTypography.BodyLabel.copy(
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
@@ -413,37 +408,34 @@ fun NextPrayerSpotlightCard(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Text(
-                        text = heroLabel,
-                        maxLines = 1,
-                        style = TvTypography.HeaderTitle.copy(
-                            fontSize = 42.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = colorScheme.onSurfaceVariant
-                        )
+                Text(
+                    text = heroLabel,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    style = TvTypography.HeaderTitle.copy(
+                        fontSize = 40.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = colorScheme.onSurfaceVariant
                     )
-                    if (showArabicPrayerNames) {
-                        Text(
-                            text = heroPrayer.prayer.arabicName,
-                            maxLines = 1,
-                            style = TvTypography.ArabicTitle.copy(fontSize = 30.sp, color = accentSecondary)
-                        )
-                    }
+                )
+                if (showArabicPrayerNames) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = heroPrayer.prayer.arabicName,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        style = TvTypography.ArabicTitle.copy(fontSize = 28.sp, color = accentSecondary)
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Reminder Badge
                 Row(
                     modifier = Modifier
                         .background(badgeBg, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -455,22 +447,21 @@ fun NextPrayerSpotlightCard(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = if (isReminderEnabled) stringResource(R.string.home_reminder_active) else stringResource(R.string.home_reminder_inactive),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         style = TvTypography.BodyLabel.copy(fontSize = 14.sp, color = colorScheme.onSurface)
                     )
                 }
-            }
 
-            // Right: Big Live Countdown & "Until <Next Prayer>"
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.Center
-            ) {
+                Spacer(modifier = Modifier.height(20.dp))
+
                 Text(
                     text = countdown,
                     maxLines = 1,
                     softWrap = false,
                     style = TvTypography.ActivePrayerTime.copy(
-                        fontSize = 58.sp,
+                        fontSize = 54.sp,
                         color = colorScheme.onSurfaceVariant
                     )
                 )
@@ -480,13 +471,126 @@ fun NextPrayerSpotlightCard(
                 Text(
                     text = stringResource(R.string.schedule_until_prayer, nextLabel),
                     maxLines = 1,
-                    softWrap = false,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     style = TvTypography.CountdownText.copy(
-                        fontSize = 22.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.onSurfaceVariant
+                        color = colorScheme.onSurfaceVariant.copy(alpha = 0.88f)
                     )
                 )
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 32.dp, vertical = 18.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Left: Current Active Prayer (or Next Prayer between Sunrise & Dhuhr) + Ticking Countdown
+                Column(
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 24.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                if (isShowingCurrent) accentSecondary.copy(alpha = 0.18f) else accentPrimary.copy(alpha = 0.16f),
+                                RoundedCornerShape(8.dp)
+                            )
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = if (isShowingCurrent) {
+                                stringResource(R.string.home_badge_active_prayer)
+                            } else {
+                                stringResource(R.string.home_badge_next_prayer)
+                            },
+                            style = TvTypography.BodyLabel.copy(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isShowingCurrent) accentSecondary else accentPrimary
+                            )
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Text(
+                            text = heroLabel,
+                            maxLines = 1,
+                            style = TvTypography.HeaderTitle.copy(
+                                fontSize = 42.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = colorScheme.onSurfaceVariant
+                            )
+                        )
+                        if (showArabicPrayerNames) {
+                            Text(
+                                text = heroPrayer.prayer.arabicName,
+                                maxLines = 1,
+                                style = TvTypography.ArabicTitle.copy(fontSize = 30.sp, color = accentSecondary)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Reminder Badge
+                    Row(
+                        modifier = Modifier
+                            .background(badgeBg, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (isReminderEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsOff,
+                            contentDescription = null,
+                            tint = if (isReminderEnabled) accentPrimary else colorScheme.onSurface.copy(alpha = 0.6f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (isReminderEnabled) stringResource(R.string.home_reminder_active) else stringResource(R.string.home_reminder_inactive),
+                            style = TvTypography.BodyLabel.copy(fontSize = 14.sp, color = colorScheme.onSurface)
+                        )
+                    }
+                }
+
+                // Right: Big Live Countdown & "Until <Next Prayer>"
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = countdown,
+                        maxLines = 1,
+                        softWrap = false,
+                        style = TvTypography.ActivePrayerTime.copy(
+                            fontSize = 58.sp,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Text(
+                        text = stringResource(R.string.schedule_until_prayer, nextLabel),
+                        maxLines = 1,
+                        softWrap = false,
+                        style = TvTypography.CountdownText.copy(
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    )
+                }
             }
         }
     }

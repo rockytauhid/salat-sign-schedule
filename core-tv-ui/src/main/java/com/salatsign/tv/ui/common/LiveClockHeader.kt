@@ -3,6 +3,7 @@
 
 package com.salatsign.tv.ui.common
 
+import android.graphics.drawable.AdaptiveIconDrawable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -11,10 +12,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -36,6 +39,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.graphics.drawable.toBitmap
@@ -81,12 +85,14 @@ fun LiveClockHeader(
     mosqueFontPreset: MosqueFontPreset = MosqueFontPreset.MODERN_SANS,
     isViewingToday: Boolean = true,
     is24HourFormat: Boolean = false,
+    nextEventSummary: String? = null,
     onPreviousDay: () -> Unit = {},
     onNextDay: () -> Unit = {},
     onTodayClick: () -> Unit = {},
     onCalendarClick: (() -> Unit)? = null,
     onSettingsClick: () -> Unit = {},
-    initialFocusRequester: FocusRequester? = null
+    initialFocusRequester: FocusRequester? = null,
+    modifier: Modifier = Modifier
 ) {
     val clockOverride = LocalLiveClockOverride.current
     val zone = remember(zoneId) {
@@ -120,7 +126,7 @@ fun LiveClockHeader(
     val shortCityName = remember(cityName) { formatHeaderCity(cityName) }
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(bottom = 16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -196,62 +202,69 @@ fun LiveClockHeader(
                 }
             }
         } else {
-            // Home / Personal Mode: App Name & City + D-pad Date Traversal Buttons
+            // Home / Personal Mode: Round App Icon + D-pad Date Traversal Buttons & Location
             Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 val context = LocalContext.current
-                val appIconBitmap = remember(context) {
+                val appIconLayers = remember(context) {
                     runCatching {
-                        context.packageManager
-                            .getApplicationIcon(context.applicationInfo)
-                            .toBitmap(width = 128, height = 128)
-                            .asImageBitmap()
+                        val icon = context.packageManager.getApplicationIcon(context.applicationInfo)
+                        if (icon is AdaptiveIconDrawable) {
+                            Triple(
+                                icon.background?.toBitmap(width = 128, height = 128)?.asImageBitmap(),
+                                icon.foreground?.toBitmap(width = 128, height = 128)?.asImageBitmap(),
+                                null
+                            )
+                        } else {
+                            Triple(null, null, icon.toBitmap(width = 128, height = 128).asImageBitmap())
+                        }
                     }.getOrNull()
                 }
-                if (appIconBitmap != null) {
-                    Image(
-                        bitmap = appIconBitmap,
-                        contentDescription = stringResource(R.string.desc_app_logo),
+                if (appIconLayers != null) {
+                    val (bgBitmap, fgBitmap, fallbackBitmap) = appIconLayers
+                    Box(
                         modifier = Modifier
-                            .size(54.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                    )
-                }
-
-                Column {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            .size(68.dp)
+                            .clip(CircleShape),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = TvTypography.HeaderTitle.copy(fontSize = 32.sp, color = colorScheme.onBackground)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .background(colorScheme.surfaceVariant, RoundedCornerShape(6.dp))
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = shortCityName,
-                                maxLines = 1,
-                                softWrap = false,
-                                style = TvTypography.BodyLabel.copy(
-                                    fontSize = 14.sp,
-                                    color = colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
+                        if (bgBitmap != null && fgBitmap != null) {
+                            Image(
+                                bitmap = bgBitmap,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            Image(
+                                bitmap = fgBitmap,
+                                contentDescription = stringResource(R.string.desc_app_logo),
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else if (fallbackBitmap != null) {
+                            Image(
+                                bitmap = fallbackBitmap,
+                                contentDescription = stringResource(R.string.desc_app_logo),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
                             )
                         }
                     }
+                }
 
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     // Date navigation shortcuts
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(top = 4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         val navShape = RoundedCornerShape(8.dp)
                         Surface(
@@ -389,6 +402,49 @@ fun LiveClockHeader(
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
+                        }
+                    }
+
+                    if (!nextEventSummary.isNullOrBlank()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CalendarMonth,
+                                contentDescription = null,
+                                tint = colorScheme.secondary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = nextEventSummary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = TvTypography.BodyLabel.copy(
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colorScheme.onBackground.copy(alpha = 0.85f)
+                                )
+                            )
+                        }
+                    }
+
+                    if (shortCityName.isNotBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .background(colorScheme.surfaceVariant, RoundedCornerShape(6.dp))
+                                .padding(horizontal = 9.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = shortCityName,
+                                maxLines = 1,
+                                softWrap = false,
+                                style = TvTypography.BodyLabel.copy(
+                                    fontSize = 13.sp,
+                                    color = colorScheme.primary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
                         }
                     }
                 }

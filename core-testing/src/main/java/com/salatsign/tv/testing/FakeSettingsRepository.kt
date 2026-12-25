@@ -45,6 +45,10 @@ class FakeSettingsRepository(
         state.value = state.value.copy(themeMode = mode)
     }
 
+    override suspend fun setScheduleThemeId(themeId: String) {
+        state.value = state.value.copy(scheduleThemeId = themeId.trim())
+    }
+
     override suspend fun selectCity(city: CityPreset) {
         state.value = state.value.copy(
             cityName = city.name,

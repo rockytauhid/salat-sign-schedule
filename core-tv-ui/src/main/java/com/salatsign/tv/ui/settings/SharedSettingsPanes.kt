@@ -22,11 +22,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.BrightnessAuto
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.runtime.Composable
@@ -62,6 +64,8 @@ import com.salatsign.tv.ui.common.tvSelectableSurfaceBorder
 import com.salatsign.tv.ui.common.tvSelectableSurfaceColors
 import com.salatsign.tv.ui.common.tvSurfaceScale
 import com.salatsign.tv.ui.theme.TvTypography
+import com.salatsign.tv.ui.themes.ScheduleThemeRegistry
+import com.salatsign.tv.ui.themes.contract.ScheduleHost
 import java.time.Instant
 import java.time.ZoneId
 
@@ -76,6 +80,8 @@ fun SettingsDisplayAndLanguagePane(
     onSetShowArabicPrayerNames: (Boolean) -> Unit,
     onSetShowStrikeHighlight: (Boolean) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
+    host: ScheduleHost = ScheduleHost.SALATSIGN,
+    onSetScheduleThemeId: (String) -> Unit = {},
     bannerDescriptionRes: Int = R.string.settings_prayer_alert_banner_desc,
     extraContent: (@Composable ColumnScope.() -> Unit)? = null
 ) {
@@ -222,9 +228,14 @@ fun SettingsDisplayAndLanguagePane(
         }
     }
 
-    // Theme Selection
+    // Schedule Theme Selection (layout + palette)
+    val availableThemes = remember(host) { ScheduleThemeRegistry.forHost(host) }
+    val activeTheme = remember(settings.scheduleThemeId, host) {
+        ScheduleThemeRegistry.resolve(settings.scheduleThemeId, host)
+    }
+
     Text(
-        text = stringResource(R.string.settings_section_theme),
+        text = stringResource(R.string.settings_section_schedule_theme),
         style = TvTypography.CardTitle.copy(color = colorScheme.secondary)
     )
 
@@ -232,18 +243,18 @@ fun SettingsDisplayAndLanguagePane(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        for (mode in ThemeMode.entries) {
-            val isSelected = (settings.themeMode == mode)
-            val themeShape = RoundedCornerShape(12.dp)
+        for (theme in availableThemes) {
+            val isSelected = (activeTheme.id == theme.id)
+            val themeCardShape = RoundedCornerShape(12.dp)
             Card(
-                onClick = { onSetThemeMode(mode) },
+                onClick = { onSetScheduleThemeId(theme.id) },
                 colors = CardDefaults.colors(
                     containerColor = if (isSelected) colorScheme.surfaceVariant else colorScheme.surface,
                     focusedContainerColor = colorScheme.surfaceVariant
                 ),
-                shape = CardDefaults.shape(themeShape),
+                shape = CardDefaults.shape(themeCardShape),
                 scale = tvCardScale(1.01f),
-                border = tvSelectableCardBorder(selected = isSelected, shape = themeShape),
+                border = tvSelectableCardBorder(selected = isSelected, shape = themeCardShape),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -251,22 +262,90 @@ fun SettingsDisplayAndLanguagePane(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = when (mode) {
-                            ThemeMode.ALWAYS_DARK -> Icons.Default.DarkMode
-                            ThemeMode.ALWAYS_LIGHT -> Icons.Default.LightMode
-                            ThemeMode.AUTO_DAY_NIGHT -> Icons.Default.BrightnessAuto
-                        },
+                        imageVector = Icons.Default.Palette,
                         contentDescription = null,
                         tint = if (isSelected) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.6f),
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = stringResource(mode.labelRes()),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = TvTypography.CardTitle.copy(fontSize = 15.sp, color = colorScheme.onSurface)
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = theme.name.resolve(settings.appLanguage),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TvTypography.CardTitle.copy(fontSize = 15.sp, color = colorScheme.onSurface)
+                        )
+                        Text(
+                            text = theme.description.resolve(settings.appLanguage),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TvTypography.BodyLabel.copy(
+                                fontSize = 12.sp,
+                                color = colorScheme.onSurface.copy(alpha = 0.72f)
+                            )
+                        )
+                    }
+                    if (isSelected) {
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            tint = colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // Brightness (Dark / Light / Auto) — hidden when the active theme is dark-only
+    if (ScheduleThemeRegistry.supportsLightMode(activeTheme)) {
+        Text(
+            text = stringResource(R.string.settings_section_theme),
+            style = TvTypography.CardTitle.copy(color = colorScheme.secondary)
+        )
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            for (mode in ThemeMode.entries) {
+                val isSelected = (settings.themeMode == mode)
+                val themeShape = RoundedCornerShape(12.dp)
+                Card(
+                    onClick = { onSetThemeMode(mode) },
+                    colors = CardDefaults.colors(
+                        containerColor = if (isSelected) colorScheme.surfaceVariant else colorScheme.surface,
+                        focusedContainerColor = colorScheme.surfaceVariant
+                    ),
+                    shape = CardDefaults.shape(themeShape),
+                    scale = tvCardScale(1.01f),
+                    border = tvSelectableCardBorder(selected = isSelected, shape = themeShape),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = when (mode) {
+                                ThemeMode.ALWAYS_DARK -> Icons.Default.DarkMode
+                                ThemeMode.ALWAYS_LIGHT -> Icons.Default.LightMode
+                                ThemeMode.AUTO_DAY_NIGHT -> Icons.Default.BrightnessAuto
+                            },
+                            contentDescription = null,
+                            tint = if (isSelected) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.6f),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = stringResource(mode.labelRes()),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TvTypography.CardTitle.copy(fontSize = 15.sp, color = colorScheme.onSurface)
+                        )
+                    }
                 }
             }
         }

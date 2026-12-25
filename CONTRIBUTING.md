@@ -19,4 +19,8 @@ Want to contribute a new **SalatSign slide template**? You only need to add a si
 Kotlin file — see [docs/SLIDE_TEMPLATES.md](docs/SLIDE_TEMPLATES.md) (includes a
 copy-paste AI prompt for generating templates from a reference photo).
 
+Want to contribute a new **schedule theme** (layout + optional colour palettes for both
+SalatSign and SalatSchedule)? Add a single Kotlin file — see
+[docs/SCHEDULE_THEMES.md](docs/SCHEDULE_THEMES.md).
+
 Forks must follow `TRADEMARKS.md`.
