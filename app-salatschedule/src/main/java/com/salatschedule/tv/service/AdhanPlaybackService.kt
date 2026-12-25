@@ -19,6 +19,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.salatschedule.tv.MainActivity
@@ -34,6 +35,7 @@ import com.salatsign.tv.ui.common.LocaleHelper
 import com.salatsign.tv.ui.common.labelRes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -41,6 +43,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
 import java.time.DayOfWeek
@@ -53,12 +56,17 @@ class AdhanPlaybackService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var audioFocusRequest: AudioFocusRequest? = null
     private var audioManager: AudioManager? = null
-    private val serviceScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    private var playbackWatchdogJob: Job? = null
+    // Use Main.immediate so MediaPlayer lifecycle calls, callbacks, and state updates stay single-threaded.
+    private val serviceScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
 
     companion object {
         private const val TAG = "AdhanPlaybackService"
         const val NOTIFICATION_ID = 1001
         const val CHANNEL_ID = "channel_adhan_playback"
+        private const val WATCHDOG_POLL_LEAD_MS = 1_000L
+        private const val WATCHDOG_POLL_INTERVAL_MS = 500L
+        private const val COMPLETION_TIMEOUT_BUFFER_MS = 5_000L
 
         private val _isPlaying = MutableStateFlow(false)
         val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
@@ -238,36 +246,24 @@ class AdhanPlaybackService : Service() {
             // Built-in beep alert (~1.65s) repeats once more so slow HDMI ARC/Fire TV sinks never swallow it.
             // Full bundled Adhan recordings (DEFAULT_SUBUH / DEFAULT_STANDARD) and custom files play once.
             var remainingPlays = if (!customLoaded && type == AdhanAudioType.BEEP) 2 else 1
+            var playGeneration = 0
 
-            player.setOnPreparedListener { mp ->
-                serviceScope.launch {
-                    // Brief settle delay so HDMI audio switches cleanly from paused foreground apps on Fire TV
-                    delay(450L)
-                    runCatching {
-                        if (mediaPlayer === mp) {
-                            mp.start()
-                            _isPlaying.value = true
-                            Log.d(TAG, "Adhan audio playback started asynchronously for ${prayer.name}.")
-                        }
-                    }.onFailure { e ->
-                        Log.e(TAG, "Failed to start MediaPlayer after HDMI settle delay", e)
-                        _isPlaying.value = false
-                        stopSelf()
-                    }
-                }
-            }
-
-            player.setOnCompletionListener { mp ->
+            fun handlePlayCompleted(mp: MediaPlayer, generation: Int) {
+                if (mediaPlayer !== mp || generation != playGeneration) return
+                playGeneration++
+                playbackWatchdogJob?.cancel()
+                playbackWatchdogJob = null
                 remainingPlays--
-                if (remainingPlays > 0 && mediaPlayer === mp) {
+                if (remainingPlays > 0) {
+                    val nextGeneration = playGeneration
                     serviceScope.launch {
                         delay(350L)
+                        if (!isActive || mediaPlayer !== mp) return@launch
                         runCatching {
-                            if (mediaPlayer === mp) {
-                                mp.seekTo(0)
-                                mp.start()
-                            }
-                        }.onFailure {
+                            mp.seekTo(0)
+                            startPlaybackWithWatchdog(mp) { handlePlayCompleted(mp, nextGeneration) }
+                        }.onFailure { e ->
+                            Log.e(TAG, "Failed to replay MediaPlayer", e)
                             _isPlaying.value = false
                             stopSelf()
                         }
@@ -277,6 +273,27 @@ class AdhanPlaybackService : Service() {
                     _isPlaying.value = false
                     stopSelf()
                 }
+            }
+
+            player.setOnPreparedListener { mp ->
+                serviceScope.launch {
+                    // Brief settle delay so HDMI audio switches cleanly from paused foreground apps on Fire TV
+                    delay(450L)
+                    if (!isActive || mediaPlayer !== mp) return@launch
+                    val gen = playGeneration
+                    runCatching {
+                        startPlaybackWithWatchdog(mp) { handlePlayCompleted(mp, gen) }
+                        Log.d(TAG, "Adhan audio playback started asynchronously for ${prayer.name}.")
+                    }.onFailure { e ->
+                        Log.e(TAG, "Failed to start MediaPlayer after HDMI settle delay", e)
+                        _isPlaying.value = false
+                        stopSelf()
+                    }
+                }
+            }
+
+            player.setOnCompletionListener { mp ->
+                handlePlayCompleted(mp, playGeneration)
             }
 
             player.setOnErrorListener { _, what, extra ->
@@ -330,15 +347,24 @@ class AdhanPlaybackService : Service() {
             player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
             afd.close()
 
+            var knockCompleted = false
+            fun handleKnockCompleted(mp: MediaPlayer) {
+                if (knockCompleted || mediaPlayer !== mp) return
+                knockCompleted = true
+                playbackWatchdogJob?.cancel()
+                playbackWatchdogJob = null
+                Log.d(TAG, "15-min reminder knock completed normally.")
+                _isPlaying.value = false
+                stopSelf()
+            }
+
             player.setOnPreparedListener { mp ->
                 serviceScope.launch {
                     delay(450L)
+                    if (!isActive || mediaPlayer !== mp) return@launch
                     runCatching {
-                        if (mediaPlayer === mp) {
-                            mp.start()
-                            _isPlaying.value = true
-                            Log.d(TAG, "15-min reminder knock started for ${prayer.name}.")
-                        }
+                        startPlaybackWithWatchdog(mp) { handleKnockCompleted(mp) }
+                        Log.d(TAG, "15-min reminder knock started for ${prayer.name}.")
                     }.onFailure { e ->
                         Log.e(TAG, "Failed to start MediaPlayer for reminder knock", e)
                         _isPlaying.value = false
@@ -347,10 +373,8 @@ class AdhanPlaybackService : Service() {
                 }
             }
 
-            player.setOnCompletionListener {
-                Log.d(TAG, "15-min reminder knock completed normally.")
-                _isPlaying.value = false
-                stopSelf()
+            player.setOnCompletionListener { mp ->
+                handleKnockCompleted(mp)
             }
 
             player.setOnErrorListener { _, what, extra ->
@@ -450,7 +474,46 @@ class AdhanPlaybackService : Service() {
         }
     }
 
+    private fun startPlaybackWithWatchdog(mp: MediaPlayer, onCompleted: () -> Unit) {
+        _isPlaying.value = true
+        try {
+            mp.start()
+        } catch (e: Exception) {
+            _isPlaying.value = false
+            throw e
+        }
+
+        playbackWatchdogJob?.cancel()
+        val durationMs = runCatching { mp.duration }.getOrDefault(0)
+        if (durationMs > 0) {
+            playbackWatchdogJob = serviceScope.launch {
+                val initialWaitMs = (durationMs - WATCHDOG_POLL_LEAD_MS)
+                    .coerceAtLeast(WATCHDOG_POLL_INTERVAL_MS)
+                delay(initialWaitMs)
+
+                val deadlineElapsed = SystemClock.elapsedRealtime() +
+                    WATCHDOG_POLL_LEAD_MS +
+                    COMPLETION_TIMEOUT_BUFFER_MS
+
+                while (isActive && mediaPlayer === mp) {
+                    val stillPlaying = runCatching { mp.isPlaying }.getOrDefault(false)
+                    if (!stillPlaying || SystemClock.elapsedRealtime() >= deadlineElapsed) {
+                        Log.w(
+                            TAG,
+                            "MediaPlayer completion watchdog fired (stillPlaying=$stillPlaying, durationMs=$durationMs); completing playback."
+                        )
+                        onCompleted()
+                        break
+                    }
+                    delay(WATCHDOG_POLL_INTERVAL_MS)
+                }
+            }
+        }
+    }
+
     private fun releaseAudioResources() {
+        playbackWatchdogJob?.cancel()
+        playbackWatchdogJob = null
         _isPlaying.value = false
         mediaPlayer?.let { player ->
             try {
