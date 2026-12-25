@@ -49,3 +49,13 @@ Always consult `PRODUCT_SPEC.md`, `docs/DECISIONS.md` (especially `D18`), and th
    - Whenever a setting, validation rule, default value, or day-to-day Mosque admin control is added, renamed, reordered, or changed in `:app-salatsign` TV Settings (`MosqueSettingsScreen`, `MosqueSettingsPanes`, `SharedSettingsPanes`, `AddTextSlideDialog`, `ImageSlideEditorDialog`), update the web Phone Controller assets, `:core` API models, and `SalatSignLocalServer.kt` in the same change so they stay 100% in sync.
 7. **Documentation & Screenshot Sync:**
    - Whenever a user-visible feature, setting, or screen layout changes in either **SalatSign** or **SalatSchedule**, update `README.md`, the relevant `STORE_LISTING.md`, and affected screenshots under `docs/screenshots/` so public documentation never drifts from the shipped apps.
+
+---
+
+## Pre-Push Checklist (CI Parity)
+Before committing/pushing changes, run the checks matching `.github/workflows/ci.yml` so CI doesn't fail on formatting, lint, or tests (use `./gradlew` on macOS/Linux, `.\gradlew.bat` on Windows):
+- **Kotlin / Gradle formatting:** `.\gradlew.bat spotlessCheck` (run `spotlessApply` to auto-fix).
+- **Unit tests & screenshot tests:** `.\gradlew.bat testDebugUnitTest verifyRoborazziDebug` (scoped module tasks are fine while iterating; run all affected modules before pushing).
+- **Android Lint:** `.\gradlew.bat lintDebug` (always run when changing `strings.xml`/plurals, manifests, resources, or Android API usage).
+- **Phone Controller JS (if touched):** `npx --yes eslint@9 app-salatsign/src/main/assets/phone_controller/app.js`
+- **Release/R8 sanity (for ProGuard/dependency/build changes):** `.\gradlew.bat :app-salatsign:assembleRelease :app-salatschedule:assembleRelease`
