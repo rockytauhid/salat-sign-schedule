@@ -57,6 +57,7 @@ class AdhanPlaybackService : Service() {
     private var audioFocusRequest: AudioFocusRequest? = null
     private var audioManager: AudioManager? = null
     private var playbackWatchdogJob: Job? = null
+
     // Use Main.immediate so MediaPlayer lifecycle calls, callbacks, and state updates stay single-threaded.
     private val serviceScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
 
