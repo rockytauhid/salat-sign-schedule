@@ -216,7 +216,24 @@ fun MosqueSignageScreen(
 
         // Sliding remote-control instruction / hold-countdown banner (neutral low-glare styling, no border)
         val bannerVisible = okHoldSecondsRemaining > 0 || backHoldSecondsRemaining > 0 || showAdminHint || showExitHint
-        val isExitBanner = backHoldSecondsRemaining > 0 || (okHoldSecondsRemaining == 0 && showExitHint)
+        var lastBannerIsExit by remember { mutableStateOf(false) }
+        var lastBannerSeconds by remember { mutableStateOf(3) }
+
+        val activeBannerState: Pair<Boolean, Int>? = when {
+            okHoldSecondsRemaining > 0 -> false to okHoldSecondsRemaining
+            backHoldSecondsRemaining > 0 -> true to backHoldSecondsRemaining
+            showExitHint -> true to 3
+            showAdminHint -> false to 3
+            else -> null
+        }
+        if (activeBannerState != null) {
+            lastBannerIsExit = activeBannerState.first
+            lastBannerSeconds = activeBannerState.second
+        }
+
+        val displayIsExit = activeBannerState?.first ?: lastBannerIsExit
+        val displaySeconds = activeBannerState?.second ?: lastBannerSeconds
+
         AnimatedVisibility(
             visible = bannerVisible,
             enter = slideInVertically(initialOffsetY = { it }) + fadeIn(tween(250)),
@@ -225,24 +242,12 @@ fun MosqueSignageScreen(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 36.dp)
         ) {
-            val rawHintText = when {
-                okHoldSecondsRemaining > 0 -> {
-                    pluralStringResource(R.plurals.mosque_hold_ok_toast, okHoldSecondsRemaining, okHoldSecondsRemaining)
-                }
-
-                backHoldSecondsRemaining > 0 -> {
-                    pluralStringResource(R.plurals.mosque_hold_back_exit_toast, backHoldSecondsRemaining, backHoldSecondsRemaining)
-                }
-
-                showExitHint -> {
-                    pluralStringResource(R.plurals.mosque_hold_back_exit_toast, 3, 3)
-                }
-
-                else -> {
-                    pluralStringResource(R.plurals.mosque_hold_ok_toast, 3, 3)
-                }
+            val rawHintText = if (displayIsExit) {
+                pluralStringResource(R.plurals.mosque_hold_back_exit_toast, displaySeconds, displaySeconds)
+            } else {
+                pluralStringResource(R.plurals.mosque_hold_ok_toast, displaySeconds, displaySeconds)
             }
-            val keywords = if (isExitBanner) {
+            val keywords = if (displayIsExit) {
                 listOf("Back", "Kembali", "زر الرجوع")
             } else {
                 listOf("OK", "موافق")
@@ -255,7 +260,7 @@ fun MosqueSignageScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Icon(
-                    imageVector = if (isExitBanner) Icons.AutoMirrored.Filled.ExitToApp else Icons.Default.Settings,
+                    imageVector = if (displayIsExit) Icons.AutoMirrored.Filled.ExitToApp else Icons.Default.Settings,
                     contentDescription = null,
                     tint = Color(0xFFD1D5DB),
                     modifier = Modifier.size(20.dp)
