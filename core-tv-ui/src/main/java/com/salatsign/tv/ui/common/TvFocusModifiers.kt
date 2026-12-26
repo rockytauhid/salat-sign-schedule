@@ -25,7 +25,12 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -257,6 +262,58 @@ fun tvPrayerCardBorder(
             shape = shape
         )
     )
+}
+
+/**
+ * Pulsing scale modifier for active prayer highlight (gently scales slightly larger
+ * without adding a border, matching TV button focus emphasis).
+ */
+@Composable
+fun Modifier.pulsingScale(
+    maxScale: Float = 1.03f,
+    durationMillis: Int = 1000
+): Modifier {
+    val infiniteTransition = rememberInfiniteTransition(label = "pulse_scale_transition")
+    val scale by infiniteTransition.animateFloat(
+        initialValue = 1.0f,
+        targetValue = maxScale,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = durationMillis, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse_scale"
+    )
+
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+/**
+ * Highlights key name tokens (such as "OK", "Back", or localized equivalents) inside a
+ * hint banner string with bold gold styling.
+ */
+fun highlightKeyHintText(
+    text: String,
+    keywords: List<String>,
+    highlightColor: Color = AccentGold
+): AnnotatedString = buildAnnotatedString {
+    append(text)
+    for (keyword in keywords) {
+        val start = text.indexOf(keyword)
+        if (start >= 0) {
+            addStyle(
+                style = SpanStyle(
+                    fontWeight = FontWeight.Bold,
+                    color = highlightColor
+                ),
+                start = start,
+                end = start + keyword.length
+            )
+            break
+        }
+    }
 }
 
 /**

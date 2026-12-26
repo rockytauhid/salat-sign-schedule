@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.salatsign.core.tv.R
@@ -37,6 +38,7 @@ import com.salatsign.tv.data.model.PrayerTimeItem
 import com.salatsign.tv.ui.common.PrayerTimeIcon
 import com.salatsign.tv.ui.common.SunriseTimeIcon
 import com.salatsign.tv.ui.common.labelRes
+import com.salatsign.tv.ui.common.pulsingScale
 import com.salatsign.tv.ui.theme.LocalIsDarkTheme
 import com.salatsign.tv.ui.theme.TvTypography
 import com.salatsign.tv.ui.themes.contract.ScheduleHost
@@ -206,7 +208,18 @@ private fun TimetablePrayerRow(
         else -> colorScheme.onSurface
     }
     val rowBg = if (isActive) highlightAccent.copy(alpha = 0.14f) else colorScheme.surface.copy(alpha = 0.35f)
-    val rowBorder = if (isActive) highlightAccent else colorScheme.onSurface.copy(alpha = 0.06f)
+    val rowPulseModifier = if (isActive) {
+        Modifier
+            .zIndex(1f)
+            .pulsingScale(maxScale = 1.025f)
+    } else {
+        Modifier
+    }
+    val rowBorderModifier = if (isActive) {
+        Modifier
+    } else {
+        Modifier.border(0.5.dp, colorScheme.onSurface.copy(alpha = 0.06f), rowShape)
+    }
     val isJumuah = isMosqueSignage && item.prayer == Prayer.ZUHUR && item.isFriday
     val label = stringResource(item.prayer.labelRes(isFriday = isJumuah))
     val timeText = if (isJumuah && item.jumuahSittings.isNotEmpty()) {
@@ -222,9 +235,10 @@ private fun TimetablePrayerRow(
 
     Row(
         modifier = modifier
+            .then(rowPulseModifier)
             .clip(rowShape)
             .background(rowBg, rowShape)
-            .border(if (isActive) 1.5.dp else 0.5.dp, rowBorder, rowShape)
+            .then(rowBorderModifier)
             .padding(horizontal = 14.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

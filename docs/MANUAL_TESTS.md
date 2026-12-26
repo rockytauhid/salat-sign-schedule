@@ -188,7 +188,7 @@ This document tracks test cases that require real Android TV hardware or emulato
 3. **Verify:**
    - Settings closes immediately and the TV displays the dark `"Prayer in progress"` screen with the **No talking** (`Please keep silent`) and **Phone off** (`Switch off or silence your phone`) icons/labels, readable from the back of the hall without glare.
    - No clock, mosque logo, announcements, or ornaments are visible.
-   - Pressing a D-pad arrow or Back does **not** exit the app and displays the neutral dark 4-second admin hint banner (`Hold OK for 3 seconds or press Menu to open Admin Settings`).
+   - Pressing a D-pad arrow or Back does **not** exit the app and displays the neutral dark 4-second hint banner (`Hold OK for 3 seconds to open Settings`).
 4. Force-stop and relaunch SalatSign (`adb shell am force-stop com.salatsign.tv && adb shell am start -n com.salatsign.tv/.MainActivity`).
 5. **Verify:** The Silent Screen returns automatically because `manualSilentUntil` is persisted in DataStore.
 6. Open Admin Settings (`MENU` + PIN), scroll to **Silent Screen → Manual Control**, verify `"Silent screen active (... min remaining)"` is shown, and click **Stop Now**.

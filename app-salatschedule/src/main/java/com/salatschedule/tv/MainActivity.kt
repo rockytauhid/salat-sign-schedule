@@ -15,6 +15,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -25,11 +31,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -55,7 +65,9 @@ import com.salatschedule.tv.ui.settings.HomeSettingsViewModel
 import com.salatschedule.tv.ui.setup.HomeSetupWizardScreen
 import com.salatsign.tv.data.repository.LanguageSyncCache
 import com.salatsign.tv.ui.common.LocaleHelper
+import com.salatsign.tv.ui.common.highlightKeyHintText
 import com.salatsign.tv.ui.common.tvFocusable
+import kotlinx.coroutines.delay
 import com.salatsign.tv.ui.theme.AccentGold
 import com.salatsign.tv.ui.theme.AppLanguageChangeEffect
 import com.salatsign.tv.ui.theme.SalatSignTheme
@@ -149,7 +161,8 @@ class MainActivity : ComponentActivity() {
                         isCalendarOpen.value = true
                     },
                     onCloseCalendar = { isCalendarOpen.value = false },
-                    onStopAdhan = { stopAdhan() }
+                    onStopAdhan = { stopAdhan() },
+                    onExitApp = { finish() }
                 )
             }
         }
@@ -190,17 +203,36 @@ private fun SalatScheduleMainContent(
     onCloseSettings: () -> Unit,
     onOpenCalendar: () -> Unit,
     onCloseCalendar: () -> Unit,
-    onStopAdhan: () -> Unit
+    onStopAdhan: () -> Unit,
+    onExitApp: () -> Unit
 ) {
     val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
     val isSettingsLoaded by settingsViewModel.isSettingsLoaded.collectAsStateWithLifecycle()
     val homeUiState by homeViewModel.uiState.collectAsStateWithLifecycle()
     val isAdhanPlaying by AdhanPlaybackService.isPlaying.collectAsStateWithLifecycle()
+    var showExitHint by remember { mutableStateOf(false) }
+
+    LaunchedEffect(showExitHint) {
+        if (showExitHint) {
+            delay(2500L)
+            showExitHint = false
+        }
+    }
 
     when {
         isAdhanPlaying -> BackHandler { onStopAdhan() }
+
         isSettingsOpen -> BackHandler { onCloseSettings() }
+
         isCalendarOpen -> BackHandler { onCloseCalendar() }
+
+        settings.isSetupCompleted -> BackHandler {
+            if (showExitHint) {
+                onExitApp()
+            } else {
+                showExitHint = true
+            }
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -326,6 +358,43 @@ private fun SalatScheduleMainContent(
                         style = TvTypography.ButtonText.copy(fontSize = 16.sp)
                     )
                 }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = showExitHint && !isAdhanPlaying && !isSettingsOpen && !isCalendarOpen,
+            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(tween(250)),
+            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(tween(300)),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 36.dp)
+        ) {
+            val rawExitText = stringResource(R.string.salatschedule_press_back_exit_toast)
+            Row(
+                modifier = Modifier
+                    .background(Color(0xFF151B18).copy(alpha = 0.94f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                    contentDescription = null,
+                    tint = Color(0xFFD1D5DB),
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = highlightKeyHintText(
+                        text = rawExitText,
+                        keywords = listOf("Back", "Kembali"),
+                        highlightColor = AccentGold
+                    ),
+                    style = TvTypography.BodyLabel.copy(
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFFF3F4F6)
+                    )
+                )
             }
         }
     }

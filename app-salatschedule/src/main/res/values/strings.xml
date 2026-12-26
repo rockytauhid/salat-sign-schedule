@@ -51,4 +51,5 @@
     <string name="settings_screensaver_move_down">Move down</string>
     <string name="settings_screensaver_duration_auto">Auto (15–60s)</string>
     <string name="settings_screensaver_cycle_preview">Cycle: %1$s</string>
+    <string name="salatschedule_press_back_exit_toast">Press Back again to exit</string>
 </resources>

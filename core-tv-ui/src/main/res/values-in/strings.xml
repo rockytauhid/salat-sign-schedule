@@ -96,7 +96,7 @@
     <string name="mosque_name_required_error">Harap masukkan nama masjid sebelum melanjutkan.</string>
     <string name="mosque_default_subtitle">Luruskan dan Rapatkan Shaf</string>
     <plurals name="mosque_hold_ok_toast">
-        <item quantity="other">Tahan OK selama %1$d detik atau tekan Menu untuk Pengaturan Admin</item>
+        <item quantity="other">Tahan OK selama %1$d detik untuk membuka Pengaturan</item>
     </plurals>
     <plurals name="mosque_hold_back_exit_toast">
         <item quantity="other">Tahan Kembali selama %1$d detik untuk keluar</item>

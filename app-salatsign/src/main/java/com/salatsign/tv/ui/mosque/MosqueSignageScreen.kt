@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.WbSunny
@@ -86,7 +87,8 @@ import com.salatsign.tv.ui.common.getMosqueTitleStyle
 import com.salatsign.tv.ui.common.labelRes
 import com.salatsign.tv.ui.common.overscanPadding
 import com.salatsign.tv.ui.common.PrayerCardsRow
-import com.salatsign.tv.ui.common.pulsingGlow
+import com.salatsign.tv.ui.common.highlightKeyHintText
+import com.salatsign.tv.ui.common.pulsingScale
 import com.salatsign.tv.ui.slides.QuranVerseSlide
 import com.salatsign.tv.ui.theme.AccentEmerald
 import com.salatsign.tv.ui.theme.AccentGold
@@ -212,8 +214,9 @@ fun MosqueSignageScreen(
             )
         }
 
-        // Sliding remote-control instruction / hold-countdown banner (neutral low-glare styling)
+        // Sliding remote-control instruction / hold-countdown banner (neutral low-glare styling, no border)
         val bannerVisible = okHoldSecondsRemaining > 0 || backHoldSecondsRemaining > 0 || showAdminHint || showExitHint
+        val isExitBanner = backHoldSecondsRemaining > 0 || (okHoldSecondsRemaining == 0 && showExitHint)
         AnimatedVisibility(
             visible = bannerVisible,
             enter = slideInVertically(initialOffsetY = { it }) + fadeIn(tween(250)),
@@ -222,38 +225,47 @@ fun MosqueSignageScreen(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 36.dp)
         ) {
+            val rawHintText = when {
+                okHoldSecondsRemaining > 0 -> {
+                    pluralStringResource(R.plurals.mosque_hold_ok_toast, okHoldSecondsRemaining, okHoldSecondsRemaining)
+                }
+
+                backHoldSecondsRemaining > 0 -> {
+                    pluralStringResource(R.plurals.mosque_hold_back_exit_toast, backHoldSecondsRemaining, backHoldSecondsRemaining)
+                }
+
+                showExitHint -> {
+                    pluralStringResource(R.plurals.mosque_hold_back_exit_toast, 3, 3)
+                }
+
+                else -> {
+                    pluralStringResource(R.plurals.mosque_hold_ok_toast, 3, 3)
+                }
+            }
+            val keywords = if (isExitBanner) {
+                listOf("Back", "Kembali", "زر الرجوع")
+            } else {
+                listOf("OK", "موافق")
+            }
             Row(
                 modifier = Modifier
                     .background(Color(0xFF151B18).copy(alpha = 0.94f), RoundedCornerShape(14.dp))
-                    .border(1.2.dp, Color(0xFF4B5563), RoundedCornerShape(14.dp))
                     .padding(horizontal = 24.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.Settings,
+                    imageVector = if (isExitBanner) Icons.AutoMirrored.Filled.ExitToApp else Icons.Default.Settings,
                     contentDescription = null,
                     tint = Color(0xFFD1D5DB),
                     modifier = Modifier.size(20.dp)
                 )
                 Text(
-                    text = when {
-                        okHoldSecondsRemaining > 0 -> {
-                            pluralStringResource(R.plurals.mosque_hold_ok_toast, okHoldSecondsRemaining, okHoldSecondsRemaining)
-                        }
-
-                        backHoldSecondsRemaining > 0 -> {
-                            pluralStringResource(R.plurals.mosque_hold_back_exit_toast, backHoldSecondsRemaining, backHoldSecondsRemaining)
-                        }
-
-                        showExitHint -> {
-                            pluralStringResource(R.plurals.mosque_hold_back_exit_toast, 3, 3)
-                        }
-
-                        else -> {
-                            pluralStringResource(R.plurals.mosque_hold_ok_toast, 3, 3)
-                        }
-                    },
+                    text = highlightKeyHintText(
+                        text = rawHintText,
+                        keywords = keywords,
+                        highlightColor = AccentGold
+                    ),
                     style = TvTypography.BodyLabel.copy(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -382,9 +394,9 @@ fun MosqueActiveStrikeBanner(
     val accentSecondary = colorScheme.secondary
     Box(
         modifier = modifier
+            .pulsingScale(maxScale = 1.015f)
             .clip(strikeShape)
             .background(panelBg, strikeShape)
-            .pulsingGlow(shape = strikeShape, glowColor = accentSecondary)
     ) {
         // Clean 2-band layout: centered main row in upper space + dedicated 2-row verse at bottom
         Column(

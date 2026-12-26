@@ -97,8 +97,8 @@
     <string name="mosque_name_required_error">Please enter your mosque name before continuing.</string>
     <string name="mosque_default_subtitle">Straighten and close the prayer rows</string>
     <plurals name="mosque_hold_ok_toast">
-        <item quantity="one">Hold OK for %1$d second or press Menu to open Admin Settings</item>
-        <item quantity="other">Hold OK for %1$d seconds or press Menu to open Admin Settings</item>
+        <item quantity="one">Hold OK for %1$d second to open Settings</item>
+        <item quantity="other">Hold OK for %1$d seconds to open Settings</item>
     </plurals>
     <plurals name="mosque_hold_back_exit_toast">
         <item quantity="one">Hold Back for %1$d second to exit</item>

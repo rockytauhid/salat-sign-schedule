@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -169,13 +170,15 @@ fun PrayerCard(
 
     val shape = RoundedCornerShape(16.dp)
     val isDark = LocalIsDarkTheme.current
-    val containerColor = if (isDark) {
-        if (item.isActive) colorScheme.surfaceVariant else colorScheme.surface
-    } else {
-        if (item.isActive) colorScheme.surface else colorScheme.surfaceVariant
+    val containerColor = when {
+        item.isActive -> accentSecondary.copy(alpha = 0.14f)
+        isDark -> colorScheme.surface
+        else -> colorScheme.surfaceVariant
     }
-    val borderModifier = if (item.isActive) {
-        Modifier.pulsingGlow(shape = shape, glowColor = accentSecondary)
+    val pulseModifier = if (item.isActive) {
+        Modifier
+            .zIndex(1f)
+            .pulsingScale(maxScale = 1.035f)
     } else {
         Modifier
     }
@@ -183,9 +186,9 @@ fun PrayerCard(
     // Non-focusable display panel: prayer cards are informational only
     Box(
         modifier = modifier
+            .then(pulseModifier)
             .clip(shape)
             .background(containerColor, shape)
-            .then(borderModifier)
     ) {
         Column(
             modifier = Modifier
@@ -218,8 +221,8 @@ fun PrayerCard(
                 maxLines = 1,
                 style = TvTypography.CardTitle.copy(
                     fontSize = if (isCompactSixColumn) 18.sp else 20.sp,
-                    fontWeight = if (item.isNext) FontWeight.Bold else FontWeight.Medium,
-                    color = colorScheme.onSurface
+                    fontWeight = if (item.isNext || item.isActive) FontWeight.Bold else FontWeight.Medium,
+                    color = if (item.isActive) accentSecondary else colorScheme.onSurface
                 )
             )
 
@@ -228,7 +231,7 @@ fun PrayerCard(
                 text = item.formattedTime(is24HourFormat),
                 maxLines = 1,
                 softWrap = false,
-                style = if (item.isNext) {
+                style = if (item.isNext || item.isActive) {
                     TvTypography.InactivePrayerTime.copy(
                         fontSize = when {
                             is24HourFormat && isCompactSixColumn -> 28.sp
@@ -284,7 +287,7 @@ fun PrayerCard(
                     style = TvTypography.BodyLabel.copy(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.onSurface.copy(alpha = 0.8f)
+                        color = if (item.isActive || item.isNext) accentSecondary else colorScheme.onSurface.copy(alpha = 0.8f)
                     )
                 )
             }

@@ -96,12 +96,12 @@
     <string name="mosque_name_required_error">يرجى إدخال اسم المسجد قبل المتابعة.</string>
     <string name="mosque_default_subtitle">استووا وتراصوا</string>
     <plurals name="mosque_hold_ok_toast">
-        <item quantity="zero">اضغط مطولاً على موافق لمدة %1$d ثانية أو اضغط على القائمة لفتح الإعدادات</item>
-        <item quantity="one">اضغط مطولاً على موافق لمدة ثانية واحدة أو اضغط على القائمة لفتح الإعدادات</item>
-        <item quantity="two">اضغط مطولاً على موافق لمدة ثانيتين أو اضغط على القائمة لفتح الإعدادات</item>
-        <item quantity="few">اضغط مطولاً على موافق لمدة %1$d ثوانٍ أو اضغط على القائمة لفتح الإعدادات</item>
-        <item quantity="many">اضغط مطولاً على موافق لمدة %1$d ثانية أو اضغط على القائمة لفتح الإعدادات</item>
-        <item quantity="other">اضغط مطولاً على موافق لمدة %1$d ثانية أو اضغط على القائمة لفتح الإعدادات</item>
+        <item quantity="zero">اضغط مطولاً على موافق لمدة %1$d ثانية لفتح الإعدادات</item>
+        <item quantity="one">اضغط مطولاً على موافق لمدة ثانية واحدة لفتح الإعدادات</item>
+        <item quantity="two">اضغط مطولاً على موافق لمدة ثانيتين لفتح الإعدادات</item>
+        <item quantity="few">اضغط مطولاً على موافق لمدة %1$d ثوانٍ لفتح الإعدادات</item>
+        <item quantity="many">اضغط مطولاً على موافق لمدة %1$d ثانية لفتح الإعدادات</item>
+        <item quantity="other">اضغط مطولاً على موافق لمدة %1$d ثانية لفتح الإعدادات</item>
     </plurals>
     <plurals name="mosque_hold_back_exit_toast">
         <item quantity="zero">اضغط مطولاً على زر الرجوع لمدة %1$d ثانية للخروج</item>

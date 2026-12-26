@@ -56,7 +56,7 @@ import com.salatsign.tv.ui.common.formatRelativeDaysLabel
 import com.salatsign.tv.ui.common.islamicEventNameRes
 import com.salatsign.tv.ui.common.labelRes
 import com.salatsign.tv.ui.common.overscanPadding
-import com.salatsign.tv.ui.common.pulsingGlow
+import com.salatsign.tv.ui.common.pulsingScale
 import com.salatsign.tv.ui.common.tvFocusable
 import com.salatsign.tv.ui.theme.AccentEmerald
 import com.salatsign.tv.ui.theme.AccentGold
@@ -229,9 +229,9 @@ fun HomeActiveStrikeBanner(
 
     Box(
         modifier = modifier
+            .pulsingScale(maxScale = 1.015f)
             .clip(strikeShape)
             .background(panelBg, strikeShape)
-            .pulsingGlow(shape = strikeShape, glowColor = accentSecondary)
     ) {
         // Clean 2-band layout: centered main row in upper space + dedicated 2-row verse at bottom
         Column(
