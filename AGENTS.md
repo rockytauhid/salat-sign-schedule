@@ -49,6 +49,11 @@ Always consult `PRODUCT_SPEC.md`, `docs/DECISIONS.md` (especially `D18`), and th
    - Whenever a setting, validation rule, default value, or day-to-day Mosque admin control is added, renamed, reordered, or changed in `:app-salatsign` TV Settings (`MosqueSettingsScreen`, `MosqueSettingsPanes`, `SharedSettingsPanes`, `AddTextSlideDialog`, `ImageSlideEditorDialog`), update the web Phone Controller assets, `:core` API models, and `SalatSignLocalServer.kt` in the same change so they stay 100% in sync.
 7. **Documentation & Screenshot Sync:**
    - Whenever a user-visible feature, setting, or screen layout changes in either **SalatSign** or **SalatSchedule**, update `README.md`, the relevant `STORE_LISTING.md`, and affected screenshots under `docs/screenshots/` so public documentation never drifts from the shipped apps.
+   - **Canonical Marketing Screenshot Data (ALWAYS use for `docs/screenshots/`):**
+     - **Location:** `Brisbane, QLD` (Australia)
+     - **SalatSign Mosque Name:** `Islamic Society of Jamboree Heights` (subtitle: `Welcome to our community`)
+     - **SalatSchedule Adhan & Reminders:** **Maghrib** = Standard Adhan, **Dhuhr** & **Asr** = Beep-Beep, **15-minute knock-knock reminder** = `ON`
+     - **Display:** 12-hour clock, Arabic prayer names `ON`, capture matching `dark/` and `light/` variants at `1920×1080`.
 
 ---
 

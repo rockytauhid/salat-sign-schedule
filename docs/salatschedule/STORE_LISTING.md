@@ -43,7 +43,7 @@ Accurately calculates daily prayer times (Fajr, Dhuhr, Asr, Maghrib, Isha) and S
 • Adhan Playback & Preview: Ships silent by default. Choose the built-in Fajr Adhan (Special) or Standard Adhan, the Beep-Beep alert, or import your preferred Adhan audio files (.mp3, .wav, .m4a, .ogg) from a USB drive or local TV storage per prayer, and preview them in Settings with Test Adhan Audio. Adhan playback pauses other media apps and follows your TV remote's volume (a muted TV remains silent).
 
 6. Designed for Android TV
-10-foot high-contrast UI, overscan-safe margins, 12/24-hour clock format (12-hour default), Dark, Light, or Auto Day/Night themes, and English and Bahasa Indonesia UI (plus Arabic Quran & optional Arabic prayer labels).
+Choose between Classic Emerald and Timetable Board schedule themes, 10-foot high-contrast UI, overscan-safe margins, 12/24-hour clock format (12-hour default), Dark, Light, or Auto Day/Night appearance, and English and Bahasa Indonesia UI (plus Arabic Quran & optional Arabic prayer labels).
 ```
 
 ---
@@ -55,7 +55,7 @@ Accurately calculates daily prayer times (Fajr, Dhuhr, Asr, Maghrib, Isha) and S
 | **App Icon** | `512 x 512 px` | 32-bit PNG | Square, no rounded corners (`docs/salatschedule/assets/play-store-icon-512x512.png`). |
 | **Feature Graphic** | `1024 x 500 px` | JPG / 24-bit PNG | Highlight SalatSchedule emerald home prayer timetable (`docs/salatschedule/assets/play-store-feature-graphic-1024x500.png`). |
 | **TV Banner** | `1280 x 720 px` | JPG / 24-bit PNG | **Mandatory for Android TV** (`16:9`, `docs/salatschedule/assets/play-store-tv-banner-1280x720.png`). |
-| **TV Screenshots** | `1920 x 1080 px` | PNG / JPG | Reuse `docs/screenshots/salatschedule/dark/main-schedule.png` through `screensaver-quran.png` (and matching Light variants in `docs/screenshots/salatschedule/light/`; screensaver slides are always dark mode). |
+| **TV Screenshots** | `1920 x 1080 px` | PNG / JPG | Reuse `docs/screenshots/salatschedule/dark/main-schedule.png`, `theme-timetable-board.png`, and `islamic-calendar.png` through `screensaver-quran.png` (and matching Light variants in `docs/screenshots/salatschedule/light/`; screensaver slides are always dark mode). |
 
 ---
 

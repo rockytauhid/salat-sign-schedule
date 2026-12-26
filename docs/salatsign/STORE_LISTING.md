@@ -45,7 +45,8 @@ Displays your custom Mosque Name, Subtitle/Tagline, and custom Mosque Logo (impo
 • Manage slides, Jumu'ah, Iqamah, Silent Screen, and Urgent Notices from any phone or laptop browser on the mosque Wi-Fi—no companion app to install.
 • QR/code device pairing with per-phone passwords, instant revocation, and encrypted, HMAC-signed TV-to-TV group sync.
 
-7. Kiosk Protection, Admin PIN & Languages
+7. Schedule Themes, Kiosk Protection, Admin PIN & Languages
+• Choose between Classic Emerald and Timetable Board schedule themes (synced across Multi-TV groups while keeping Dark/Light appearance per TV).
 • Keeps the TV screen awake (FLAG_KEEP_SCREEN_ON) with optional Always-On boot launch.
 • Hidden Admin Access (Menu key or 3-second OK hold) protected by a PBKDF2-hashed Admin PIN with progressive lockout and 2-minute inactivity auto-close.
 • Available in English and Bahasa Indonesia (plus Arabic Quran & optional Arabic prayer labels).
@@ -62,7 +63,7 @@ Built for 10-foot viewing with overscan-safe margins and full D-pad remote contr
 | **App Icon** | `512 x 512 px` | 32-bit PNG | Square, no rounded corners (`docs/salatsign/assets/play-store-icon-512x512.png`). |
 | **Feature Graphic** | `1024 x 500 px` | JPG / 24-bit PNG | Highlight SalatSign emerald mosque signage branding (`docs/salatsign/assets/play-store-feature-graphic-1024x500.png`). |
 | **TV Banner** | `1280 x 720 px` | JPG / 24-bit PNG | **Mandatory for Android TV** (`16:9`, `docs/salatsign/assets/play-store-tv-banner-1280x720.png`). |
-| **TV Screenshots** | `1920 x 1080 px` | PNG / JPG | Reuse `docs/screenshots/salatsign/dark/main-schedule.png`, `admin-pin-dialog.png`, `settings.png`, `islamic-calendar.png`, `quran-verse.png`, `urgent-notice.png`, and `template-*.png` (and matching `light/` captures). |
+| **TV Screenshots** | `1920 x 1080 px` | PNG / JPG | Reuse `docs/screenshots/salatsign/dark/main-schedule.png`, `theme-timetable-board.png`, `admin-pin-dialog.png`, `settings.png`, `settings-theme.png`, `islamic-calendar.png`, `quran-verse.png`, `urgent-notice.png`, and `template-*.png` (and matching `light/` captures). |
 
 ---
 

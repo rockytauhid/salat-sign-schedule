@@ -1,7 +1,7 @@
 # SalatSign & SalatSchedule — Offline Android TV Prayer Times & Mosque Signage
 
 [![Android API](https://img.shields.io/badge/API-26%2B%20(Android%208.0)-emerald.svg)](https://android.com)
-[![Target SDK](https://img.shields.io/badge/Target%20SDK-35%20(Android%2015)-blue.svg)](https://developer.android.com)
+[![Target SDK](https://img.shields.io/badge/Target%20SDK-36%20(Android%2016)-blue.svg)](https://developer.android.com)
 [![Compose TV](https://img.shields.io/badge/Jetpack%20Compose%20for%20TV-1.0.0-purple.svg)](https://developer.android.com/tv/compose)
 [![Offline-First](https://img.shields.io/badge/Prayer%20Engine-100%25%20Offline-success.svg)](https://github.com/batoulapps/adhan-java)
 
@@ -19,28 +19,29 @@ This multi-module monorepo builds **two separate, offline-first Android TV appli
 An interactive, 100% offline Android TV prayer timetable and screensaver designed for homes and living rooms.
 
 - **Offline Astronomical Prayer Engine & Dual Calendar:** Computes daily Fajr, Sunrise, Dhuhr, Asr, Maghrib, and Isha offline (`com.batoulapps.adhan`) with full DST handling, simultaneous Gregorian and Hijri dates, Maghrib or midnight rollover, and configurable `-2` to `+2` day Hijri offsets.
-- **Center Spotlight, Live Countdown & D-Pad Browsing:** Displays the active/next prayer (with optional Arabic name) alongside a large live countdown (`HH:MM:SS`) and `"until <Next Prayer>"` indicator. In both the main timetable row and the screensaver Prayer Schedule slide, the highlighted prayer card is the **current active prayer** (with no card highlighted between Sunrise and Dhuhr). Browse past and future dates with Left/Right D-pad keys and return instantly with the **Today** shortcut.
+- **Schedule Themes & Aligned Header:** Switch between **Classic Emerald** (hero banner above horizontal prayer cards) and **Timetable Board** (vertical prayer timetable beside the live countdown), powered by the same single-file auto-discovered theme system as SalatSign (see [docs/SCHEDULE_THEMES.md](docs/SCHEDULE_THEMES.md)). Shares the unified `LiveClockHeader` layout with SalatSign and lets you exit cleanly by pressing **Back** twice (`Press Back again to exit`).
+- **Center Spotlight, Live Countdown & D-Pad Browsing:** Displays the active/next prayer (with optional Arabic name) alongside a large live countdown (`HH:MM:SS`) and `"until <Next Prayer>"` indicator. In both the main timetable row and the screensaver Prayer Schedule slide, the highlighted prayer card is the **current active prayer** with a subtle scale pulse (with no card highlighted between Sunrise and Dhuhr). Browse past and future dates with Left/Right D-pad keys and return instantly with the **Today** shortcut.
 - **Prayer-Time Alert Banner (5 min):** Highlights the active prayer for 5 minutes when prayer time arrives with a glowing visual banner featuring Surah An-Nisa' 4:103.
 - **Built-In Fajr & Standard Adhan, Beep-Beep, Custom Import & 15-Minute Reminders:** Ships silent by default. Choose the built-in **Fajr Adhan (Special)** / **Standard Adhan**, the **Beep-Beep** alert, or import custom `.mp3`, `.wav`, `.m4a`, or `.ogg` Adhan recordings from USB or local TV storage per prayer, and test them directly in Settings with **Test Adhan Audio** (Play / Pause / Stop). Playback uses `AudioAttributes.USAGE_MEDIA` with `AUDIOFOCUS_GAIN_TRANSIENT` so it pauses other media apps and follows your TV remote's volume (note: if the TV itself is muted, Adhan audio will also be silent). Includes an optional 15-minute pre-prayer wooden knock-knock audio reminder (with in-Settings Test Knock preview) and an optional on-time Prayer Time Notification toggle (both off by default).
 - **Android TV Screensaver (`DreamService`):** Strictly silent, dark-mode screensaver that rotates up to three slides while your TV is idle: **Prayer Schedule** (minute-only clock), **Islamic Calendar**, and **Quran Verses** (63 curated offline verses). Shifts content slightly (`≤ 8 px`) every minute to protect panels from burn-in and closes immediately on any key press.
   - **How to enable:** Open **TV Settings → Device Preferences → Screen saver → Screen saver → SalatSchedule** (or use **SalatSchedule → Settings → Screensaver → How to Set as Screensaver**). On newer Google TV devices that hide third-party screensavers, enable once via ADB (`adb shell settings put secure screensaver_components com.salatschedule.tv/com.salatschedule.tv.screensaver.SalatScreensaverService && adb shell settings put secure screensaver_enabled 1`). Stock Amazon Fire TV firmware does not launch third-party `DreamService` screensavers on idle (the in-app **Preview Screensaver** still works). See [docs/SCREENSAVER.md](docs/SCREENSAVER.md) for full details.
 - **Islamic Calendar & Curated Offline Quran Verses:** Includes a ±3-year navigable Islamic Calendar (16 major Hijri dates) and 63 curated offline Quran verses (Arabic Uthmani text from [Tanzil.net](https://tanzil.net), English translation by Saheeh International, Indonesian translation by Kementerian Agama RI; see [docs/QURAN_DATA.md](docs/QURAN_DATA.md)).
-- **Themes & Languages:** Dark, Light, and Auto Day/Night themes; English (`en-AU`), Indonesian (`id`), and Arabic (`ar` with Latin digits).
+- **Themes, Refined Settings & Languages:** Choose your layout under **Theme** and Dark, Light, or Auto Day/Night under **Appearance**; streamlined Settings UI with decluttered borders, unified `ON`/`OFF` labels, and refined D-pad focus; English (`en-AU`), Indonesian (`id`), and Arabic (`ar` with Latin digits).
 
 ### SalatSchedule Screenshots
 
 | | |
 | :---: | :---: |
-| <img src="docs/screenshots/salatschedule/dark/main-schedule.png" width="420" alt="SalatSchedule main prayer schedule with live countdown"> | <img src="docs/screenshots/salatschedule/dark/islamic-calendar.png" width="420" alt="SalatSchedule Islamic calendar screen"> |
-| *Main Prayer Schedule & Countdown* | *Islamic Calendar* |
-| <img src="docs/screenshots/salatschedule/dark/settings-main.png" width="420" alt="SalatSchedule main settings screen"> | <img src="docs/screenshots/salatschedule/dark/settings-adhan.png" width="420" alt="SalatSchedule Adhan and reminder settings"> |
-| *Settings Overview* | *Adhan & 15-Min Reminder Settings* |
-| <img src="docs/screenshots/salatschedule/dark/settings-screensaver.png" width="420" alt="SalatSchedule screensaver settings"> | <img src="docs/screenshots/salatschedule/dark/screensaver-schedule.png" width="420" alt="SalatSchedule screensaver prayer schedule slide"> |
-| *Screensaver Settings* | *Screensaver: Prayer Schedule* |
-| <img src="docs/screenshots/salatschedule/dark/screensaver-calendar.png" width="420" alt="SalatSchedule screensaver Islamic calendar slide"> | <img src="docs/screenshots/salatschedule/dark/screensaver-quran.png" width="420" alt="SalatSchedule screensaver Quran verse slide"> |
-| *Screensaver: Islamic Calendar* | *Screensaver: Offline Quran Verse* |
-| <img src="docs/screenshots/salatschedule/dark/setup-wizard.png" width="420" alt="SalatSchedule initial setup wizard"> | |
-| *Initial Setup Wizard (Step 1)* | |
+| <img src="docs/screenshots/salatschedule/dark/main-schedule.png" width="420" alt="SalatSchedule main prayer schedule with live countdown"> | <img src="docs/screenshots/salatschedule/dark/theme-timetable-board.png" width="420" alt="SalatSchedule Timetable Board theme"> |
+| *Classic Emerald Schedule & Countdown* | *Timetable Board Theme* |
+| <img src="docs/screenshots/salatschedule/dark/islamic-calendar.png" width="420" alt="SalatSchedule Islamic calendar screen"> | <img src="docs/screenshots/salatschedule/dark/settings-main.png" width="420" alt="SalatSchedule main settings screen"> |
+| *Islamic Calendar* | *Settings Overview* |
+| <img src="docs/screenshots/salatschedule/dark/settings-adhan.png" width="420" alt="SalatSchedule Adhan and reminder settings"> | <img src="docs/screenshots/salatschedule/dark/settings-screensaver.png" width="420" alt="SalatSchedule screensaver settings"> |
+| *Adhan & 15-Min Reminder Settings* | *Screensaver Settings* |
+| <img src="docs/screenshots/salatschedule/dark/screensaver-schedule.png" width="420" alt="SalatSchedule screensaver prayer schedule slide"> | <img src="docs/screenshots/salatschedule/dark/screensaver-calendar.png" width="420" alt="SalatSchedule screensaver Islamic calendar slide"> |
+| *Screensaver: Prayer Schedule* | *Screensaver: Islamic Calendar* |
+| <img src="docs/screenshots/salatschedule/dark/screensaver-quran.png" width="420" alt="SalatSchedule screensaver Quran verse slide"> | <img src="docs/screenshots/salatschedule/dark/setup-wizard.png" width="420" alt="SalatSchedule initial setup wizard"> |
+| *Screensaver: Offline Quran Verse* | *Initial Setup Wizard (Step 1)* |
 
 ---
 
@@ -51,24 +52,28 @@ A **strictly silent**, white-label digital signage kiosk engineered for mosques,
 - **Complete White-Label Branding:** Displays only your custom **Mosque Name**, **Subtitle/Tagline**, and **Mosque Logo** (imported from USB/TV storage or uploaded from a phone) with zero app branding on the live display.
 - **Jumu'ah Sittings & Iqamah Display:** Configure 1 to 3 Friday Jumu'ah sittings (fixed clock time or minutes after Dhuhr, validated across 53 Fridays including DST transitions) and per-prayer Iqamah offsets.
 - **Announcement, QR Code, Template & Built-In Slideshow:** Rotates smoothly between the pinned Main Prayer Schedule (`T_schedule`, default 60s) and your active slides (up to 30 stored announcements plus built-in slides) in any custom order: formatted multi-row text announcements (with per-row alignment, font size, and offline `qrc:` QR code rows), image posters, **single-file customizable Slide Templates** (auto-discovered across TV Settings and the Phone Controller — see [docs/SLIDE_TEMPLATES.md](docs/SLIDE_TEMPLATES.md)), built-in **Islamic Calendar**, and **63 Offline Quran Verses** — with an optional **Return to Prayer Schedule After Each Slide** mode, live loop-duration display (with a gentle warning if the loop exceeds 3 minutes), and a unified Rotation Table in both TV Settings and the Phone Controller.
+- **Schedule Themes (Classic Emerald & Timetable Board):** Choose between **Classic Emerald** (hero banner above horizontal prayer cards) and **Timetable Board** (vertical prayer timetable with optional Iqamah column beside the live countdown), selectable in TV Settings and the Phone Controller. Themes sync across Multi-TV groups while keeping per-TV **Appearance** (Dark / Light / Auto) local. See [docs/SCHEDULE_THEMES.md](docs/SCHEDULE_THEMES.md) to add custom single-file themes.
 - **Strictly Silent Visual Alerts, Silent Screen & Urgent Notice:**
-  - **Prayer-Time Alert Banner:** Pauses slides for 5 minutes when prayer time arrives with a glowing visual banner featuring Surah An-Nisa' 4:103 and **zero sound**.
+  - **Prayer-Time Alert Banner:** Pauses slides for 5 minutes when prayer time arrives with a glowing visual banner featuring Surah An-Nisa' 4:103 and **zero sound** (active prayer card/row gently pulses by scale).
   - **Silent Screen:** Calm near-black display (`"Jumu'ah in progress"` / `"Prayer in progress"`) with minute-by-minute burn-in pixel shift during scheduled prayer windows or manual 15/30/45-minute overrides.
   - **Urgent Notice:** Full-screen high-contrast visual alert card (presets or custom text) with mandatory automatic expiry (`Clears in M:SS` countdown in English, Indonesian, and Arabic) that yields to Silent Screen during active prayer.
 - **Kiosk Protection, Admin PIN & Always-On:**
-  - `FLAG_KEEP_SCREEN_ON` keeps the TV awake continuously; remote `Back` is intercepted to prevent accidental exit.
+  - `FLAG_KEEP_SCREEN_ON` keeps the TV awake continuously; remote `Back` shows a `Hold Back for 3 seconds to exit` hint banner to prevent accidental exit.
   - Optional **Always-On** toggle auto-launches SalatSign on boot on Android 8–9 (`RECEIVE_BOOT_COMPLETED`, zero foreground service, notification, or overlay permissions per Decision D18). *Note: Android 10+ / Google TV blocks background `startActivity` on boot; to auto-open SalatSign after power loss on Android 10+, configure your TV's OEM startup/default-app setting or a kiosk launcher.*
-  - Hidden Admin Access (`KEYCODE_MENU` or 3-second `DPAD_CENTER` hold) gated behind a PBKDF2-salted Admin PIN (auto-upgraded to `120,000` iterations, persisted progressive lockout, 2-minute inactivity auto-close).
+  - Hidden Admin Access (`KEYCODE_MENU` or 3-second `DPAD_CENTER` hold, with a concise `Hold OK for 3 seconds to open Settings` hint banner) gated behind a PBKDF2-salted Admin PIN (auto-upgraded to `120,000` iterations, persisted progressive lockout, 2-minute inactivity auto-close).
+  - **Streamlined Admin Settings:** Decluttered borders, unified `ON`/`OFF` state labels, separate **Theme** (layout) and **Appearance** (Dark/Light/Auto) pickers, and refined D-pad focus highlights.
   - **PIN Recovery Policy:** There is deliberately no network backdoor or cloud recovery. If the admin PIN is forgotten, reset it by clearing app data via TV settings: `Android TV Settings → Apps → SalatSign → Clear data`, which restores the default PIN (`0000`).
 
 ### SalatSign Screenshots
 
 | | |
 | :---: | :---: |
-| <img src="docs/screenshots/salatsign/dark/main-schedule.png" width="420" alt="SalatSign white-label mosque prayer schedule"> | <img src="docs/screenshots/salatsign/dark/admin-pin-dialog.png" width="420" alt="SalatSign Admin PIN dialog"> |
-| *White-Label Mosque Prayer Schedule* | *Admin PIN Protection* |
-| <img src="docs/screenshots/salatsign/dark/settings.png" width="420" alt="SalatSign TV Settings screen"> | <img src="docs/screenshots/salatsign/dark/islamic-calendar.png" width="420" alt="SalatSign built-in Islamic calendar slide"> |
-| *Mosque Admin Settings* | *Built-In Islamic Calendar Slide* |
+| <img src="docs/screenshots/salatsign/dark/main-schedule.png" width="420" alt="SalatSign white-label mosque prayer schedule"> | <img src="docs/screenshots/salatsign/dark/theme-timetable-board.png" width="420" alt="SalatSign Timetable Board theme"> |
+| *Classic Emerald Mosque Schedule* | *Timetable Board Theme* |
+| <img src="docs/screenshots/salatsign/dark/settings.png" width="420" alt="SalatSign TV Settings screen"> | <img src="docs/screenshots/salatsign/dark/settings-theme.png" width="420" alt="SalatSign Theme and Appearance settings"> |
+| *Mosque Admin Settings* | *Theme & Appearance Settings* |
+| <img src="docs/screenshots/salatsign/dark/admin-pin-dialog.png" width="420" alt="SalatSign Admin PIN dialog"> | <img src="docs/screenshots/salatsign/dark/islamic-calendar.png" width="420" alt="SalatSign built-in Islamic calendar slide"> |
+| *Admin PIN Protection* | *Built-In Islamic Calendar Slide* |
 | <img src="docs/screenshots/salatsign/dark/quran-verse.png" width="420" alt="SalatSign offline Quran verse slide"> | <img src="docs/screenshots/salatsign/dark/template-donation-qr.png" width="420" alt="SalatSign Donation QR appeal template slide"> |
 | *Offline Quran Verse Slide* | *Donation / QR Appeal Template* |
 | <img src="docs/screenshots/salatsign/dark/template-fundraising-progress.png" width="420" alt="SalatSign Fundraising Progress template slide"> | <img src="docs/screenshots/salatsign/dark/template-imam-contact.png" width="420" alt="SalatSign Imam and Committee Contact template slide"> |
@@ -121,6 +126,7 @@ salat-sign-schedule/
     ├── DECISIONS.md                         # Confirmed architectural decisions (D1–D25)
     ├── PHONE_CONTROLLER_PLAN.md             # Web Phone Controller & Multi-TV Sync plan
     ├── SCREENSAVER.md                       # SalatSchedule Android TV screensaver guide
+    ├── SCHEDULE_THEMES.md                   # Single-file schedule theme guide
     ├── QURAN_DATA.md                        # Offline 63-verse Quran data & attribution
     ├── SLIDE_TEMPLATES.md                   # Single-file slide template guide & AI prompt
     ├── salatsign/STORE_LISTING.md           # SalatSign Google Play TV listing
