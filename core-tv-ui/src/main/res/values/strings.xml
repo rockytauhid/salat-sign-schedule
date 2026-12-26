@@ -163,25 +163,27 @@
     <string name="settings_open_wizard">Launch Setup Wizard</string>
     <string name="settings_pin_warning_title">Security Warning: Default PIN (0000) In Use</string>
     <string name="settings_pin_warning_desc">The public mosque TV display is accessible to anyone. Change to a custom 4–8 digit PIN immediately.</string>
+    <string name="settings_state_on">ON</string>
+    <string name="settings_state_off">OFF</string>
     <string name="settings_section_language">Display Language</string>
     <string name="settings_section_time_display">Time &amp; Display</string>
     <string name="settings_section_schedule_theme">Theme</string>
-    <string name="settings_section_theme">Brightness (Dark / Light)</string>
-    <string name="settings_section_calc_method">Prayer Calculation Method</string>
-    <string name="settings_section_madhab">Asr Prayer Madhab</string>
+    <string name="settings_section_theme">Appearance</string>
+    <string name="settings_section_calc_method">Calculation Method</string>
+    <string name="settings_section_madhab">Asr Madhab</string>
     <string name="settings_madhab_standard">Standard (Shafi\'i, Maliki, Hanbali)</string>
     <string name="settings_madhab_standard_desc">Shadow 1x object length (majority of Southeast Asia, Middle East).</string>
     <string name="settings_madhab_hanafi">Hanafi</string>
     <string name="settings_madhab_hanafi_desc">Shadow 2x object length (Asr starts ~45–60 minutes later).</string>
-    <string name="settings_section_high_latitude">High-Latitude Rule (Polar / High Latitudes)</string>
+    <string name="settings_section_high_latitude">High-Latitude Rule</string>
     <string name="settings_high_latitude_none">Automatic (None)</string>
     <string name="settings_high_latitude_motn">Middle of the Night</string>
     <string name="settings_high_latitude_sotn">Seventh of the Night</string>
     <string name="settings_high_latitude_angle">Twilight Angle</string>
-    <string name="settings_section_offsets">Prayer Time Offsets (Minutes)</string>
-    <string name="settings_offset_sunrise">Sunrise Offset (Minutes)</string>
-    <string name="settings_section_iqamah">Iqamah Schedule (Minutes After Adhan)</string>
-    <string name="settings_iqamah_disabled">Disabled (0m)</string>
+    <string name="settings_section_offsets">Prayer Time Offsets</string>
+    <string name="settings_offset_sunrise">Sunrise Offset</string>
+    <string name="settings_section_iqamah">Iqamah Delay</string>
+    <string name="settings_iqamah_disabled">Off (0 min)</string>
     <string name="settings_iqamah_minutes">%1$d min</string>
     <string name="settings_section_location">City Location &amp; Timezone</string>
     <string name="settings_current_zone">Timezone: %1$s</string>
@@ -190,14 +192,14 @@
     <string name="settings_hijri_rollover_magrib">At Sunset / Maghrib (Traditional Islamic standard)</string>
     <string name="settings_hijri_rollover_midnight">At Midnight 00:00 (Civil calendar sync)</string>
     <string name="settings_section_home_reminders">15-Minute Pre-Prayer Reminder</string>
-    <string name="settings_reminder_toggle_on">15-Minute Knock-Knock Reminder: ON</string>
-    <string name="settings_reminder_toggle_off">15-Minute Knock-Knock Reminder: OFF</string>
+    <string name="settings_reminder_toggle_on">15-Minute Knock-Knock Reminder</string>
+    <string name="settings_reminder_toggle_off">15-Minute Knock-Knock Reminder</string>
     <string name="settings_reminder_toggle_desc">Plays a gentle wooden knock-knock sound on the TV 15 minutes before each prayer.</string>
     <string name="settings_section_home_adhan">Adhan Audio per Prayer Time</string>
     <string name="settings_btn_usb_file">USB / File</string>
-    <string name="settings_prayer_alert_banner_toggle">Prayer-Time Alert Banner (5 min)</string>
-    <string name="settings_prayer_alert_banner_on">Prayer-Time Alert Banner: ON (Default)</string>
-    <string name="settings_prayer_alert_banner_off">Prayer-Time Alert Banner: OFF</string>
+    <string name="settings_prayer_alert_banner_toggle">Prayer-Time Alert</string>
+    <string name="settings_prayer_alert_banner_on">Prayer-Time Alert</string>
+    <string name="settings_prayer_alert_banner_off">Prayer-Time Alert</string>
     <string name="settings_prayer_alert_banner_desc">Highlights the prayer card for 5 minutes when a prayer time starts.</string>
     <string name="settings_prayer_alert_banner_desc_mosque">Pauses slides and highlights the prayer card for 5 minutes when a prayer time starts.</string>
     <string name="settings_section_mosque_symbol">Mosque Icon / Emblem Preset</string>
@@ -268,7 +270,7 @@
     <string name="home_adhan_silent_hint_settings">Open Settings</string>
 
     <!-- Jumu'ah (Friday) Schedule -->
-    <string name="settings_section_jumuah">Jumu\'ah (Friday) Schedule</string>
+    <string name="settings_section_jumuah">Jumu\'ah Schedule</string>
     <string name="settings_jumuah_desc">Configure Friday prayer sittings and timings.</string>
     <string name="settings_jumuah_mode_title">Jumu\'ah Calculation Mode</string>
     <string name="settings_jumuah_mode_fixed">Fixed Clock Time</string>
@@ -291,7 +293,7 @@
     <string name="jumuah_enable_schedule">Enable Jumu\'ah Schedule</string>
 
     <!-- Local Phone Controller (LAN) -->
-    <string name="settings_section_phone_controller">Local Phone Controller (LAN)</string>
+    <string name="settings_section_phone_controller">Phone Controller</string>
     <string name="settings_phone_controller_on">Phone Controller: RUNNING</string>
     <string name="settings_phone_controller_off">Phone Controller: STOPPED</string>
     <string name="settings_phone_controller_desc">Open the address below on a phone connected to the same Wi-Fi to manage slides, branding, and Jumu\'ah times using your Admin PIN.</string>

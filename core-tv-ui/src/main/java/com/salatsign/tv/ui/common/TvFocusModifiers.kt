@@ -41,8 +41,7 @@ import androidx.tv.material3.MaterialTheme
 import com.salatsign.tv.ui.theme.AccentEmerald
 import com.salatsign.tv.ui.theme.AccentGold
 import com.salatsign.tv.ui.theme.CardFocusedBorder
-import com.salatsign.tv.ui.theme.LightFocusedSurface
-import com.salatsign.tv.ui.theme.LightSelectedBorder
+import com.salatsign.tv.ui.theme.DarkSelectedSurface
 import com.salatsign.tv.ui.theme.LightSelectedSurface
 import com.salatsign.tv.ui.theme.LocalIsDarkTheme
 
@@ -71,8 +70,9 @@ fun Modifier.tvFocusable(
 ): Modifier = this
 
 /**
- * Single-border focus/selection styling for androidx.tv.material3.Card.
- * Prevents double borders when a Card is both selected and focused.
+ * Single-border focus styling for androidx.tv.material3.Card.
+ * Reserves borders strictly for D-pad focus; selected/enabled state is communicated via
+ * content (e.g. colored ON/OFF text, checkmarks, or tinted surface fill) to avoid visual clutter.
  */
 @Composable
 fun tvSelectableCardBorder(
@@ -80,15 +80,10 @@ fun tvSelectableCardBorder(
     shape: Shape = RoundedCornerShape(12.dp)
 ): CardBorder {
     val isDark = LocalIsDarkTheme.current
-    val selectedColor = if (isDark) MaterialTheme.colorScheme.primary else LightSelectedBorder
     val focusWidth = if (isDark) 2.5.dp else 3.dp
     val focusColor = if (isDark) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f) else MaterialTheme.colorScheme.onSurface
     return CardDefaults.border(
-        border = if (selected) {
-            Border(border = BorderStroke(2.dp, selectedColor), shape = shape)
-        } else {
-            Border.None
-        },
+        border = Border.None,
         focusedBorder = Border(
             border = BorderStroke(focusWidth, focusColor),
             shape = shape
@@ -97,7 +92,8 @@ fun tvSelectableCardBorder(
 }
 
 /**
- * Unified single-border focus/selection styling for androidx.tv.material3.Surface.
+ * Unified single-border focus styling for androidx.tv.material3.Surface.
+ * Reserves borders strictly for D-pad focus; selected/enabled state is communicated via content.
  */
 @Composable
 fun tvSelectableSurfaceBorder(
@@ -105,15 +101,10 @@ fun tvSelectableSurfaceBorder(
     shape: Shape = RoundedCornerShape(10.dp)
 ): ClickableSurfaceBorder {
     val isDark = LocalIsDarkTheme.current
-    val selectedColor = if (isDark) MaterialTheme.colorScheme.primary else LightSelectedBorder
     val focusWidth = if (isDark) 2.5.dp else 3.dp
     val focusColor = if (isDark) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f) else MaterialTheme.colorScheme.onSurface
     return ClickableSurfaceDefaults.border(
-        border = if (selected) {
-            Border(border = BorderStroke(2.dp, selectedColor), shape = shape)
-        } else {
-            Border.None
-        },
+        border = Border.None,
         focusedBorder = Border(
             border = BorderStroke(focusWidth, focusColor),
             shape = shape
@@ -146,25 +137,65 @@ fun Modifier.horizontalScrollBleed(bleed: Dp = 6.dp): Modifier = this.layout { m
     }
 }
 
+private const val FOCUS_SCALE_BOOST = 0.02f
+private const val MIN_BANNER_FOCUS_SCALE = 1.01f
+private const val MAX_FOCUS_SCALE = 1.06f
+
 /**
  * Controlled focus scale for TV Cards (overrides androidx.tv.material3's aggressive 1.1x default
  * so cards never enlarge outside the viewport or clip into neighbors).
- * Use 1.0f for full-width banners and 1.02f–1.03f for multi-column tiles.
+ * Applies a subtle boost over each caller's base scale while keeping full-width banners safe.
  */
 @Composable
 fun tvCardScale(focusedScale: Float = 1.02f): CardScale =
-    CardDefaults.scale(focusedScale = focusedScale)
+    CardDefaults.scale(
+        focusedScale = if (focusedScale <= 1.0f) {
+            MIN_BANNER_FOCUS_SCALE
+        } else {
+            (focusedScale + FOCUS_SCALE_BOOST).coerceAtMost(MAX_FOCUS_SCALE)
+        }
+    )
 
 /**
- * Controlled focus scale for TV Surfaces so buttons/chips never enlarge off-screen.
+ * Controlled focus scale for TV Surfaces so buttons/chips stand out clearly without clipping.
  */
 @Composable
 fun tvSurfaceScale(focusedScale: Float = 1.03f): ClickableSurfaceScale =
-    ClickableSurfaceDefaults.scale(focusedScale = focusedScale)
+    ClickableSurfaceDefaults.scale(
+        focusedScale = if (focusedScale <= 1.0f) {
+            MIN_BANNER_FOCUS_SCALE
+        } else {
+            (focusedScale + FOCUS_SCALE_BOOST).coerceAtMost(MAX_FOCUS_SCALE)
+        }
+    )
+
+/**
+ * Unified high-contrast colors for androidx.tv.material3.Card in Settings/Wizards.
+ * Keeps background color unchanged on focus so D-pad focus is communicated strictly
+ * by scale and focus border (never flipping an active green fill back to dark/light).
+ */
+@Composable
+fun tvSelectableCardColors(
+    selected: Boolean,
+    unselectedContainerColor: Color? = null
+): androidx.tv.material3.CardColors {
+    val scheme = MaterialTheme.colorScheme
+    val isDark = LocalIsDarkTheme.current
+    val base = if (selected) {
+        if (isDark) DarkSelectedSurface else LightSelectedSurface
+    } else {
+        unselectedContainerColor ?: scheme.surface
+    }
+    return CardDefaults.colors(
+        containerColor = base,
+        focusedContainerColor = base
+    )
+}
 
 /**
  * Unified high-contrast colors for androidx.tv.material3.Surface in Settings/Wizards.
- * Keeps focused surfaces dark emerald (surfaceVariant) so white/light text stays 100% legible.
+ * Uses a distinct emerald tint for selected items and keeps background color unchanged
+ * on focus so D-pad focus is communicated strictly by scale and focus border.
  */
 @Composable
 fun tvSelectableSurfaceColors(
@@ -174,13 +205,12 @@ fun tvSelectableSurfaceColors(
     val scheme = MaterialTheme.colorScheme
     val isDark = LocalIsDarkTheme.current
     val base = containerColor ?: when {
-        selected -> if (isDark) scheme.surfaceVariant else LightSelectedSurface
+        selected -> if (isDark) DarkSelectedSurface else LightSelectedSurface
         else -> scheme.surface
     }
-    val focusedBg = if (isDark) scheme.surfaceVariant else LightFocusedSurface
     return ClickableSurfaceDefaults.colors(
         containerColor = base,
-        focusedContainerColor = focusedBg,
+        focusedContainerColor = base,
         contentColor = scheme.onSurface,
         focusedContentColor = scheme.onSurface
     )

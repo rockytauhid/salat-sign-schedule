@@ -161,10 +161,7 @@ fun IslamicEventTogglesSection(
                             val shape = RoundedCornerShape(10.dp)
                             Card(
                                 onClick = { onToggleEvent(def.id) },
-                                colors = CardDefaults.colors(
-                                    containerColor = if (checked) colorScheme.surfaceVariant else colorScheme.surface,
-                                    focusedContainerColor = colorScheme.surfaceVariant
-                                ),
+                                colors = tvSelectableCardColors(selected = checked),
                                 shape = CardDefaults.shape(shape),
                                 scale = tvCardScale(1.01f),
                                 border = tvSelectableCardBorder(selected = checked, shape = shape),

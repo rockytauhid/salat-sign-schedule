@@ -223,10 +223,7 @@ fun CountryCitySelector(
                                     onSelectCity(city)
                                     selectedCountry = city.countryName()
                                 },
-                                colors = CardDefaults.colors(
-                                    containerColor = if (isCitySelected) colorScheme.surfaceVariant else colorScheme.surface,
-                                    focusedContainerColor = colorScheme.surfaceVariant
-                                ),
+                                colors = tvSelectableCardColors(selected = isCitySelected),
                                 shape = CardDefaults.shape(shape),
                                 scale = tvCardScale(if (scrollableCityGrid) 1.0f else 1.01f),
                                 border = tvSelectableCardBorder(selected = isCitySelected, shape = shape),

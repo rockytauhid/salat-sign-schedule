@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 val DarkBackground = Color(0xFF08140E)
 val DarkSurface = Color(0xFF11261B)
 val DarkSurfaceVariant = Color(0xFF173325)
+val DarkSelectedSurface = Color(0xFF1F4D37) // Distinct emerald tint for active/selected controls
 val DarkTextPrimary = Color(0xFFF9FAFB)
 val DarkTextSecondary = Color(0xFF9CA3AF)
 val DarkDivider = Color(0xFF1E3A2B)

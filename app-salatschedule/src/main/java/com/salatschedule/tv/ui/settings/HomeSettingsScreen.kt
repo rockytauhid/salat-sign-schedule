@@ -86,6 +86,7 @@ import com.salatsign.tv.ui.common.displayLabel
 import com.salatsign.tv.ui.common.labelRes
 import com.salatsign.tv.ui.common.tvCardScale
 import com.salatsign.tv.ui.common.tvSelectableCardBorder
+import com.salatsign.tv.ui.common.tvSelectableCardColors
 import com.salatsign.tv.ui.common.tvSelectableSurfaceBorder
 import com.salatsign.tv.ui.common.tvSelectableSurfaceColors
 import com.salatsign.tv.ui.common.tvSurfaceScale
@@ -95,6 +96,7 @@ import com.salatsign.tv.ui.settings.SettingsDisplayAndLanguagePane
 import com.salatsign.tv.ui.settings.SettingsHubCategory
 import com.salatsign.tv.ui.settings.SettingsLocationAndCalculationPane
 import com.salatsign.tv.ui.settings.SettingsPrayerOffsetsAndHijriPane
+import com.salatsign.tv.ui.settings.SettingsToggleStateText
 import com.salatsign.tv.ui.settings.TvSettingsHubScaffold
 import com.salatsign.tv.ui.theme.TvTypography
 import kotlinx.coroutines.delay
@@ -456,12 +458,13 @@ private fun HomeAdhanAndRemindersPane(
                 ) {
                     Text(
                         text = stringResource(
-                            if (settings.prePrayerReminderEnabled) AppR.string.settings_screensaver_status_active
-                            else AppR.string.settings_screensaver_status_disabled
+                            if (settings.prePrayerReminderEnabled) R.string.settings_state_on
+                            else R.string.settings_state_off
                         ),
                         style = TvTypography.ButtonText.copy(
                             fontSize = 13.sp,
-                            color = if (settings.prePrayerReminderEnabled) colorScheme.primary else colorScheme.onSurface
+                            fontWeight = FontWeight.Bold,
+                            color = if (settings.prePrayerReminderEnabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.55f)
                         ),
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                     )
@@ -546,10 +549,7 @@ private fun HomeAdhanAndRemindersPane(
                     }
                     onSetAdhanAudio(prayer, nextOption)
                 },
-                colors = CardDefaults.colors(
-                    containerColor = if (isAudible) colorScheme.surfaceVariant else colorScheme.surface,
-                    focusedContainerColor = colorScheme.surfaceVariant
-                ),
+                colors = tvSelectableCardColors(selected = isAudible),
                 shape = CardDefaults.shape(adhanShape),
                 scale = tvCardScale(1.02f),
                 border = tvSelectableCardBorder(selected = isAudible, shape = adhanShape),
@@ -810,26 +810,36 @@ private fun HomeAdhanAndRemindersPane(
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Icon(
-                imageVector = Icons.Default.NotificationsActive,
-                contentDescription = null,
-                tint = if (settings.prayerTimeNotificationEnabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.5f),
-                modifier = Modifier.size(22.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
-                Text(
-                    text = if (settings.prayerTimeNotificationEnabled) stringResource(AppR.string.settings_prayer_notif_toggle_on) else stringResource(AppR.string.settings_prayer_notif_toggle_off),
-                    style = TvTypography.ButtonText.copy(fontSize = 15.sp, color = colorScheme.onSurface)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.NotificationsActive,
+                    contentDescription = null,
+                    tint = if (settings.prayerTimeNotificationEnabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.5f),
+                    modifier = Modifier.size(22.dp)
                 )
-                Text(
-                    text = stringResource(AppR.string.settings_prayer_notif_toggle_desc),
-                    style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.72f))
-                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = stringResource(AppR.string.settings_prayer_notif_toggle_on),
+                        style = TvTypography.ButtonText.copy(fontSize = 15.sp, color = colorScheme.onSurface)
+                    )
+                    Text(
+                        text = stringResource(AppR.string.settings_prayer_notif_toggle_desc),
+                        style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.72f))
+                    )
+                }
             }
+            Spacer(modifier = Modifier.width(12.dp))
+            SettingsToggleStateText(enabled = settings.prayerTimeNotificationEnabled)
         }
     }
 }
@@ -850,10 +860,7 @@ private fun HomeIslamicCalendarPane(
     val nextHomeShape = RoundedCornerShape(12.dp)
     Card(
         onClick = { onSetShowNextEventOnHome(!settings.showNextEventOnHome) },
-        colors = CardDefaults.colors(
-            containerColor = if (settings.showNextEventOnHome) colorScheme.surfaceVariant else colorScheme.surface,
-            focusedContainerColor = colorScheme.surfaceVariant
-        ),
+        colors = tvSelectableCardColors(selected = settings.showNextEventOnHome),
         shape = CardDefaults.shape(nextHomeShape),
         scale = tvCardScale(1.0f),
         border = tvSelectableCardBorder(selected = settings.showNextEventOnHome, shape = nextHomeShape),
@@ -877,22 +884,7 @@ private fun HomeIslamicCalendarPane(
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
-            Box(
-                modifier = Modifier
-                    .background(
-                        if (settings.showNextEventOnHome) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.16f),
-                        RoundedCornerShape(8.dp)
-                    )
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-            ) {
-                Text(
-                    text = if (settings.showNextEventOnHome) "On" else "Off",
-                    style = TvTypography.ButtonText.copy(
-                        fontSize = 13.sp,
-                        color = if (settings.showNextEventOnHome) Color.White else colorScheme.onSurface
-                    )
-                )
-            }
+            SettingsToggleStateText(enabled = settings.showNextEventOnHome)
         }
     }
 

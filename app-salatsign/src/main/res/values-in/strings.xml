@@ -18,8 +18,8 @@
     <string name="settings_silent_jumuah_title">Layar Senyap Shalat Jumat</string>
     <string name="settings_silent_jumuah_desc">Menampilkan \"Shalat Jumat sedang berlangsung\" secara otomatis untuk setiap sesi Jumat yang dikonfigurasi.</string>
     <string name="settings_silent_jumuah_unconfigured">Atur minimal satu sesi Jumat di atas untuk mengaktifkan.</string>
-    <string name="settings_silent_enabled">Aktif</string>
-    <string name="settings_silent_disabled">Nonaktif</string>
+    <string name="settings_silent_enabled">AKTIF</string>
+    <string name="settings_silent_disabled">NONAKTIF</string>
     <string name="settings_silent_lead_label">Mulai sebelumnya (menit)</string>
     <string name="settings_silent_duration_label">Durasi (menit)</string>
     <string name="settings_silent_daily_title">Shalat Harian (Opsional)</string>
@@ -42,8 +42,8 @@
     <string name="settings_slides_long_cycle_warning">Rotasi panjang (%1$s) — jamaah mungkin menunggu cukup lama untuk melihat jadwal shalat lagi. Pertimbangkan mempersingkat durasi slide atau menonaktifkan slide lama.</string>
     <string name="settings_slides_over_limit_warning">%1$d slide tidak ditampilkan: %2$s</string>
     <string name="settings_slides_add_disabled">Tambah Slide Teks (Nonaktif)</string>
-    <string name="settings_slides_status_enabled">Aktif</string>
-    <string name="settings_slides_status_disabled">Nonaktif</string>
+    <string name="settings_slides_status_enabled">AKTIF</string>
+    <string name="settings_slides_status_disabled">NONAKTIF</string>
     <string name="settings_slides_breakdown_announcements">%1$d pengumuman</string>
     <string name="settings_slides_breakdown_announcement_one">1 pengumuman</string>
     <string name="settings_slides_breakdown_none">Tidak ada slide aktif (hanya jadwal)</string>

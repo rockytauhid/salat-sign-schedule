@@ -12,8 +12,8 @@
     <!-- 15-Minute Knock-Knock Reminder & Prayer Time Notification (SalatSchedule only) -->
     <string name="settings_reminder_test_knock">Uji Ketukan</string>
     <string name="settings_reminder_test_knock_playing">Mengetuk…</string>
-    <string name="settings_prayer_notif_toggle_on">Notifikasi Waktu Shalat: AKTIF</string>
-    <string name="settings_prayer_notif_toggle_off">Notifikasi Waktu Shalat: NONAKTIF</string>
+    <string name="settings_prayer_notif_toggle_on">Notifikasi Waktu Shalat</string>
+    <string name="settings_prayer_notif_toggle_off">Notifikasi Waktu Shalat</string>
     <string name="settings_prayer_notif_toggle_desc">Menampilkan notifikasi TV untuk 5 waktu shalat tepat saat masuk waktu (meski Azan Senyap).</string>
     <string name="notif_channel_prayer_time_name">Waktu Shalat</string>
     <string name="notif_channel_prayer_time_desc">Notifikasi saat waktu shalat tiba</string>
@@ -40,8 +40,8 @@
     <string name="settings_screensaver_col_slide">Slide</string>
     <string name="settings_screensaver_col_duration">Durasi</string>
     <string name="settings_screensaver_col_status">Status</string>
-    <string name="settings_screensaver_status_active">Aktif</string>
-    <string name="settings_screensaver_status_disabled">Nonaktif</string>
+    <string name="settings_screensaver_status_active">AKTIF</string>
+    <string name="settings_screensaver_status_disabled">NONAKTIF</string>
     <string name="settings_screensaver_always">Selalu</string>
     <string name="settings_screensaver_pinned_first">Tetap #1</string>
     <string name="settings_screensaver_col_order">Urutan</string>

@@ -20,8 +20,8 @@
     <string name="settings_silent_jumuah_title">Friday Jumu\'ah Silent Screen</string>
     <string name="settings_silent_jumuah_desc">Automatically displays \"Jumu\'ah in progress\" for every configured Jumu\'ah sitting.</string>
     <string name="settings_silent_jumuah_unconfigured">Configure at least one Jumu\'ah sitting above to activate.</string>
-    <string name="settings_silent_enabled">Enabled</string>
-    <string name="settings_silent_disabled">Disabled</string>
+    <string name="settings_silent_enabled">ON</string>
+    <string name="settings_silent_disabled">OFF</string>
     <string name="settings_silent_lead_label">Start before (minutes)</string>
     <string name="settings_silent_duration_label">Duration (minutes)</string>
     <string name="settings_silent_daily_title">Daily Prayers (Optional)</string>
@@ -44,8 +44,8 @@
     <string name="settings_slides_long_cycle_warning">Long rotation (%1$s) — worshipers may wait a while to see prayer times again. Consider shortening slide durations or pausing older slides.</string>
     <string name="settings_slides_over_limit_warning">%1$d slide(s) are not shown: %2$s</string>
     <string name="settings_slides_add_disabled">Add Text Slide (Disabled)</string>
-    <string name="settings_slides_status_enabled">Active</string>
-    <string name="settings_slides_status_disabled">Disabled</string>
+    <string name="settings_slides_status_enabled">ON</string>
+    <string name="settings_slides_status_disabled">OFF</string>
     <string name="settings_slides_breakdown_announcements">%1$d announcements</string>
     <string name="settings_slides_breakdown_announcement_one">1 announcement</string>
     <string name="settings_slides_breakdown_none">No slides enabled (schedule only)</string>

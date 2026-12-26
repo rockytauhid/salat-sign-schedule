@@ -1355,7 +1355,7 @@ function renderRotationOrder(slides, settings) {
     titleEl.textContent = s.title || '(Untitled)';
     const metaEl = document.createElement('div');
     metaEl.className = 'row-meta';
-    metaEl.textContent = (s.type === 'IMAGE' ? 'Image' : (s.type === 'TEMPLATE' ? 'Template' : 'Text')) + ' · ' + (s.durationSeconds || 15) + 's · Disabled';
+    metaEl.textContent = (s.type === 'IMAGE' ? 'Image' : (s.type === 'TEMPLATE' ? 'Template' : 'Text')) + ' · ' + (s.durationSeconds || 15) + 's · OFF';
     main.appendChild(titleEl);
     main.appendChild(metaEl);
 
@@ -1419,7 +1419,7 @@ function renderRotationOrder(slides, settings) {
     titleEl.textContent = b.title;
     const metaEl = document.createElement('div');
     metaEl.className = 'row-meta';
-    metaEl.textContent = 'Built-in · ' + b.durText + ' · Disabled';
+    metaEl.textContent = 'Built-in · ' + b.durText + ' · OFF';
     main.appendChild(titleEl);
     main.appendChild(metaEl);
 
@@ -2376,7 +2376,7 @@ function renderIqamah() {
     minus.onclick = () => { iqamahValues[p.key] = Math.max(0, (iqamahValues[p.key] || 0) - 5); markPaneDirty('schedule'); renderIqamah(); };
     const valLabel = document.createElement('span');
     valLabel.className = 'iq-val' + (val > 0 ? ' active' : '');
-    valLabel.textContent = val === 0 ? 'Disabled (0m)' : '+' + val + ' min';
+    valLabel.textContent = val === 0 ? 'Off (0 min)' : '+' + val + ' min';
     const plus = document.createElement('button');
     plus.className = 'chip';
     plus.textContent = '+5';

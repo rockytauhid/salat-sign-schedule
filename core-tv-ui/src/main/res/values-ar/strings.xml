@@ -170,12 +170,14 @@
     <string name="settings_open_wizard">فتح معالج الإعداد الأولي</string>
     <string name="settings_pin_warning_title">تنبيه أمان: الرمز الافتراضي (0000) قيد الاستخدام</string>
     <string name="settings_pin_warning_desc">شاشة المسجد العامة متاحة للجميع، يرجى تعيين رمز PIN مخصص لحماية الإعدادات.</string>
+    <string name="settings_state_on">مفعل</string>
+    <string name="settings_state_off">معطل</string>
     <string name="settings_section_language">لغة العرض</string>
     <string name="settings_section_time_display">الوقت والعرض</string>
     <string name="settings_section_schedule_theme">السمة</string>
-    <string name="settings_section_theme">السطوع (فاتح / داكن)</string>
-    <string name="settings_section_calc_method">طريقة حساب أوقات الصلاة</string>
-    <string name="settings_section_madhab">مذهب صلاة العصر</string>
+    <string name="settings_section_theme">المظهر</string>
+    <string name="settings_section_calc_method">طريقة الحساب</string>
+    <string name="settings_section_madhab">مذهب العصر</string>
     <string name="settings_madhab_standard">الجمهور (الشافعي، المالكي، الحنبلي)</string>
     <string name="settings_madhab_standard_desc">ظل الشيء مثله (المعتمد في أغلب العالم الإسلامي).</string>
     <string name="settings_madhab_hanafi">الحنفي</string>
@@ -185,9 +187,9 @@
     <string name="settings_high_latitude_motn">منتصف الليل</string>
     <string name="settings_high_latitude_sotn">سُبع الليل</string>
     <string name="settings_high_latitude_angle">زاوية الشفق</string>
-    <string name="settings_section_offsets">تعديل أوقات الصلاة (دقائق)</string>
-    <string name="settings_offset_sunrise">تعديل وقت الشروق (دقائق)</string>
-    <string name="settings_section_iqamah">وقت الإقامة (دقائق بعد الأذان)</string>
+    <string name="settings_section_offsets">تعديل أوقات الصلاة</string>
+    <string name="settings_offset_sunrise">تعديل وقت الشروق</string>
+    <string name="settings_section_iqamah">تأخير الإقامة</string>
     <string name="settings_iqamah_disabled">معطل (0 دقيقة)</string>
     <string name="settings_iqamah_minutes">%1$d دقيقة</string>
     <string name="settings_section_location">المدينة والمنطقة الزمنية</string>
@@ -197,14 +199,14 @@
     <string name="settings_hijri_rollover_magrib">عند غروب الشمس / المغرب (المعتمد شرعاً)</string>
     <string name="settings_hijri_rollover_midnight">عند منتصف الليل 00:00 (تزامن مع التقويم الميلادي)</string>
     <string name="settings_section_home_reminders">تذكير قبل الصلاة بـ 15 دقيقة</string>
-    <string name="settings_reminder_toggle_on">تذكير الطرق قبل 15 دقيقة: مفعل</string>
-    <string name="settings_reminder_toggle_off">تذكير الطرق قبل 15 دقيقة: معطل</string>
+    <string name="settings_reminder_toggle_on">تذكير الطرق قبل 15 دقيقة</string>
+    <string name="settings_reminder_toggle_off">تذكير الطرق قبل 15 دقيقة</string>
     <string name="settings_reminder_toggle_desc">تشغيل صوت طرق خشبي لطيف على التلفاز قبل كل صلاة بـ 15 دقيقة.</string>
     <string name="settings_section_home_adhan">أصوات الأذان لكل صلاة</string>
     <string name="settings_btn_usb_file">ملف USB</string>
-    <string name="settings_prayer_alert_banner_toggle">تنبيه وقت الصلاة المرئي (5 دقائق)</string>
-    <string name="settings_prayer_alert_banner_on">تنبيه وقت الصلاة: مفعل (افتراضي)</string>
-    <string name="settings_prayer_alert_banner_off">تنبيه وقت الصلاة: معطل</string>
+    <string name="settings_prayer_alert_banner_toggle">تنبيه وقت الصلاة</string>
+    <string name="settings_prayer_alert_banner_on">تنبيه وقت الصلاة</string>
+    <string name="settings_prayer_alert_banner_off">تنبيه وقت الصلاة</string>
     <string name="settings_prayer_alert_banner_desc">يبرز بطاقة الصلاة لمدة 5 دقائق عند دخول وقت الصلاة.</string>
     <string name="settings_prayer_alert_banner_desc_mosque">يوقف الشرائح مؤقتاً ويبرز بطاقة الصلاة لمدة 5 دقائق عند دخول وقت الصلاة.</string>
     <string name="settings_section_mosque_symbol">رمز وشعار المسجد</string>
@@ -298,7 +300,7 @@
     <string name="jumuah_enable_schedule">تفعيل جدول الجمعة</string>
 
     <!-- Local Phone Controller (LAN) -->
-    <string name="settings_section_phone_controller">التحكم عبر الهاتف محلياً (LAN)</string>
+    <string name="settings_section_phone_controller">التحكم عبر الهاتف</string>
     <string name="settings_phone_controller_on">التحكم عبر الهاتف: يعمل</string>
     <string name="settings_phone_controller_off">التحكم عبر الهاتف: متوقف</string>
     <string name="settings_phone_controller_desc">افتح العنوان أدناه على هاتف متصل بنفس شبكة Wi-Fi لإدارة الشرائح وهوية المسجد ومواعيد الجمعة باستخدام رمز PIN.</string>

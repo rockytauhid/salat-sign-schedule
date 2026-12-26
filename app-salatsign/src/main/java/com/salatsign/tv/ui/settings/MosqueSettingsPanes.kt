@@ -83,6 +83,7 @@ import com.salatsign.tv.ui.common.getMosqueFontFamily
 import com.salatsign.tv.ui.common.labelRes
 import com.salatsign.tv.ui.common.tvCardScale
 import com.salatsign.tv.ui.common.tvSelectableCardBorder
+import com.salatsign.tv.ui.common.tvSelectableCardColors
 import com.salatsign.tv.ui.common.tvSelectableSurfaceBorder
 import com.salatsign.tv.ui.common.tvSelectableSurfaceColors
 import com.salatsign.tv.ui.common.tvSurfaceScale
@@ -276,10 +277,7 @@ fun MosqueIqamahAndJumuahPane(
                         onSetJumuahTimes(if (mode == JumuahMode.FIXED) listOf("13:00") else listOf("45"))
                     }
                 },
-                colors = CardDefaults.colors(
-                    containerColor = if (isSelected) colorScheme.surfaceVariant else colorScheme.surface,
-                    focusedContainerColor = colorScheme.surfaceVariant
-                ),
+                colors = tvSelectableCardColors(selected = isSelected),
                 shape = CardDefaults.shape(modeShape),
                 scale = tvCardScale(1.01f),
                 border = tvSelectableCardBorder(selected = isSelected, shape = modeShape),
@@ -339,10 +337,7 @@ fun MosqueIqamahAndJumuahPane(
                     }
                     onSetJumuahTimes(newTimes)
                 },
-                colors = CardDefaults.colors(
-                    containerColor = if (isCountSelected) colorScheme.surfaceVariant else colorScheme.surface,
-                    focusedContainerColor = colorScheme.surfaceVariant
-                ),
+                colors = tvSelectableCardColors(selected = isCountSelected),
                 shape = CardDefaults.shape(countShape),
                 scale = tvCardScale(1.02f),
                 border = tvSelectableCardBorder(selected = isCountSelected, shape = countShape),
@@ -511,10 +506,7 @@ fun MosqueBrandingPane(
                         onOpenLogoPicker()
                     }
                 },
-                colors = CardDefaults.colors(
-                    containerColor = if (isSelected) colorScheme.surfaceVariant else colorScheme.surface,
-                    focusedContainerColor = colorScheme.surfaceVariant
-                ),
+                colors = tvSelectableCardColors(selected = isSelected),
                 shape = CardDefaults.shape(iconShape),
                 scale = tvCardScale(1.03f),
                 border = tvSelectableCardBorder(selected = isSelected, shape = iconShape),
@@ -600,10 +592,7 @@ fun MosqueBrandingPane(
             val fontShape = RoundedCornerShape(10.dp)
             Card(
                 onClick = { onSetMosqueFontPreset(font) },
-                colors = CardDefaults.colors(
-                    containerColor = if (isSelected) colorScheme.surfaceVariant else colorScheme.surface,
-                    focusedContainerColor = colorScheme.surfaceVariant
-                ),
+                colors = tvSelectableCardColors(selected = isSelected),
                 shape = CardDefaults.shape(fontShape),
                 scale = tvCardScale(1.02f),
                 border = tvSelectableCardBorder(selected = isSelected, shape = fontShape),
@@ -880,10 +869,7 @@ fun MosqueSlideshowPane(
     val returnToggleShape = RoundedCornerShape(10.dp)
     Card(
         onClick = { onSetReturnToScheduleAfterEachSlide(!settings.returnToScheduleAfterEachSlide) },
-        colors = CardDefaults.colors(
-            containerColor = if (settings.returnToScheduleAfterEachSlide) colorScheme.surfaceVariant else colorScheme.surface,
-            focusedContainerColor = colorScheme.surfaceVariant
-        ),
+        colors = tvSelectableCardColors(selected = settings.returnToScheduleAfterEachSlide),
         shape = CardDefaults.shape(returnToggleShape),
         scale = tvCardScale(1.0f),
         border = tvSelectableCardBorder(selected = settings.returnToScheduleAfterEachSlide, shape = returnToggleShape),
@@ -907,25 +893,7 @@ fun MosqueSlideshowPane(
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
-            Box(
-                modifier = Modifier
-                    .background(
-                        if (settings.returnToScheduleAfterEachSlide) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.16f),
-                        RoundedCornerShape(8.dp)
-                    )
-                    .padding(horizontal = 12.dp, vertical = 5.dp)
-            ) {
-                Text(
-                    text = stringResource(
-                        if (settings.returnToScheduleAfterEachSlide) AppR.string.settings_silent_enabled
-                        else AppR.string.settings_silent_disabled
-                    ),
-                    style = TvTypography.ButtonText.copy(
-                        fontSize = 12.sp,
-                        color = if (settings.returnToScheduleAfterEachSlide) Color.White else colorScheme.onSurface
-                    )
-                )
-            }
+            SettingsToggleStateText(enabled = settings.returnToScheduleAfterEachSlide)
         }
     }
 
@@ -1734,10 +1702,7 @@ fun MosqueRemoteSecurityPane(
     val pinCardShape = RoundedCornerShape(12.dp)
     Card(
         onClick = onOpenChangePin,
-        colors = CardDefaults.colors(
-            containerColor = colorScheme.surface,
-            focusedContainerColor = colorScheme.surfaceVariant
-        ),
+        colors = tvSelectableCardColors(selected = false),
         shape = CardDefaults.shape(pinCardShape),
         scale = tvCardScale(1.0f),
         border = tvSelectableCardBorder(selected = false, shape = pinCardShape),

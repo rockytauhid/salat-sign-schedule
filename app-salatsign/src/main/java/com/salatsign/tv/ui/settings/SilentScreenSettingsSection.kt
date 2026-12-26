@@ -54,6 +54,7 @@ import com.salatsign.tv.engine.SilentScreenCalculator
 import com.salatsign.tv.ui.common.labelRes
 import com.salatsign.tv.ui.common.tvCardScale
 import com.salatsign.tv.ui.common.tvSelectableCardBorder
+import com.salatsign.tv.ui.common.tvSelectableCardColors
 import com.salatsign.tv.ui.common.tvSelectableSurfaceBorder
 import com.salatsign.tv.ui.common.tvSelectableSurfaceColors
 import com.salatsign.tv.ui.common.tvSurfaceScale
@@ -198,9 +199,9 @@ fun SilentScreenSettingsSection(
             val toggleShape = RoundedCornerShape(10.dp)
             Card(
                 onClick = { onSetSilentJumuahEnabled(!silent.jumuahEnabled) },
-                colors = CardDefaults.colors(
-                    containerColor = if (silent.jumuahEnabled) colorScheme.surfaceVariant else colorScheme.background,
-                    focusedContainerColor = colorScheme.surfaceVariant
+                colors = tvSelectableCardColors(
+                    selected = silent.jumuahEnabled,
+                    unselectedContainerColor = colorScheme.background
                 ),
                 shape = CardDefaults.shape(toggleShape),
                 scale = tvCardScale(1.0f),
@@ -232,22 +233,7 @@ fun SilentScreenSettingsSection(
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                if (silent.jumuahEnabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.16f),
-                                RoundedCornerShape(8.dp)
-                            )
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = stringResource(if (silent.jumuahEnabled) AppR.string.settings_silent_enabled else AppR.string.settings_silent_disabled),
-                            style = TvTypography.ButtonText.copy(
-                                fontSize = 13.sp,
-                                color = if (silent.jumuahEnabled) Color.White else colorScheme.onSurface
-                            )
-                        )
-                    }
+                    SettingsToggleStateText(enabled = silent.jumuahEnabled)
                 }
             }
 
@@ -364,10 +350,7 @@ fun SilentScreenSettingsSection(
                         copyStatusMessage = null
                         editingPrayer = prayer
                     },
-                    colors = CardDefaults.colors(
-                        containerColor = if (effectivelyOn) colorScheme.surfaceVariant else colorScheme.surface,
-                        focusedContainerColor = colorScheme.surfaceVariant
-                    ),
+                    colors = tvSelectableCardColors(selected = effectivelyOn),
                     shape = CardDefaults.shape(prayerCardShape),
                     scale = tvCardScale(1.01f),
                     border = tvSelectableCardBorder(selected = effectivelyOn, shape = prayerCardShape),
@@ -479,10 +462,7 @@ private fun DailyPrayerSilentEditorDialog(
                             onUpdateConfig(config.copy(enabled = !config.enabled))
                         }
                     },
-                    colors = CardDefaults.colors(
-                        containerColor = if (config.enabled && canEnable) colorScheme.surfaceVariant else colorScheme.surface,
-                        focusedContainerColor = colorScheme.surfaceVariant
-                    ),
+                    colors = tvSelectableCardColors(selected = config.enabled && canEnable),
                     shape = CardDefaults.shape(toggleShape),
                     scale = tvCardScale(1.0f),
                     border = tvSelectableCardBorder(selected = config.enabled && canEnable, shape = toggleShape),
@@ -499,10 +479,7 @@ private fun DailyPrayerSilentEditorDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = stringResource(
-                                    if (config.enabled && canEnable) AppR.string.settings_silent_enabled
-                                    else AppR.string.settings_silent_disabled
-                                ),
+                                text = stringResource(AppR.string.settings_section_silent_screen),
                                 style = TvTypography.CardTitle.copy(fontSize = 15.sp, color = colorScheme.onSurface)
                             )
                             if (!canEnable) {
@@ -516,22 +493,7 @@ private fun DailyPrayerSilentEditorDialog(
                                 )
                             }
                         }
-                        Box(
-                            modifier = Modifier
-                                .background(
-                                    if (config.enabled && canEnable) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.16f),
-                                    RoundedCornerShape(8.dp)
-                                )
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = if (config.enabled && canEnable) "ON" else "OFF",
-                                style = TvTypography.ButtonText.copy(
-                                    fontSize = 13.sp,
-                                    color = if (config.enabled && canEnable) Color.White else colorScheme.onSurface
-                                )
-                            )
-                        }
+                        SettingsToggleStateText(enabled = config.enabled && canEnable)
                     }
                 }
 

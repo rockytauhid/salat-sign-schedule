@@ -60,6 +60,7 @@ import com.salatsign.tv.ui.common.horizontalScrollBleed
 import com.salatsign.tv.ui.common.labelRes
 import com.salatsign.tv.ui.common.tvCardScale
 import com.salatsign.tv.ui.common.tvSelectableCardBorder
+import com.salatsign.tv.ui.common.tvSelectableCardColors
 import com.salatsign.tv.ui.common.tvSelectableSurfaceBorder
 import com.salatsign.tv.ui.common.tvSelectableSurfaceColors
 import com.salatsign.tv.ui.common.tvSurfaceScale
@@ -103,10 +104,7 @@ fun SettingsDisplayAndLanguagePane(
                 val langShape = RoundedCornerShape(10.dp)
                 Card(
                     onClick = { onSetAppLanguage(lang) },
-                    colors = CardDefaults.colors(
-                        containerColor = if (isSelected) colorScheme.surfaceVariant else colorScheme.surface,
-                        focusedContainerColor = colorScheme.surfaceVariant
-                    ),
+                    colors = tvSelectableCardColors(selected = isSelected),
                     shape = CardDefaults.shape(langShape),
                     scale = tvCardScale(1.01f),
                     border = tvSelectableCardBorder(selected = isSelected, shape = langShape),
@@ -146,10 +144,7 @@ fun SettingsDisplayAndLanguagePane(
         val prefShape = RoundedCornerShape(10.dp)
         Card(
             onClick = { onSet24HourFormat(!settings.is24HourFormat) },
-            colors = CardDefaults.colors(
-                containerColor = colorScheme.surface,
-                focusedContainerColor = colorScheme.surfaceVariant
-            ),
+            colors = tvSelectableCardColors(selected = false),
             shape = CardDefaults.shape(prefShape),
             scale = tvCardScale(1.01f),
             border = tvSelectableCardBorder(selected = false, shape = prefShape),
@@ -181,39 +176,37 @@ fun SettingsDisplayAndLanguagePane(
 
         Card(
             onClick = { onSetShowArabicPrayerNames(!settings.showArabicPrayerNames) },
-            colors = CardDefaults.colors(
-                containerColor = if (settings.showArabicPrayerNames) colorScheme.surfaceVariant else colorScheme.surface,
-                focusedContainerColor = colorScheme.surfaceVariant
-            ),
+            colors = tvSelectableCardColors(selected = settings.showArabicPrayerNames),
             shape = CardDefaults.shape(prefShape),
             scale = tvCardScale(1.01f),
             border = tvSelectableCardBorder(selected = settings.showArabicPrayerNames, shape = prefShape),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
-                modifier = Modifier.padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Icon(
-                    imageVector = Icons.Default.Translate,
-                    contentDescription = null,
-                    tint = colorScheme.secondary,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Column {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Translate,
+                        contentDescription = null,
+                        tint = if (settings.showArabicPrayerNames) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.6f),
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         text = stringResource(R.string.settings_arabic_names_toggle),
                         style = TvTypography.CardTitle.copy(fontSize = 15.sp, color = colorScheme.onSurface)
                     )
-                    Text(
-                        text = if (settings.showArabicPrayerNames) "Active" else "Hidden",
-                        style = TvTypography.BodyLabel.copy(
-                            fontSize = 13.sp,
-                            color = if (settings.showArabicPrayerNames) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.6f)
-                        )
-                    )
                 }
+                Spacer(modifier = Modifier.width(12.dp))
+                SettingsToggleStateText(enabled = settings.showArabicPrayerNames)
             }
         }
 
@@ -248,10 +241,7 @@ fun SettingsDisplayAndLanguagePane(
             val themeCardShape = RoundedCornerShape(12.dp)
             Card(
                 onClick = { onSetScheduleThemeId(theme.id) },
-                colors = CardDefaults.colors(
-                    containerColor = if (isSelected) colorScheme.surfaceVariant else colorScheme.surface,
-                    focusedContainerColor = colorScheme.surfaceVariant
-                ),
+                colors = tvSelectableCardColors(selected = isSelected),
                 shape = CardDefaults.shape(themeCardShape),
                 scale = tvCardScale(1.01f),
                 border = tvSelectableCardBorder(selected = isSelected, shape = themeCardShape),
@@ -315,10 +305,7 @@ fun SettingsDisplayAndLanguagePane(
                 val themeShape = RoundedCornerShape(12.dp)
                 Card(
                     onClick = { onSetThemeMode(mode) },
-                    colors = CardDefaults.colors(
-                        containerColor = if (isSelected) colorScheme.surfaceVariant else colorScheme.surface,
-                        focusedContainerColor = colorScheme.surfaceVariant
-                    ),
+                    colors = tvSelectableCardColors(selected = isSelected),
                     shape = CardDefaults.shape(themeShape),
                     scale = tvCardScale(1.01f),
                     border = tvSelectableCardBorder(selected = isSelected, shape = themeShape),
@@ -353,6 +340,23 @@ fun SettingsDisplayAndLanguagePane(
 }
 
 @Composable
+fun SettingsToggleStateText(
+    enabled: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Text(
+        text = stringResource(if (enabled) R.string.settings_state_on else R.string.settings_state_off),
+        style = TvTypography.ButtonText.copy(
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (enabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.55f)
+        ),
+        modifier = modifier
+    )
+}
+
+@Composable
 fun PrayerTimeAlertBannerCard(
     enabled: Boolean,
     descriptionRes: Int = R.string.settings_prayer_alert_banner_desc,
@@ -362,43 +366,46 @@ fun PrayerTimeAlertBannerCard(
     val strikeShape = RoundedCornerShape(10.dp)
     Card(
         onClick = { onToggle(!enabled) },
-        colors = CardDefaults.colors(
-            containerColor = if (enabled) colorScheme.surfaceVariant else colorScheme.surface,
-            focusedContainerColor = colorScheme.surfaceVariant
-        ),
+        colors = tvSelectableCardColors(selected = enabled),
         shape = CardDefaults.shape(strikeShape),
         scale = tvCardScale(1.01f),
-        border = tvSelectableCardBorder(selected = enabled, shape = strikeShape),
+        border = tvSelectableCardBorder(selected = false, shape = strikeShape),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Icon(
-                imageVector = Icons.Default.AccessTime,
-                contentDescription = null,
-                tint = if (enabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.6f),
-                modifier = Modifier.size(22.dp)
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column {
-                Text(
-                    text = if (enabled) {
-                        stringResource(R.string.settings_prayer_alert_banner_on)
-                    } else {
-                        stringResource(R.string.settings_prayer_alert_banner_off)
-                    },
-                    style = TvTypography.CardTitle.copy(fontSize = 15.sp, color = colorScheme.onSurface)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.AccessTime,
+                    contentDescription = null,
+                    tint = if (enabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.6f),
+                    modifier = Modifier.size(22.dp)
                 )
-                Text(
-                    text = stringResource(descriptionRes),
-                    style = TvTypography.BodyLabel.copy(
-                        fontSize = 12.sp,
-                        color = colorScheme.onSurface.copy(alpha = 0.72f)
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = stringResource(R.string.settings_prayer_alert_banner_toggle),
+                        style = TvTypography.CardTitle.copy(fontSize = 15.sp, color = colorScheme.onSurface)
                     )
-                )
+                    Text(
+                        text = stringResource(descriptionRes),
+                        style = TvTypography.BodyLabel.copy(
+                            fontSize = 12.sp,
+                            color = colorScheme.onSurface.copy(alpha = 0.72f)
+                        )
+                    )
+                }
             }
+            Spacer(modifier = Modifier.width(12.dp))
+            SettingsToggleStateText(enabled = enabled)
         }
     }
 }
@@ -520,10 +527,7 @@ fun SettingsLocationAndCalculationPane(
         val madhabShape = RoundedCornerShape(12.dp)
         Card(
             onClick = { onSetMadhab("SHAFI") },
-            colors = CardDefaults.colors(
-                containerColor = if (!isHanafi) colorScheme.surfaceVariant else colorScheme.surface,
-                focusedContainerColor = colorScheme.surfaceVariant
-            ),
+            colors = tvSelectableCardColors(selected = !isHanafi),
             shape = CardDefaults.shape(madhabShape),
             scale = tvCardScale(1.01f),
             border = tvSelectableCardBorder(selected = !isHanafi, shape = madhabShape),
@@ -539,10 +543,7 @@ fun SettingsLocationAndCalculationPane(
 
         Card(
             onClick = { onSetMadhab("HANAFI") },
-            colors = CardDefaults.colors(
-                containerColor = if (isHanafi) colorScheme.surfaceVariant else colorScheme.surface,
-                focusedContainerColor = colorScheme.surfaceVariant
-            ),
+            colors = tvSelectableCardColors(selected = isHanafi),
             shape = CardDefaults.shape(madhabShape),
             scale = tvCardScale(1.01f),
             border = tvSelectableCardBorder(selected = isHanafi, shape = madhabShape),
@@ -644,7 +645,7 @@ fun SettingsPrayerOffsetsAndHijriPane(
                         style = TvTypography.CardTitle.copy(fontSize = 14.sp, color = colorScheme.onSurface)
                     )
                     Text(
-                        text = if (currentOffset > 0) "+$currentOffset m" else "$currentOffset m",
+                        text = if (currentOffset > 0) "+${currentOffset}m" else "${currentOffset}m",
                         style = TvTypography.BodyLabel.copy(
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
@@ -731,10 +732,7 @@ fun SettingsPrayerOffsetsAndHijriPane(
         val rolloverShape = RoundedCornerShape(10.dp)
         Card(
             onClick = { onSetHijriChangeAtMidnight(false) },
-            colors = CardDefaults.colors(
-                containerColor = if (!settings.hijriChangeAtMidnight) colorScheme.surfaceVariant else colorScheme.surface,
-                focusedContainerColor = colorScheme.surfaceVariant
-            ),
+            colors = tvSelectableCardColors(selected = !settings.hijriChangeAtMidnight),
             shape = CardDefaults.shape(rolloverShape),
             scale = tvCardScale(1.01f),
             border = tvSelectableCardBorder(selected = !settings.hijriChangeAtMidnight, shape = rolloverShape),
@@ -750,10 +748,7 @@ fun SettingsPrayerOffsetsAndHijriPane(
 
         Card(
             onClick = { onSetHijriChangeAtMidnight(true) },
-            colors = CardDefaults.colors(
-                containerColor = if (settings.hijriChangeAtMidnight) colorScheme.surfaceVariant else colorScheme.surface,
-                focusedContainerColor = colorScheme.surfaceVariant
-            ),
+            colors = tvSelectableCardColors(selected = settings.hijriChangeAtMidnight),
             shape = CardDefaults.shape(rolloverShape),
             scale = tvCardScale(1.01f),
             border = tvSelectableCardBorder(selected = settings.hijriChangeAtMidnight, shape = rolloverShape),

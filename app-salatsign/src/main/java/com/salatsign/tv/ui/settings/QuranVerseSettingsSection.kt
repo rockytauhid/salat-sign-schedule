@@ -56,6 +56,7 @@ import com.salatsign.tv.data.model.QuranSlideDefaults
 import com.salatsign.tv.data.model.QuranVerseItem
 import com.salatsign.tv.ui.common.tvCardScale
 import com.salatsign.tv.ui.common.tvSelectableCardBorder
+import com.salatsign.tv.ui.common.tvSelectableCardColors
 import com.salatsign.tv.ui.common.tvSelectableSurfaceBorder
 import com.salatsign.tv.ui.common.tvSelectableSurfaceColors
 import com.salatsign.tv.ui.common.tvSurfaceScale
@@ -96,9 +97,9 @@ fun QuranVerseSettingsSection(
                 // Enable toggle (1 slot of 6)
                 Card(
                     onClick = { onSetQuranVerseEnabled(!settings.quranVerseEnabled) },
-                    colors = CardDefaults.colors(
-                        containerColor = if (settings.quranVerseEnabled) colorScheme.surfaceVariant else colorScheme.background,
-                        focusedContainerColor = colorScheme.surfaceVariant
+                    colors = tvSelectableCardColors(
+                        selected = settings.quranVerseEnabled,
+                        unselectedContainerColor = colorScheme.background
                     ),
                     shape = CardDefaults.shape(toggleShape),
                     scale = tvCardScale(1.0f),
@@ -123,25 +124,7 @@ fun QuranVerseSettingsSection(
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
-                        Box(
-                            modifier = Modifier
-                                .background(
-                                    if (settings.quranVerseEnabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.16f),
-                                    RoundedCornerShape(8.dp)
-                                )
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    if (settings.quranVerseEnabled) AppR.string.settings_silent_enabled
-                                    else AppR.string.settings_silent_disabled
-                                ),
-                                style = TvTypography.ButtonText.copy(
-                                    fontSize = 13.sp,
-                                    color = if (settings.quranVerseEnabled) Color.White else colorScheme.onSurface
-                                )
-                            )
-                        }
+                        SettingsToggleStateText(enabled = settings.quranVerseEnabled)
                     }
                 }
             }
@@ -149,9 +132,9 @@ fun QuranVerseSettingsSection(
             // Show Translation toggle
             Card(
                 onClick = { onSetQuranShowTranslation(!settings.quranShowTranslation) },
-                colors = CardDefaults.colors(
-                    containerColor = if (settings.quranShowTranslation) colorScheme.surfaceVariant else colorScheme.background,
-                    focusedContainerColor = colorScheme.surfaceVariant
+                colors = tvSelectableCardColors(
+                    selected = settings.quranShowTranslation,
+                    unselectedContainerColor = colorScheme.background
                 ),
                 shape = CardDefaults.shape(toggleShape),
                 scale = tvCardScale(1.0f),
@@ -176,22 +159,7 @@ fun QuranVerseSettingsSection(
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                if (settings.quranShowTranslation) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.16f),
-                                RoundedCornerShape(8.dp)
-                            )
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = if (settings.quranShowTranslation) "ON" else "OFF",
-                            style = TvTypography.ButtonText.copy(
-                                fontSize = 13.sp,
-                                color = if (settings.quranShowTranslation) Color.White else colorScheme.onSurface
-                            )
-                        )
-                    }
+                    SettingsToggleStateText(enabled = settings.quranShowTranslation)
                 }
             }
 
