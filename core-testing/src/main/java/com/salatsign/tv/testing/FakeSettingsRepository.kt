@@ -446,6 +446,14 @@ class FakeSettingsRepository(
         state.value = state.value.copy(phoneControllerAlwaysOn = enabled)
     }
 
+    override suspend fun setAutoBootEnabled(enabled: Boolean) {
+        state.value = state.value.copy(autoBootEnabled = enabled)
+    }
+
+    override suspend fun clearAllSettings() {
+        state.value = AppSettings()
+    }
+
     override suspend fun setGroupSecretHex(secretHex: String) {
         state.value = state.value.copy(groupSecretHex = secretHex)
     }

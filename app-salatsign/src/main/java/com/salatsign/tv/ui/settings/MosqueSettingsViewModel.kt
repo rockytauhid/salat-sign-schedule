@@ -497,4 +497,16 @@ class MosqueSettingsViewModel(
             phoneController.setEnabled(true)
         }
     }
+
+    fun setAutoBootEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setAutoBootEnabled(enabled)
+        }
+    }
+
+    fun resetAppData() {
+        viewModelScope.launch {
+            phoneController.resetAppData()
+        }
+    }
 }

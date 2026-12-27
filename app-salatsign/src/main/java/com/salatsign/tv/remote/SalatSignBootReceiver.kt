@@ -9,6 +9,7 @@ import android.content.Intent
 import android.util.Log
 import com.salatsign.tv.MainActivity
 import com.salatsign.tv.SalatSignApp
+import com.salatsign.tv.data.model.AppSettings
 import com.salatsign.tv.data.repository.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,9 +19,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
 /**
- * Boot and app-update receiver for SalatSign Always-On Phone Controller (Phase 2, D24).
- * When enabled, auto-launches the signage kiosk activity and starts the in-process LAN server
- * without requiring any ForegroundService or notification permissions (preserving D18).
+ * Boot and app-update receiver for SalatSign.
+ * - Auto-launches MainActivity when [AppSettings.autoBootEnabled] is enabled (independent of Phone Controller).
+ * - Auto-starts the in-process LAN Phone Controller when [AppSettings.phoneControllerAlwaysOn] and
+ *   [AppSettings.hasCustomPin] are enabled.
+ * Preserves Decision D18 (zero ForegroundService, notification, or overlay permissions).
  */
 class SalatSignBootReceiver : BroadcastReceiver() {
 
@@ -30,6 +33,11 @@ class SalatSignBootReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED
         )
+
+        internal fun shouldAutoLaunch(settings: AppSettings): Boolean = settings.autoBootEnabled
+
+        internal fun shouldStartPhoneController(settings: AppSettings): Boolean =
+            settings.phoneControllerAlwaysOn && settings.hasCustomPin
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -46,19 +54,26 @@ class SalatSignBootReceiver : BroadcastReceiver() {
                     val repo = (context.applicationContext as? SalatSignApp)?.settingsRepository
                         ?: SettingsRepository(context.applicationContext)
                     val settings = repo.appSettingsFlow.first()
-                    if (!settings.phoneControllerAlwaysOn || !settings.hasCustomPin) {
-                        Log.d(TAG, "Always-on Phone Controller disabled or default PIN active; skipping boot launch ($action)")
+                    val autoLaunch = shouldAutoLaunch(settings)
+                    val startController = shouldStartPhoneController(settings)
+                    if (!autoLaunch && !startController) {
+                        Log.d(TAG, "Auto-boot and Always-on Phone Controller disabled; skipping boot handling ($action)")
                         return@withTimeout
                     }
 
-                    Log.d(TAG, "Always-on Phone Controller enabled; launching SalatSign after $action")
-                    (context.applicationContext as? SalatSignApp)?.setPhoneControllerEnabled(true)
-
-                    val launchIntent = Intent(context, MainActivity::class.java).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    if (startController) {
+                        Log.d(TAG, "Always-on Phone Controller enabled; starting server after $action")
+                        (context.applicationContext as? SalatSignApp)?.setPhoneControllerEnabled(true)
                     }
-                    runCatching { context.startActivity(launchIntent) }
-                        .onFailure { Log.w(TAG, "Unable to auto-launch MainActivity on $action", it) }
+
+                    if (autoLaunch) {
+                        Log.d(TAG, "Auto-boot enabled; launching SalatSign after $action")
+                        val launchIntent = Intent(context, MainActivity::class.java).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                        }
+                        runCatching { context.startActivity(launchIntent) }
+                            .onFailure { Log.w(TAG, "Unable to auto-launch MainActivity on $action", it) }
+                    }
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Error handling $action", e)

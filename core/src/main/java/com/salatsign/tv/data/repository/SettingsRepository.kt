@@ -156,6 +156,7 @@ class SettingsRepository(
         val LAN_PIN_LOGIN_ENABLED = booleanPreferencesKey("lan_pin_login_enabled")
         val PAIRED_TOKEN_EXPIRY_DAYS = intPreferencesKey("paired_token_expiry_days")
         val PHONE_CONTROLLER_ALWAYS_ON = booleanPreferencesKey("phone_controller_always_on")
+        val AUTO_BOOT_ENABLED = booleanPreferencesKey("auto_boot_enabled")
 
         // Multi-TV Group Sync & Urgent Notice (SalatSign Phase 3 & Review 5 R5-1)
         val GROUP_SECRET_HEX = stringPreferencesKey("group_secret_hex")
@@ -409,6 +410,7 @@ class SettingsRepository(
                     preferences[PreferencesKeys.PAIRED_TOKEN_EXPIRY_DAYS] ?: 0
                 ),
                 phoneControllerAlwaysOn = preferences[PreferencesKeys.PHONE_CONTROLLER_ALWAYS_ON] ?: false,
+                autoBootEnabled = preferences[PreferencesKeys.AUTO_BOOT_ENABLED] ?: false,
                 groupSecretHex = run {
                     val raw = preferences[PreferencesKeys.GROUP_SECRET_HEX] ?: ""
                     if (raw.isBlank()) "" else when (val res = secretCipher.decrypt(raw)) {
@@ -1160,6 +1162,18 @@ class SettingsRepository(
     override suspend fun setPhoneControllerAlwaysOn(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[PreferencesKeys.PHONE_CONTROLLER_ALWAYS_ON] = enabled
+        }
+    }
+
+    override suspend fun setAutoBootEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[PreferencesKeys.AUTO_BOOT_ENABLED] = enabled
+        }
+    }
+
+    override suspend fun clearAllSettings() {
+        context.dataStore.edit { prefs ->
+            prefs.clear()
         }
     }
 

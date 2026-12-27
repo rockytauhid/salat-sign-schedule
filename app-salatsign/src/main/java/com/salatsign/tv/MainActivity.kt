@@ -398,6 +398,11 @@ private fun SalatSignMainContent(
                 phoneControllerUrl = phoneControllerUrl,
                 onTogglePhoneController = { settingsViewModel.setPhoneControllerEnabled(it) },
                 onSetPhoneControllerAlwaysOn = { settingsViewModel.setPhoneControllerAlwaysOn(it) },
+                onSetAutoBootEnabled = { settingsViewModel.setAutoBootEnabled(it) },
+                onResetAppData = {
+                    onCloseSettings()
+                    settingsViewModel.resetAppData()
+                },
                 onGeneratePairingCode = { role -> settingsViewModel.generatePairingCode(role) },
                 onCancelPairingCode = { settingsViewModel.cancelPairingCode() },
                 onRevokePairedDevice = { settingsViewModel.revokePairedDevice(it) },

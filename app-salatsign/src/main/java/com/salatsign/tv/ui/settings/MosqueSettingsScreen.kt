@@ -84,6 +84,8 @@ fun MosqueSettingsScreen(
     phoneControllerUrl: String? = null,
     onTogglePhoneController: (Boolean) -> Unit = {},
     onSetPhoneControllerAlwaysOn: (Boolean) -> Unit = {},
+    onSetAutoBootEnabled: (Boolean) -> Unit = {},
+    onResetAppData: () -> Unit = {},
     onGeneratePairingCode: (com.salatsign.tv.security.RemoteRole) -> com.salatsign.tv.security.ActivePairingCode = { role ->
         com.salatsign.tv.security.ActivePairingCode("000000", role, 0L, 0L)
     },
@@ -390,6 +392,14 @@ fun MosqueSettingsScreen(
                         onSetPhoneControllerAlwaysOn = {
                             recordInteraction()
                             onSetPhoneControllerAlwaysOn(it)
+                        },
+                        onSetAutoBootEnabled = {
+                            recordInteraction()
+                            onSetAutoBootEnabled(it)
+                        },
+                        onResetAppData = {
+                            recordInteraction()
+                            onResetAppData()
                         },
                         onOpenPairPhone = {
                             recordInteraction()

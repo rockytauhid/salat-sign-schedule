@@ -230,7 +230,7 @@ fun TvEditableTextField(
                     shape = shape
                 ),
                 focusedBorder = Border(
-                    border = BorderStroke(2.5.dp, colorScheme.onSurface.copy(alpha = 0.92f)),
+                    border = BorderStroke(if (com.salatsign.tv.ui.theme.LocalIsDarkTheme.current) 1.5.dp else 2.dp, colorScheme.onSurface.copy(alpha = 0.92f)),
                     shape = shape
                 )
             ),

@@ -287,7 +287,8 @@ data class SettingsResponse(
     val silentDailyPrayers: Map<String, DailySilentPrayerDto>,
     val manualSilentUntilEpochMillis: Long,
     val manualSilentActive: Boolean,
-    val manualSilentRemainingMinutes: Long
+    val manualSilentRemainingMinutes: Long,
+    val autoBootEnabled: Boolean = false
 )
 
 @Serializable
@@ -352,7 +353,8 @@ data class SettingsPatchRequest(
     val silentJumuahEnabled: Boolean? = null,
     val silentJumuahLeadMinutes: Int? = null,
     val silentJumuahDurationMinutes: Int? = null,
-    val silentDailyPrayers: Map<String, DailySilentPrayerDto>? = null
+    val silentDailyPrayers: Map<String, DailySilentPrayerDto>? = null,
+    val autoBootEnabled: Boolean? = null
 )
 
 @Serializable

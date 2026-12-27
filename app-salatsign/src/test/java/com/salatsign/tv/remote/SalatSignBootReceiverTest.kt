@@ -4,6 +4,7 @@
 package com.salatsign.tv.remote
 
 import android.content.Intent
+import com.salatsign.tv.data.model.AppSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -20,5 +21,36 @@ class SalatSignBootReceiverTest {
 
         assertFalse("com.evil.SPOOFED_BOOT" in allowed)
         assertFalse(Intent.ACTION_VIEW in allowed)
+    }
+
+    @Test
+    fun autoLaunch_isDecoupledFromPhoneControllerAndCustomPin() {
+        val defaultSettings = AppSettings()
+        assertFalse(SalatSignBootReceiver.shouldAutoLaunch(defaultSettings))
+        assertFalse(SalatSignBootReceiver.shouldStartPhoneController(defaultSettings))
+
+        val autoBootOnly = AppSettings(
+            autoBootEnabled = true,
+            phoneControllerAlwaysOn = false,
+            hasCustomPin = false
+        )
+        assertTrue(SalatSignBootReceiver.shouldAutoLaunch(autoBootOnly))
+        assertFalse(SalatSignBootReceiver.shouldStartPhoneController(autoBootOnly))
+
+        val controllerOnlyWithCustomPin = AppSettings(
+            autoBootEnabled = false,
+            phoneControllerAlwaysOn = true,
+            hasCustomPin = true
+        )
+        assertFalse(SalatSignBootReceiver.shouldAutoLaunch(controllerOnlyWithCustomPin))
+        assertTrue(SalatSignBootReceiver.shouldStartPhoneController(controllerOnlyWithCustomPin))
+
+        val controllerWithoutCustomPin = AppSettings(
+            autoBootEnabled = false,
+            phoneControllerAlwaysOn = true,
+            hasCustomPin = false
+        )
+        assertFalse(SalatSignBootReceiver.shouldAutoLaunch(controllerWithoutCustomPin))
+        assertFalse(SalatSignBootReceiver.shouldStartPhoneController(controllerWithoutCustomPin))
     }
 }

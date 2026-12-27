@@ -1677,6 +1677,8 @@ fun MosqueRemoteSecurityPane(
     phoneControllerUrl: String?,
     onTogglePhoneController: (Boolean) -> Unit,
     onSetPhoneControllerAlwaysOn: (Boolean) -> Unit = {},
+    onSetAutoBootEnabled: (Boolean) -> Unit = {},
+    onResetAppData: () -> Unit = {},
     onOpenPairPhone: () -> Unit = {},
     onRevokePairedDevice: (String) -> Unit = {},
     onSetPairedTokenExpiryDays: (Int) -> Unit = {},
@@ -1684,6 +1686,7 @@ fun MosqueRemoteSecurityPane(
     onResetPin: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    var showResetConfirmDialog by remember { mutableStateOf(false) }
 
     Text(
         text = stringResource(R.string.settings_section_security),
@@ -1966,6 +1969,156 @@ fun MosqueRemoteSecurityPane(
                         style = TvTypography.ButtonText.copy(fontSize = 13.sp, color = Color(0xFFFCA5A5)),
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                     )
+                }
+            }
+        }
+    }
+
+    Text(
+        text = stringResource(AppR.string.auto_boot_section_title),
+        style = TvTypography.CardTitle.copy(color = colorScheme.secondary)
+    )
+
+    val autoBootShape = RoundedCornerShape(12.dp)
+    Surface(
+        onClick = { onSetAutoBootEnabled(!settings.autoBootEnabled) },
+        shape = ClickableSurfaceDefaults.shape(autoBootShape),
+        scale = tvSurfaceScale(1.0f),
+        colors = tvSelectableSurfaceColors(
+            selected = settings.autoBootEnabled,
+            containerColor = if (settings.autoBootEnabled) colorScheme.primary.copy(alpha = 0.16f) else colorScheme.surface
+        ),
+        border = tvSelectableSurfaceBorder(selected = settings.autoBootEnabled, shape = autoBootShape),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = if (settings.autoBootEnabled) {
+                    stringResource(AppR.string.auto_boot_title_on)
+                } else {
+                    stringResource(AppR.string.auto_boot_title_off)
+                },
+                style = TvTypography.CardTitle.copy(
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (settings.autoBootEnabled) colorScheme.primary else colorScheme.onSurface
+                )
+            )
+            Text(
+                text = stringResource(AppR.string.auto_boot_desc),
+                style = TvTypography.BodyLabel.copy(
+                    fontSize = 13.sp,
+                    color = colorScheme.onSurface.copy(alpha = 0.78f)
+                )
+            )
+        }
+    }
+
+    val resetCardShape = RoundedCornerShape(12.dp)
+    Surface(
+        onClick = { showResetConfirmDialog = true },
+        shape = ClickableSurfaceDefaults.shape(resetCardShape),
+        scale = tvSurfaceScale(1.0f),
+        colors = tvSelectableSurfaceColors(
+            selected = false,
+            containerColor = colorScheme.surface
+        ),
+        border = tvSelectableSurfaceBorder(selected = false, shape = resetCardShape),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = stringResource(AppR.string.reset_btn_title),
+                style = TvTypography.CardTitle.copy(
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFFCA5A5)
+                )
+            )
+            Text(
+                text = stringResource(AppR.string.reset_btn_desc),
+                style = TvTypography.BodyLabel.copy(
+                    fontSize = 13.sp,
+                    color = colorScheme.onSurface.copy(alpha = 0.78f)
+                )
+            )
+        }
+    }
+
+    if (showResetConfirmDialog) {
+        Dialog(
+            onDismissRequest = { showResetConfirmDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Column(
+                modifier = Modifier
+                    .width(560.dp)
+                    .background(colorScheme.surface, RoundedCornerShape(16.dp))
+                    .padding(28.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                Text(
+                    text = stringResource(AppR.string.reset_confirm_title),
+                    style = TvTypography.CardTitle.copy(
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onSurface
+                    )
+                )
+                Text(
+                    text = stringResource(AppR.string.reset_confirm_body),
+                    style = TvTypography.BodyLabel.copy(
+                        fontSize = 15.sp,
+                        color = colorScheme.onSurface.copy(alpha = 0.85f)
+                    )
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)
+                ) {
+                    val btnShape = RoundedCornerShape(10.dp)
+                    Surface(
+                        onClick = { showResetConfirmDialog = false },
+                        shape = ClickableSurfaceDefaults.shape(btnShape),
+                        scale = tvSurfaceScale(1.02f),
+                        colors = tvSelectableSurfaceColors(selected = false),
+                        border = tvSelectableSurfaceBorder(selected = false, shape = btnShape)
+                    ) {
+                        Text(
+                            text = stringResource(AppR.string.reset_cancel_btn),
+                            style = TvTypography.ButtonText.copy(fontSize = 15.sp, color = colorScheme.onSurface),
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+                        )
+                    }
+                    Surface(
+                        onClick = {
+                            showResetConfirmDialog = false
+                            onResetAppData()
+                        },
+                        shape = ClickableSurfaceDefaults.shape(btnShape),
+                        scale = tvSurfaceScale(1.02f),
+                        colors = tvSelectableSurfaceColors(
+                            selected = false,
+                            containerColor = Color(0xFF991B1B)
+                        ),
+                        border = tvSelectableSurfaceBorder(selected = false, shape = btnShape)
+                    ) {
+                        Text(
+                            text = stringResource(AppR.string.reset_confirm_btn),
+                            style = TvTypography.ButtonText.copy(fontSize = 15.sp, color = Color.White),
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+                        )
+                    }
                 }
             }
         }

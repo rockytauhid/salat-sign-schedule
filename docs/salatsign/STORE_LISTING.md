@@ -47,7 +47,7 @@ Displays your custom Mosque Name, Subtitle/Tagline, and custom Mosque Logo (impo
 
 7. Schedule Themes, Kiosk Protection, Admin PIN & Languages
 • Choose between Classic Emerald and Timetable Board schedule themes (synced across Multi-TV groups while keeping Dark/Light appearance per TV).
-• Keeps the TV screen awake (FLAG_KEEP_SCREEN_ON) with optional Always-On boot launch.
+• Keeps the TV screen awake (FLAG_KEEP_SCREEN_ON) with an optional standalone Auto Boot toggle and a PIN-gated Reset App Data option under Security & Remote.
 • Hidden Admin Access (Menu key or 3-second OK hold) protected by a PBKDF2-hashed Admin PIN with progressive lockout and 2-minute inactivity auto-close.
 • Available in English and Bahasa Indonesia (plus Arabic Quran & optional Arabic prayer labels).
 

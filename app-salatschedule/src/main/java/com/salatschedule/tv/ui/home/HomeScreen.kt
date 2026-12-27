@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,14 +36,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
+import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.salatsign.core.tv.R
 import com.salatsign.tv.data.model.AdhanAudioType
@@ -56,6 +60,8 @@ import com.salatsign.tv.ui.common.islamicEventNameRes
 import com.salatsign.tv.ui.common.labelRes
 import com.salatsign.tv.ui.common.overscanPadding
 import com.salatsign.tv.ui.common.pulsingScale
+import com.salatsign.tv.ui.common.tvSelectableSurfaceBorder
+import com.salatsign.tv.ui.common.tvSurfaceScale
 import com.salatsign.tv.ui.theme.LocalIsDarkTheme
 import com.salatsign.tv.ui.theme.TvTypography
 import com.salatsign.tv.ui.themes.ScheduleThemeRegistry
@@ -72,7 +78,9 @@ fun HomeScreen(
     onNextDay: () -> Unit,
     onTodayClick: () -> Unit,
     onOpenCalendar: () -> Unit = {},
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    isAdhanPlaying: Boolean = false,
+    onStopAdhan: () -> Unit = {}
 ) {
     val initialFocusRequester = remember { FocusRequester() }
     val colorScheme = MaterialTheme.colorScheme
@@ -157,6 +165,8 @@ fun HomeScreen(
                         prayer = strikeItem,
                         is24HourFormat = uiState.settings.is24HourFormat,
                         showArabicPrayerNames = uiState.settings.showArabicPrayerNames,
+                        isAdhanPlaying = isAdhanPlaying,
+                        onStopAdhan = onStopAdhan,
                         modifier = modifier
                     )
                 } else if (uiState.isViewingToday && nextPrayerItem != null) {
@@ -212,6 +222,8 @@ fun HomeActiveStrikeBanner(
     prayer: PrayerTimeItem,
     is24HourFormat: Boolean = false,
     showArabicPrayerNames: Boolean = true,
+    isAdhanPlaying: Boolean = false,
+    onStopAdhan: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -221,36 +233,42 @@ fun HomeActiveStrikeBanner(
     val strikeShape = RoundedCornerShape(20.dp)
     val accentPrimary = colorScheme.primary
     val accentSecondary = colorScheme.secondary
+    val stopFocusRequester = remember { FocusRequester() }
 
-    Box(
+    LaunchedEffect(isAdhanPlaying) {
+        if (isAdhanPlaying) {
+            runCatching { stopFocusRequester.requestFocus() }
+        }
+    }
+
+    BoxWithConstraints(
         modifier = modifier
             .pulsingScale(maxScale = 1.015f)
             .clip(strikeShape)
             .background(panelBg, strikeShape)
     ) {
-        // Clean 2-band layout: centered main row in upper space + dedicated 2-row verse at bottom
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 32.dp, vertical = 14.dp)
-        ) {
-            Row(
+        val isTallPanel = maxHeight >= 300.dp
+
+        if (isTallPanel) {
+            // Timetable Board tall/narrow right panel: stacked vertical layout matching NextPrayerSpotlightCard
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .fillMaxSize()
+                    .padding(horizontal = 32.dp, vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                     modifier = Modifier
+                        .fillMaxWidth()
                         .weight(1f)
-                        .padding(end = 24.dp),
-                    verticalArrangement = Arrangement.Center
                 ) {
                     Box(
                         modifier = Modifier
                             .background(accentPrimary, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                            .padding(horizontal = 14.dp, vertical = 5.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.mosque_strike_title),
@@ -262,78 +280,242 @@ fun HomeActiveStrikeBanner(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.mosque_strike_prayer_name, prayerLabel),
-                            maxLines = 1,
-                            style = TvTypography.HeaderTitle.copy(
-                                fontSize = 42.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = colorScheme.onSurfaceVariant
-                            )
+                    Text(
+                        text = stringResource(R.string.mosque_strike_prayer_name, prayerLabel),
+                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        style = TvTypography.HeaderTitle.copy(
+                            fontSize = 44.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = colorScheme.onSurfaceVariant
                         )
-                        if (showArabicPrayerNames) {
-                            Text(
-                                text = prayer.prayer.arabicName,
-                                maxLines = 1,
-                                style = TvTypography.ArabicTitle.copy(fontSize = 30.sp, color = accentSecondary)
-                            )
-                        }
+                    )
+
+                    if (showArabicPrayerNames) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = prayer.prayer.arabicName,
+                            maxLines = 1,
+                            textAlign = TextAlign.Center,
+                            style = TvTypography.ArabicTitle.copy(fontSize = 32.sp, color = accentSecondary)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Text(
+                        text = prayer.formattedTime(is24HourFormat),
+                        maxLines = 1,
+                        softWrap = false,
+                        style = TvTypography.ActivePrayerTime.copy(
+                            fontSize = 54.sp,
+                            color = accentPrimary
+                        )
+                    )
+
+                    if (isAdhanPlaying) {
+                        Spacer(modifier = Modifier.height(18.dp))
+                        InlineStopAdhanButton(
+                            onStopAdhan = onStopAdhan,
+                            modifier = Modifier.focusRequester(stopFocusRequester)
+                        )
                     }
                 }
 
-                Text(
-                    text = prayer.formattedTime(is24HourFormat),
-                    maxLines = 1,
-                    softWrap = false,
-                    style = TvTypography.ActivePrayerTime.copy(
-                        fontSize = 58.sp,
-                        color = accentPrimary
-                    )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(colorScheme.onSurface.copy(alpha = 0.12f))
                 )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = stringResource(R.string.mosque_strike_admonition),
+                        maxLines = 3,
+                        textAlign = TextAlign.Center,
+                        style = TvTypography.Subtitle.copy(
+                            fontSize = 16.sp,
+                            lineHeight = 22.sp,
+                            color = accentSecondary
+                        )
+                    )
+                    Text(
+                        text = stringResource(R.string.mosque_strike_admonition_ref),
+                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        style = TvTypography.BodyLabel.copy(
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accentSecondary.copy(alpha = 0.88f)
+                        )
+                    )
+                }
             }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(colorScheme.onSurface.copy(alpha = 0.12f))
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Dedicated 2-row centered Surah 4:103 verse
+        } else {
+            // Classic Emerald wide/short hero banner: clean 2-band horizontal layout
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 32.dp, vertical = 14.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.mosque_strike_admonition),
-                    maxLines = 1,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    style = TvTypography.Subtitle.copy(
-                        fontSize = 16.sp,
-                        lineHeight = 20.sp,
-                        color = accentSecondary
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 24.dp),
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .background(accentPrimary, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.mosque_strike_title),
+                                    style = TvTypography.BodyLabel.copy(
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                )
+                            }
+                            if (isAdhanPlaying) {
+                                InlineStopAdhanButton(
+                                    onStopAdhan = onStopAdhan,
+                                    modifier = Modifier.focusRequester(stopFocusRequester)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.mosque_strike_prayer_name, prayerLabel),
+                                maxLines = 1,
+                                style = TvTypography.HeaderTitle.copy(
+                                    fontSize = 42.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = colorScheme.onSurfaceVariant
+                                )
+                            )
+                            if (showArabicPrayerNames) {
+                                Text(
+                                    text = prayer.prayer.arabicName,
+                                    maxLines = 1,
+                                    style = TvTypography.ArabicTitle.copy(fontSize = 30.sp, color = accentSecondary)
+                                )
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = prayer.formattedTime(is24HourFormat),
+                        maxLines = 1,
+                        softWrap = false,
+                        style = TvTypography.ActivePrayerTime.copy(
+                            fontSize = 58.sp,
+                            color = accentPrimary
+                        )
                     )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(colorScheme.onSurface.copy(alpha = 0.12f))
                 )
-                Text(
-                    text = stringResource(R.string.mosque_strike_admonition_ref),
-                    maxLines = 1,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    style = TvTypography.BodyLabel.copy(
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = accentSecondary.copy(alpha = 0.88f)
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = stringResource(R.string.mosque_strike_admonition),
+                        maxLines = 2,
+                        textAlign = TextAlign.Center,
+                        style = TvTypography.Subtitle.copy(
+                            fontSize = 16.sp,
+                            lineHeight = 20.sp,
+                            color = accentSecondary
+                        )
                     )
-                )
+                    Text(
+                        text = stringResource(R.string.mosque_strike_admonition_ref),
+                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        style = TvTypography.BodyLabel.copy(
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accentSecondary.copy(alpha = 0.88f)
+                        )
+                    )
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun InlineStopAdhanButton(
+    onStopAdhan: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val stopBtnShape = RoundedCornerShape(10.dp)
+    Surface(
+        onClick = onStopAdhan,
+        shape = ClickableSurfaceDefaults.shape(stopBtnShape),
+        scale = tvSurfaceScale(1.03f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color(0xFFDC2626),
+            focusedContainerColor = Color(0xFFDC2626),
+            contentColor = Color.White,
+            focusedContentColor = Color.White
+        ),
+        border = tvSelectableSurfaceBorder(selected = false, shape = stopBtnShape),
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Stop,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = stringResource(R.string.notif_adhan_stop_action),
+                style = TvTypography.ButtonText.copy(fontSize = 15.sp, color = Color.White)
+            )
         }
     }
 }

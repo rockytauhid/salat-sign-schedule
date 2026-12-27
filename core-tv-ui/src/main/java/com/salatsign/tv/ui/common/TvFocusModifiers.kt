@@ -62,7 +62,7 @@ fun tvSelectableCardBorder(
     shape: Shape = RoundedCornerShape(12.dp)
 ): CardBorder {
     val isDark = LocalIsDarkTheme.current
-    val focusWidth = if (isDark) 2.5.dp else 3.dp
+    val focusWidth = if (isDark) 1.5.dp else 2.dp
     val focusColor = if (isDark) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f) else MaterialTheme.colorScheme.onSurface
     return CardDefaults.border(
         border = Border.None,
@@ -83,7 +83,7 @@ fun tvSelectableSurfaceBorder(
     shape: Shape = RoundedCornerShape(10.dp)
 ): ClickableSurfaceBorder {
     val isDark = LocalIsDarkTheme.current
-    val focusWidth = if (isDark) 2.5.dp else 3.dp
+    val focusWidth = if (isDark) 1.5.dp else 2.dp
     val focusColor = if (isDark) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f) else MaterialTheme.colorScheme.onSurface
     return ClickableSurfaceDefaults.border(
         border = Border.None,

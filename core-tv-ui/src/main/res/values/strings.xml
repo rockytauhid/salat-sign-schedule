@@ -358,7 +358,7 @@
     <string name="settings_hub_cat_silent">Silent Screen</string>
     <string name="settings_hub_cat_adhan">Reminders &amp; Adhan</string>
     <string name="settings_hub_cat_calendar">Islamic Calendar</string>
-    <string name="settings_hub_cat_remote_security">PIN &amp; Remote</string>
+    <string name="settings_hub_cat_remote_security">Security &amp; Remote</string>
     <string name="settings_hub_cat_about">About &amp; Credit</string>
     <string name="settings_hijri_calendar_note">Calculated using the Umm al-Qura calendar; adjust offset (-2 to +2) to match local moon sighting.</string>
     <!-- Shared Quran Verse Reference & Credits -->

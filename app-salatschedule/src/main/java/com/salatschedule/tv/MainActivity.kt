@@ -311,12 +311,19 @@ private fun SalatScheduleMainContent(
                     onNextDay = { homeViewModel.nextDay() },
                     onTodayClick = { homeViewModel.resetToToday() },
                     onOpenCalendar = onOpenCalendar,
-                    onOpenSettings = onOpenSettings
+                    onOpenSettings = onOpenSettings,
+                    isAdhanPlaying = isAdhanPlaying,
+                    onStopAdhan = onStopAdhan
                 )
             }
         }
 
-        if (isAdhanPlaying) {
+        val showInlineStopAdhan = !isSettingsOpen &&
+            !isCalendarOpen &&
+            homeUiState.isViewingToday &&
+            homeUiState.activeStrikePrayer != null
+
+        if (isAdhanPlaying && !showInlineStopAdhan) {
             val colorScheme = MaterialTheme.colorScheme
             val stopBtnShape = RoundedCornerShape(10.dp)
             Row(

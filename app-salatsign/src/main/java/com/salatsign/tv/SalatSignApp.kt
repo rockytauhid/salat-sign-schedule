@@ -122,6 +122,7 @@ class SalatSignApp : Application() {
             }
             override fun cancelPairingCode() = localServer.pairingManager.cancelPairingCode()
             override fun notifyDeviceRevoked() = localServer.notifyDeviceRevoked()
+            override suspend fun resetAppData() = this@SalatSignApp.resetAppData()
         }
 
         container = SalatSignAppContainer(
@@ -191,6 +192,28 @@ class SalatSignApp : Application() {
                 }
             }
         }
+    }
+
+    suspend fun resetAppData() {
+        desiredPhoneControllerEnabled = false
+        ipRefreshJob?.cancel()
+        ipRefreshJob = null
+        phoneControllerMutex.withLock {
+            runCatching { nsdHelper.unregister() }
+            runCatching { localServer.stop(clearSessions = true) }
+            _phoneControllerUrl.value = null
+            _lastPairedDeviceNotice.value = null
+        }
+        val currentRevision = contentRepository.slidesFlow.value.revision
+        runCatching { contentRepository.replaceAll(currentRevision, emptyList()) }
+        runCatching {
+            val contentDir = java.io.File(filesDir, "content")
+            contentDir.listFiles()?.forEach { child -> child.deleteRecursively() }
+            java.io.File(contentDir, "images").mkdirs()
+            java.io.File(contentDir, "logo").mkdirs()
+        }
+        settingsRepository.clearAllSettings()
+        settingsRepository.ensureDeviceId()
     }
 
     private fun startPhoneControllerWatchdog(deviceId: String, initialIp: String?) {

@@ -53,12 +53,12 @@
           <span class="btn-label">Sign In</span>
         </button>
       </form>
-      <p class="sub u-s5">Forgot your password? On the TV open <strong>Settings → PIN &amp; Remote</strong>, revoke this phone, and pair it again.</p>
+      <p class="sub u-s5">Forgot your password? On the TV open <strong>Settings → Security &amp; Remote</strong>, revoke this phone, and pair it again.</p>
       <div class="section-divider"></div>
     </div>
 
     <h2>Pair This Device</h2>
-    <p class="sub u-s1">On the TV, open <strong>Settings → PIN &amp; Remote → Pair Phone</strong> and scan the QR code or enter the 6-digit code below. Set a unique 8+ character password for this phone to complete pairing (local LAN HTTPS).</p>
+    <p class="sub u-s1">On the TV, open <strong>Settings → Security &amp; Remote → Pair Phone</strong> and scan the QR code or enter the 6-digit code below. Set a unique 8+ character password for this phone to complete pairing (local LAN HTTPS).</p>
     <form id="pairForm">
       <input type="text" name="username" value="salatsign-phone" autocomplete="username" class="hidden" aria-hidden="true" tabindex="-1" />
       <label for="deviceNameInput">Device Name (optional)</label>
@@ -525,7 +525,12 @@
             <input id="tvRoomGroup" type="text" maxlength="48" placeholder="e.g. Main Hall" />
           </div>
         </div>
-        <button type="button" class="secondary" data-action="saveTvIdentity">Save TV name &amp; room</button>
+        <label for="tvAutoBoot" class="u-s3">Auto Boot on TV Start</label>
+        <select id="tvAutoBoot">
+          <option value="false">Off</option>
+          <option value="true">On (Android 8–9; Android 10+ requires TV startup setting)</option>
+        </select>
+        <button type="button" class="secondary" data-action="saveTvIdentity">Save TV settings</button>
 
         <div id="pairedPhoneNameSection" class="u-s2 hidden">
           <label for="pairedPhoneNameInput" class="u-s3">This paired phone</label>
@@ -581,7 +586,7 @@
 
         <div class="u-s2">
           <div class="row-title">Link another TV</div>
-          <p class="sub u-s8">On the other TV, open <strong>Settings → PIN &amp; Remote → Pair Phone</strong>, then enter its IP address and 6-digit code below (or paste its QR link).</p>
+          <p class="sub u-s8">On the other TV, open <strong>Settings → Security &amp; Remote → Pair Phone</strong>, then enter its IP address and 6-digit code below (or paste its QR link).</p>
           <div class="row u-s5">
             <input id="joinHostInput" type="text" placeholder="TV IP (e.g. 192.168.4.34) or QR link" />
             <input id="joinCodeInput" type="text" inputmode="numeric" maxlength="7" placeholder="6-digit code" />

@@ -756,8 +756,10 @@ async function loadAll() {
       (d.deviceName || d.mosqueName || 'SalatSign TV') + ' • Online' + (d.cityName ? ' · ' + d.cityName : '');
     const tvNameEl = document.getElementById('tvDeviceName');
     const tvRoomEl = document.getElementById('tvRoomGroup');
+    const tvAutoBootEl = document.getElementById('tvAutoBoot');
     if (tvNameEl) tvNameEl.value = d.deviceName || '';
     if (tvRoomEl) tvRoomEl.value = d.roomGroup || '';
+    if (tvAutoBootEl) tvAutoBootEl.value = String(!!d.autoBootEnabled);
     document.getElementById('mosqueName').value = d.mosqueName || '';
     document.getElementById('mosqueSubtitle').value = d.mosqueSubtitle || '';
     document.getElementById('mosqueIconPreset').value = d.mosqueIconPreset || 'DOME_CRESCENT';
@@ -1087,7 +1089,7 @@ async function joinPeerGroup() {
 async function acceptPeerKey(deviceId, label, expectedFingerprint) {
   const msg = 'Accept new identity key for "' + label + '"?\n\n' +
     'New Key Fingerprint: ' + (expectedFingerprint || '(unknown)') + '\n\n' +
-    'Verify this matches Settings → PIN & Remote on "' + label + '" before continuing. ' +
+    'Verify this matches Settings → Security & Remote on "' + label + '" before continuing. ' +
     'Note: you will also need to confirm this key change on any other linked TVs in the group.';
   if (!confirm(msg)) return;
   const res = await api('/api/v1/peers/accept-key', {
@@ -2767,13 +2769,17 @@ async function revokePairedDevice(deviceId, deviceName, isSelf) {
 async function saveTvIdentity() {
   const deviceName = (document.getElementById('tvDeviceName').value || '').trim();
   const roomGroup = (document.getElementById('tvRoomGroup').value || '').trim();
+  const autoBootEl = document.getElementById('tvAutoBoot');
+  const autoBootEnabled = autoBootEl ? autoBootEl.value === 'true' : undefined;
   if (!deviceName) { showMsg('Enter a TV name first.', false); return; }
+  const payload = { deviceName, roomGroup };
+  if (autoBootEnabled !== undefined) payload.autoBootEnabled = autoBootEnabled;
   const res = await api('/api/v1/settings', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ deviceName, roomGroup })
+    body: JSON.stringify(payload)
   });
-  showMsg(res.ok ? 'TV name saved as "' + deviceName + '".' : (res.data.message || 'Save failed.'), res.ok);
+  showMsg(res.ok ? 'TV settings saved.' : (res.data.message || 'Save failed.'), res.ok);
   if (res.ok) { clearPaneDirty('notice'); await loadAll(); }
 }
 
@@ -2932,7 +2938,7 @@ document.addEventListener('change', (e) => {
   else if (target.closest('#scheduledSilentCard')) markPaneDirty('silentSchedule');
   else if (target.closest('#pane-schedule')) markPaneDirty('schedule');
   else if (target.closest('#pane-branding') && target.id !== 'logoFile') markPaneDirty('branding');
-  else if (target.closest('#tvIdentityCard') && (target.id === 'tvDeviceName' || target.id === 'tvRoomGroup')) markPaneDirty('notice');
+  else if (target.closest('#tvIdentityCard') && (target.id === 'tvDeviceName' || target.id === 'tvRoomGroup' || target.id === 'tvAutoBoot')) markPaneDirty('notice');
 });
 document.addEventListener('keydown', (e) => {
   const openBackdrops = Array.from(document.querySelectorAll('.sheet-backdrop:not(.hidden)'));
@@ -2977,5 +2983,5 @@ document.addEventListener('input', (e) => {
   if (target.closest('#pane-branding') && target.id !== 'logoFile') markPaneDirty('branding');
   else if (target.closest('#scheduledSilentCard')) markPaneDirty('silentSchedule');
   else if (target.closest('#pane-schedule')) markPaneDirty('schedule');
-  else if (target.closest('#tvIdentityCard') && (target.id === 'tvDeviceName' || target.id === 'tvRoomGroup')) markPaneDirty('notice');
+  else if (target.closest('#tvIdentityCard') && (target.id === 'tvDeviceName' || target.id === 'tvRoomGroup' || target.id === 'tvAutoBoot')) markPaneDirty('notice');
 });

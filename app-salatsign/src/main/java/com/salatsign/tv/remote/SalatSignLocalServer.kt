@@ -1192,7 +1192,7 @@ class SalatSignLocalServer(
 
             is PairCodeVerifyResult.NoActivePairing -> return errorResponse(
                 400, "Bad Request", "pairing_inactive",
-                "Open Settings → PIN & Remote → Pair Phone on the TV first."
+                "Open Settings → Security & Remote → Pair Phone on the TV first."
             )
 
             is PairCodeVerifyResult.Expired -> return errorResponse(
@@ -1252,7 +1252,7 @@ class SalatSignLocalServer(
                 is PairRedeemResult.NoActivePairing -> {
                     errorResponse(
                     400, "Bad Request", "pairing_inactive",
-                    "Open Settings → PIN & Remote → Pair Phone on the TV first."
+                    "Open Settings → Security & Remote → Pair Phone on the TV first."
                 )
                 }
 
@@ -1491,7 +1491,7 @@ class SalatSignLocalServer(
             is JoinCodeRedeemResult.InvalidCode -> {
                 return errorResponse(
                     401, "Unauthorized", "invalid_join_code",
-                    "Invalid code. On the other TV, open Settings → PIN & Remote → Pair Phone and enter the 6-digit code shown."
+                    "Invalid code. On the other TV, open Settings → Security & Remote → Pair Phone and enter the 6-digit code shown."
                 )
             }
         }
@@ -2697,7 +2697,7 @@ class SalatSignLocalServer(
             return errorResponse(
                 403, "Forbidden",
                 "web_password_not_set",
-                "No paired phone has a password set yet. Pair from TV Settings → PIN & Remote → Pair Phone first."
+                "No paired phone has a password set yet. Pair from TV Settings → Security & Remote → Pair Phone first."
             )
         }
 
@@ -3095,7 +3095,8 @@ class SalatSignLocalServer(
             silentDailyPrayers = dailySilentMap,
             manualSilentUntilEpochMillis = if (manualActive) manualUntil else 0L,
             manualSilentActive = manualActive,
-            manualSilentRemainingMinutes = if (manualActive) (((manualUntil - now) + 59_999L) / 60_000L) else 0L
+            manualSilentRemainingMinutes = if (manualActive) (((manualUntil - now) + 59_999L) / 60_000L) else 0L,
+            autoBootEnabled = s.autoBootEnabled
         )
     }
 
@@ -3272,6 +3273,7 @@ class SalatSignLocalServer(
                 roomGroup = patch.roomGroup ?: current.roomGroup
             )
         }
+        patch.autoBootEnabled?.let { settingsRepository.setAutoBootEnabled(it) }
 
         val patchedMosqueName = patch.mosqueName
         if (patchedMosqueName != null && patchedMosqueName.trim().isBlank()) {

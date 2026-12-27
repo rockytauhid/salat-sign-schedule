@@ -143,7 +143,17 @@
     <!-- Phase 2: Always-On Phone Controller -->
     <string name="always_on_title_on">Biarkan Kontroler HP Selalu Aktif: AKTIF</string>
     <string name="always_on_title_off">Biarkan Kontroler HP Selalu Aktif: NONAKTIF</string>
-    <string name="always_on_desc">Menjalankan kontroler web lokal dan otomatis membuka Salat Sign setelah TV dinyalakan ulang.</string>
+    <string name="always_on_desc">Menjalankan kontroler web lokal secara otomatis setelah TV dinyalakan ulang atau listrik padam.</string>
+    <string name="auto_boot_section_title">Pengaktifan &amp; Reset</string>
+    <string name="auto_boot_title_on">Buka Otomatis Saat TV Nyala: AKTIF</string>
+    <string name="auto_boot_title_off">Buka Otomatis Saat TV Nyala: NONAKTIF</string>
+    <string name="auto_boot_desc">Membuka Salat Sign secara otomatis setelah TV dinyalakan ulang pada Android 8–9. Pada Android 10+ / Google TV, gunakan pengaturan aplikasi startup TV atau launcher kiosk.</string>
+    <string name="reset_btn_title">Reset Data Aplikasi</string>
+    <string name="reset_btn_desc">Menghapus semua pengaturan masjid, slide, logo, ponsel terpasang, kunci sinkronisasi Multi-TV, dan mereset PIN Admin ke 0000.</string>
+    <string name="reset_confirm_title">Reset Salat Sign?</string>
+    <string name="reset_confirm_body">Ini akan menghapus permanen semua pengaturan masjid, slide, logo kustom, ponsel terpasang, kunci sinkronisasi Multi-TV, dan mengembalikan PIN Admin ke 0000. Anda akan kembali ke Panduan Penyiapan.</string>
+    <string name="reset_confirm_btn">Reset Semua</string>
+    <string name="reset_cancel_btn">Batal</string>
     <string name="phone_controller_requires_custom_pin">Ubah PIN Admin bawaan 0000 di atas terlebih dahulu sebelum mengaktifkan Kontroler HP atau memasangkan ponsel.</string>
     <string name="wizard_mosque_phone_controller_hint">Opsional — biarkan kosong untuk menampilkan jam &amp; tanggal saja. Nama masjid, logo, dan slide dapat diubah kapan saja nanti dari ponsel melalui Kontroler HP.</string>
     <string name="tv_identity_summary">TV: %1$s • ID: %2$s • %3$d terpasang</string>
