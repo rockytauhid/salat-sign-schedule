@@ -128,7 +128,6 @@
     <string name="pin_title_set_new">تعيين رمز PIN جديد</string>
     <string name="pin_title_confirm_new">تأكيد رمز PIN الجديد</string>
     <string name="pin_subtitle_default">الرمز الافتراضي: 0000</string>
-    <string name="pin_subtitle_enter">أدخل 4 إلى 8 أرقام</string>
     <string name="pin_subtitle_digits">أدخل من 4 إلى 8 أرقام</string>
     <string name="pin_subtitle_repeat">أعد إدخال الرمز للتأكيد</string>
     <string name="pin_err_format">يجب أن يتكون الرمز من 4 إلى 8 أرقام</string>

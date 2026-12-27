@@ -121,7 +121,6 @@
     <string name="pin_title_set_new">Set New Admin PIN</string>
     <string name="pin_title_confirm_new">Confirm New PIN</string>
     <string name="pin_subtitle_default">Default PIN: 0000</string>
-    <string name="pin_subtitle_enter">Enter 4–8 digit admin PIN</string>
     <string name="pin_subtitle_digits">Enter 4 to 8 digits</string>
     <string name="pin_subtitle_repeat">Re-enter the same PIN</string>
     <string name="pin_err_format">PIN must be 4–8 digits</string>

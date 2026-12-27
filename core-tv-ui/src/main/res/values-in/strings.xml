@@ -118,7 +118,6 @@
     <string name="pin_title_set_new">Atur PIN Admin Baru</string>
     <string name="pin_title_confirm_new">Konfirmasi PIN Baru</string>
     <string name="pin_subtitle_default">Gunakan PIN bawaan: 0000</string>
-    <string name="pin_subtitle_enter">Masukkan 4-8 digit PIN admin</string>
     <string name="pin_subtitle_digits">Masukkan 4 hingga 8 digit angka</string>
     <string name="pin_subtitle_repeat">Masukkan PIN yang sama sekali lagi</string>
     <string name="pin_err_format">PIN harus 4-8 digit angka</string>

@@ -78,7 +78,6 @@ pin_title_verify,Enter Admin PIN,Masukkan PIN Admin,Dialog title,pending
 pin_title_set_new,Set New Admin PIN,Atur PIN Admin Baru,Dialog title,pending
 pin_title_confirm_new,Confirm New PIN,Konfirmasi PIN Baru,Dialog title,pending
 pin_subtitle_default,Default PIN: 0000,Gunakan PIN bawaan: 0000,Dialog subtitle,pending
-pin_subtitle_enter,Enter 4–8 digit admin PIN,Masukkan 4-8 digit PIN admin,Dialog subtitle,pending
 pin_subtitle_digits,Enter 4 to 8 digits,Masukkan 4 hingga 8 digit angka,Dialog subtitle,pending
 pin_subtitle_repeat,Re-enter the same PIN,Masukkan PIN yang sama sekali lagi,Dialog subtitle,pending
 pin_err_format,PIN must be 4–8 digits,PIN harus 4-8 digit angka,Error message,pending

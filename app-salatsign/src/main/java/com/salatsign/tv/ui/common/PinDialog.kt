@@ -402,7 +402,7 @@ fun PinDialog(
 
                 val subtitleText = when (mode) {
                     PinDialogMode.VERIFY -> {
-                        if (!settings.hasCustomPin) stringResource(R.string.pin_subtitle_default) else stringResource(R.string.pin_subtitle_enter)
+                        if (!settings.hasCustomPin) stringResource(R.string.pin_subtitle_default) else null
                     }
 
                     PinDialogMode.SET_NEW -> {
@@ -410,10 +410,12 @@ fun PinDialog(
                     }
                 }
 
-                Text(
-                    text = subtitleText,
-                    style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.7f))
-                )
+                if (subtitleText != null) {
+                    Text(
+                        text = subtitleText,
+                        style = TvTypography.BodyLabel.copy(fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.7f))
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -487,7 +489,7 @@ fun PinDialog(
                             for ((colIndex, key) in row.withIndex()) {
                                 val flatIndex = rowIndex * 3 + colIndex
                                 val isOkKey = (key == "OK")
-                                val isOkReady = !isResetRequired && lockoutSeconds == 0 && enteredPin.length >= PinHasher.MIN_PIN_LENGTH
+                                val isOkReady = !isResetRequired && lockoutSeconds == 0 && !isVerifying
                                 val isKeyEnabled = if (isOkKey) isOkReady else (lockoutSeconds == 0 && !isVerifying)
 
                                 Surface(
