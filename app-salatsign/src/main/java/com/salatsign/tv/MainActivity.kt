@@ -102,52 +102,73 @@ class MainActivity : ComponentActivity() {
         val appliedLanguage = LanguageSyncCache.getLanguage(this)
 
         setContent {
-            val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
+            val loadedSettings by settingsViewModel.loadedSettings.collectAsStateWithLifecycle()
             val mosqueUiState by mosqueViewModel.uiState.collectAsStateWithLifecycle()
+            val view = LocalView.current
 
-            AppLanguageChangeEffect(
-                appliedLanguage = appliedLanguage,
-                currentLanguage = settings.appLanguage,
-                onLanguageChanged = { recreate() }
-            )
+            // Always keep screen awake for Mosque Digital Signage (even during initial hydration)
+            DisposableEffect(Unit) {
+                val window = (view.context as? ComponentActivity)?.window
+                window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                onDispose {
+                    window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            }
 
-            val resolvedDark = rememberResolvedDarkTheme(
-                themeMode = settings.themeMode,
-                prayerTimesDay = mosqueUiState.prayerTimesDay,
-                zoneId = settings.zoneId
-            )
-            val activeTheme = com.salatsign.tv.ui.themes.ScheduleThemeRegistry.resolve(
-                settings.scheduleThemeId,
-                com.salatsign.tv.ui.themes.contract.ScheduleHost.SALATSIGN
-            )
-            val isDark = com.salatsign.tv.ui.themes.ScheduleThemeRegistry.resolveEffectiveDarkTheme(activeTheme, resolvedDark)
-            val colorScheme = com.salatsign.tv.ui.themes.ScheduleThemeRegistry.resolveColorScheme(activeTheme, isDark)
-
-            SalatSignTheme(isDark = isDark, colorScheme = colorScheme) {
-                SalatSignMainContent(
-                    mosqueViewModel = mosqueViewModel,
-                    settingsViewModel = settingsViewModel,
-                    isSettingsOpen = isSettingsOpen.value,
-                    isPinDialogOpen = isPinDialogOpen.value,
-                    adminHintTrigger = adminHintTrigger.longValue,
-                    exitHintTrigger = exitHintTrigger.longValue,
-                    okHoldSecondsRemaining = okHoldSecondsRemaining.intValue,
-                    backHoldSecondsRemaining = backHoldSecondsRemaining.intValue,
-                    onRequestOpenSettings = { requestOpenSettings() },
-                    onOpenSettingsDirect = {
-                        clearHoldAndHintState()
-                        isSettingsOpen.value = true
-                    },
-                    onCloseSettings = {
-                        clearHoldAndHintState()
-                        isSettingsOpen.value = false
-                    },
-                    onClosePinDialog = {
-                        clearHoldAndHintState()
-                        isPinDialogOpen.value = false
-                    },
-                    onTriggerExitHint = { exitHintTrigger.longValue = System.currentTimeMillis() }
+            val hydratedSettings = loadedSettings
+            if (hydratedSettings == null || (hydratedSettings.isSetupCompleted && mosqueUiState.prayerTimesDay == null)) {
+                SalatSignTheme(isDark = true) {
+                    com.salatsign.tv.ui.common.AppLaunchLoadingScreen(
+                        appIconRes = com.salatsign.tv.R.drawable.ic_launcher_foreground
+                    )
+                }
+            } else {
+                AppLanguageChangeEffect(
+                    appliedLanguage = appliedLanguage,
+                    currentLanguage = hydratedSettings.appLanguage,
+                    onLanguageChanged = { recreate() }
                 )
+
+                val resolvedDark = rememberResolvedDarkTheme(
+                    themeMode = hydratedSettings.themeMode,
+                    prayerTimesDay = mosqueUiState.prayerTimesDay,
+                    zoneId = hydratedSettings.zoneId
+                )
+                val activeTheme = com.salatsign.tv.ui.themes.ScheduleThemeRegistry.resolve(
+                    hydratedSettings.scheduleThemeId,
+                    com.salatsign.tv.ui.themes.contract.ScheduleHost.SALATSIGN
+                )
+                val isDark = com.salatsign.tv.ui.themes.ScheduleThemeRegistry.resolveEffectiveDarkTheme(activeTheme, resolvedDark)
+                val colorScheme = com.salatsign.tv.ui.themes.ScheduleThemeRegistry.resolveColorScheme(activeTheme, isDark)
+
+                SalatSignTheme(isDark = isDark, colorScheme = colorScheme) {
+                    SalatSignMainContent(
+                        settings = hydratedSettings,
+                        mosqueUiState = mosqueUiState,
+                        mosqueViewModel = mosqueViewModel,
+                        settingsViewModel = settingsViewModel,
+                        isSettingsOpen = isSettingsOpen.value,
+                        isPinDialogOpen = isPinDialogOpen.value,
+                        adminHintTrigger = adminHintTrigger.longValue,
+                        exitHintTrigger = exitHintTrigger.longValue,
+                        okHoldSecondsRemaining = okHoldSecondsRemaining.intValue,
+                        backHoldSecondsRemaining = backHoldSecondsRemaining.intValue,
+                        onRequestOpenSettings = { requestOpenSettings() },
+                        onOpenSettingsDirect = {
+                            clearHoldAndHintState()
+                            isSettingsOpen.value = true
+                        },
+                        onCloseSettings = {
+                            clearHoldAndHintState()
+                            isSettingsOpen.value = false
+                        },
+                        onClosePinDialog = {
+                            clearHoldAndHintState()
+                            isPinDialogOpen.value = false
+                        },
+                        onTriggerExitHint = { exitHintTrigger.longValue = System.currentTimeMillis() }
+                    )
+                }
             }
         }
     }
@@ -169,7 +190,7 @@ class MainActivity : ComponentActivity() {
             ignoreNextConfirmKeyUp = false
         }
 
-        val settings = settingsViewModel.settings.value
+        val settings = settingsViewModel.loadedSettings.value ?: return super.dispatchKeyEvent(event)
 
         // When signage screen is live (not in wizard, settings, or PIN dialog)
         if (settings.isSetupCompleted && !isSettingsOpen.value && !isPinDialogOpen.value) {
@@ -259,6 +280,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun SalatSignMainContent(
+    settings: com.salatsign.tv.data.model.AppSettings,
+    mosqueUiState: com.salatsign.tv.ui.mosque.MosqueSignageUiState,
     mosqueViewModel: MosqueSlideshowViewModel,
     settingsViewModel: MosqueSettingsViewModel,
     isSettingsOpen: Boolean,
@@ -273,9 +296,6 @@ private fun SalatSignMainContent(
     onClosePinDialog: () -> Unit,
     onTriggerExitHint: () -> Unit = {}
 ) {
-    val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
-    val isSettingsLoaded by settingsViewModel.isSettingsLoaded.collectAsStateWithLifecycle()
-    val mosqueUiState by mosqueViewModel.uiState.collectAsStateWithLifecycle()
     val slideContainer by settingsViewModel.slides.collectAsStateWithLifecycle()
     val slideLimitError by settingsViewModel.slideLimitError.collectAsStateWithLifecycle()
     val isPhoneControllerRunning by settingsViewModel.isPhoneControllerRunning.collectAsStateWithLifecycle()
@@ -291,15 +311,6 @@ private fun SalatSignMainContent(
         }
     }
 
-    // Always keep screen awake for Mosque Digital Signage
-    DisposableEffect(Unit) {
-        val window = (view.context as? ComponentActivity)?.window
-        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        onDispose {
-            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
-    }
-
     when {
         isSettingsOpen -> BackHandler { onCloseSettings() }
         isPinDialogOpen -> BackHandler { onClosePinDialog() }
@@ -307,12 +318,6 @@ private fun SalatSignMainContent(
     }
 
     when {
-        !isSettingsLoaded -> {
-            com.salatsign.tv.ui.common.AppLaunchLoadingScreen(
-                appIconRes = com.salatsign.tv.R.drawable.ic_launcher_foreground
-            )
-        }
-
         !settings.isSetupCompleted -> {
             MosqueSetupWizardScreen(
                 settings = settings,

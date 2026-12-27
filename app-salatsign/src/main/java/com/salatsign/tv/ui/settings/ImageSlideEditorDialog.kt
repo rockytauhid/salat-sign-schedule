@@ -4,7 +4,6 @@
 package com.salatsign.tv.ui.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,6 +58,7 @@ import com.salatsign.tv.R as AppR
 import com.salatsign.tv.data.model.AnnouncementSlide
 import com.salatsign.tv.data.repository.ContentRepository
 import com.salatsign.tv.ui.common.TvEditableTextField
+import com.salatsign.tv.ui.common.tvPrimaryActionSurfaceColors
 import com.salatsign.tv.ui.common.tvSelectableSurfaceBorder
 import com.salatsign.tv.ui.common.tvSelectableSurfaceColors
 import com.salatsign.tv.ui.common.tvSurfaceScale
@@ -119,7 +119,6 @@ fun ImageSlideEditorDialog(
                     .widthIn(max = 780.dp)
                     .fillMaxWidth()
                     .background(colorScheme.background, RoundedCornerShape(16.dp))
-                    .border(2.dp, colorScheme.primary, RoundedCornerShape(16.dp))
                     .verticalScroll(scrollState)
                     .padding(28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -149,7 +148,6 @@ fun ImageSlideEditorDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(colorScheme.secondary.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
-                            .border(1.dp, colorScheme.secondary.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Text(
@@ -174,8 +172,7 @@ fun ImageSlideEditorDialog(
                             .width(200.dp)
                             .aspectRatio(16f / 9f)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(colorScheme.surface)
-                            .border(1.dp, colorScheme.onSurface.copy(alpha = 0.2f), RoundedCornerShape(10.dp)),
+                            .background(colorScheme.surface),
                         contentAlignment = Alignment.Center
                     ) {
                         if (previewFile.exists()) {
@@ -346,8 +343,8 @@ fun ImageSlideEditorDialog(
                         },
                         shape = ClickableSurfaceDefaults.shape(actionShape),
                         scale = tvSurfaceScale(1.03f),
-                        colors = tvSelectableSurfaceColors(selected = true),
-                        border = tvSelectableSurfaceBorder(selected = true, shape = actionShape)
+                        colors = tvPrimaryActionSurfaceColors(),
+                        border = tvSelectableSurfaceBorder(selected = false, shape = actionShape)
                     ) {
                         Text(
                             text = stringResource(
@@ -357,7 +354,7 @@ fun ImageSlideEditorDialog(
                             style = TvTypography.ButtonText.copy(
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = colorScheme.primary
+                                color = Color.White
                             ),
                             modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp)
                         )

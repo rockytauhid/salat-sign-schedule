@@ -5,7 +5,6 @@ package com.salatsign.tv.ui.settings
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +50,7 @@ import com.salatsign.core.tv.R
 import com.salatsign.tv.R as AppR
 import com.salatsign.tv.security.ActivePairingCode
 import com.salatsign.tv.security.RemoteRole
+import com.salatsign.tv.ui.common.tvPrimaryActionSurfaceColors
 import com.salatsign.tv.ui.common.tvSelectableSurfaceBorder
 import com.salatsign.tv.ui.common.tvSelectableSurfaceColors
 import com.salatsign.tv.ui.common.tvSurfaceScale
@@ -137,12 +137,11 @@ fun PairPhoneDialog(
                 .background(Color.Black.copy(alpha = 0.78f)),
             contentAlignment = Alignment.Center
         ) {
-            val shape = RoundedCornerShape(18.dp)
+            val shape = RoundedCornerShape(16.dp)
             Column(
                 modifier = Modifier
                     .width(760.dp)
                     .background(colorScheme.background, shape)
-                    .border(1.5.dp, colorScheme.primary.copy(alpha = 0.6f), shape)
                     .padding(28.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
@@ -252,13 +251,13 @@ fun PairPhoneDialog(
                         onClick = onDismiss,
                         shape = ClickableSurfaceDefaults.shape(btnShape),
                         scale = tvSurfaceScale(1.02f),
-                        colors = tvSelectableSurfaceColors(selected = true),
-                        border = tvSelectableSurfaceBorder(selected = true, shape = btnShape),
+                        colors = tvPrimaryActionSurfaceColors(),
+                        border = tvSelectableSurfaceBorder(selected = false, shape = btnShape),
                         modifier = Modifier.focusRequester(closeFocusRequester)
                     ) {
                         Text(
                             text = stringResource(AppR.string.pair_btn_close),
-                            style = TvTypography.ButtonText.copy(fontSize = 14.sp),
+                            style = TvTypography.ButtonText.copy(fontSize = 14.sp, color = Color.White),
                             modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp)
                         )
                     }

@@ -3,9 +3,7 @@
 
 package com.salatsign.tv.ui.settings
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -82,6 +79,7 @@ import com.salatsign.tv.ui.common.TvEditableTextField
 import com.salatsign.tv.ui.common.getMosqueFontFamily
 import com.salatsign.tv.ui.common.labelRes
 import com.salatsign.tv.ui.common.tvCardScale
+import com.salatsign.tv.ui.common.tvPrimaryActionSurfaceColors
 import com.salatsign.tv.ui.common.tvSelectableCardBorder
 import com.salatsign.tv.ui.common.tvSelectableCardColors
 import com.salatsign.tv.ui.common.tvSelectableSurfaceBorder
@@ -96,19 +94,17 @@ fun MosqueDefaultPinWarningBanner(onOpenChangePin: () -> Unit) {
     val colorScheme = MaterialTheme.colorScheme
     val warnShape = RoundedCornerShape(12.dp)
     val warnRed = Color(0xFFDC2626)
+    val warnBg = Color(0xFFEF4444).copy(alpha = 0.14f)
 
     Card(
         onClick = onOpenChangePin,
         colors = CardDefaults.colors(
-            containerColor = Color(0xFFEF4444).copy(alpha = 0.14f),
-            focusedContainerColor = Color(0xFFEF4444).copy(alpha = 0.24f)
+            containerColor = warnBg,
+            focusedContainerColor = warnBg
         ),
         shape = CardDefaults.shape(warnShape),
         scale = tvCardScale(1.0f),
-        border = CardDefaults.border(
-            border = Border(border = BorderStroke(1.5.dp, warnRed.copy(alpha = 0.55f)), shape = warnShape),
-            focusedBorder = Border(border = BorderStroke(2.5.dp, colorScheme.onSurface.copy(alpha = 0.92f)), shape = warnShape)
-        ),
+        border = tvSelectableCardBorder(selected = false, shape = warnShape),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -411,7 +407,7 @@ fun MosqueIqamahAndJumuahPane(
                             },
                             shape = ClickableSurfaceDefaults.shape(stepShape),
                             scale = tvSurfaceScale(1.04f),
-                            colors = tvSelectableSurfaceColors(selected = false),
+                            colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.surfaceVariant),
                             border = tvSelectableSurfaceBorder(selected = false, shape = stepShape)
                         ) {
                             Text("-15m", style = TvTypography.ButtonText.copy(fontSize = 12.sp, color = colorScheme.onSurface), modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
@@ -427,7 +423,7 @@ fun MosqueIqamahAndJumuahPane(
                             },
                             shape = ClickableSurfaceDefaults.shape(stepShape),
                             scale = tvSurfaceScale(1.04f),
-                            colors = tvSelectableSurfaceColors(selected = false),
+                            colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.surfaceVariant),
                             border = tvSelectableSurfaceBorder(selected = false, shape = stepShape)
                         ) {
                             Text("+15m", style = TvTypography.ButtonText.copy(fontSize = 12.sp, color = colorScheme.onSurface), modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
@@ -770,7 +766,6 @@ fun MosqueSlideshowPane(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color(0xFFEF4444).copy(alpha = 0.14f), RoundedCornerShape(10.dp))
-                .border(1.dp, Color(0xFFDC2626).copy(alpha = 0.6f), RoundedCornerShape(10.dp))
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             Text(
@@ -785,7 +780,6 @@ fun MosqueSlideshowPane(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(colorScheme.secondary.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
-                .border(1.dp, colorScheme.secondary.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             Text(
@@ -950,7 +944,6 @@ fun MosqueSlideshowPane(
         modifier = Modifier
             .fillMaxWidth()
             .background(colorScheme.surface, RoundedCornerShape(12.dp))
-            .border(1.dp, colorScheme.onSurface.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -1546,7 +1539,6 @@ fun MosqueSlideshowPane(
                 modifier = Modifier
                     .widthIn(min = 520.dp, max = 760.dp)
                     .background(colorScheme.background, RoundedCornerShape(16.dp))
-                    .border(1.dp, colorScheme.primary.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
                     .padding(24.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -1564,12 +1556,12 @@ fun MosqueSlideshowPane(
                         onClick = { showCalendarConfigDialog = false },
                         shape = ClickableSurfaceDefaults.shape(slideActionShape),
                         scale = tvSurfaceScale(1.03f),
-                        colors = tvSelectableSurfaceColors(selected = true),
-                        border = tvSelectableSurfaceBorder(selected = true, shape = slideActionShape)
+                        colors = tvPrimaryActionSurfaceColors(),
+                        border = tvSelectableSurfaceBorder(selected = false, shape = slideActionShape)
                     ) {
                         Text(
                             text = stringResource(AppR.string.settings_silent_done),
-                            style = TvTypography.ButtonText.copy(fontSize = 14.sp, color = colorScheme.primary),
+                            style = TvTypography.ButtonText.copy(fontSize = 14.sp, color = Color.White),
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                         )
                     }
@@ -1636,7 +1628,6 @@ fun MosqueSlideshowPane(
                 modifier = Modifier
                     .widthIn(min = 520.dp, max = 760.dp)
                     .background(colorScheme.background, RoundedCornerShape(16.dp))
-                    .border(1.dp, colorScheme.primary.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
                     .padding(24.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -1654,12 +1645,12 @@ fun MosqueSlideshowPane(
                         onClick = { showQuranConfigDialog = false },
                         shape = ClickableSurfaceDefaults.shape(slideActionShape),
                         scale = tvSurfaceScale(1.03f),
-                        colors = tvSelectableSurfaceColors(selected = true),
-                        border = tvSelectableSurfaceBorder(selected = true, shape = slideActionShape)
+                        colors = tvPrimaryActionSurfaceColors(),
+                        border = tvSelectableSurfaceBorder(selected = false, shape = slideActionShape)
                     ) {
                         Text(
                             text = stringResource(AppR.string.settings_silent_done),
-                            style = TvTypography.ButtonText.copy(fontSize = 14.sp, color = colorScheme.primary),
+                            style = TvTypography.ButtonText.copy(fontSize = 14.sp, color = Color.White),
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                         )
                     }

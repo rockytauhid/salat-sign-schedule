@@ -3,8 +3,6 @@
 
 package com.salatsign.tv.ui.common
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -47,8 +45,6 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.salatsign.tv.data.model.CityPreset
 import com.salatsign.tv.data.model.PopularCityPresets
-import com.salatsign.tv.ui.theme.AccentEmerald
-import com.salatsign.tv.ui.theme.AccentGold
 import com.salatsign.tv.ui.theme.TvTypography
 
 /**
@@ -124,13 +120,13 @@ fun CountryCitySelector(
             textStyle = TvTypography.BodyLabel.copy(fontSize = 16.sp),
             trailingContent = if (searchQuery.isNotEmpty()) {
                 {
+                    val clearShape = RoundedCornerShape(6.dp)
                     Surface(
                         onClick = { searchQuery = "" },
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(6.dp)),
-                        colors = ClickableSurfaceDefaults.colors(
-                            containerColor = colorScheme.surfaceVariant,
-                            focusedContainerColor = AccentGold
-                        ),
+                        shape = ClickableSurfaceDefaults.shape(clearShape),
+                        scale = tvSurfaceScale(1.02f),
+                        colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.surfaceVariant),
+                        border = tvSelectableSurfaceBorder(selected = false, shape = clearShape),
                         modifier = Modifier.pointerInput(Unit) { detectTapGestures { searchQuery = "" } }
                     ) {
                         Icon(
@@ -161,10 +157,7 @@ fun CountryCitySelector(
                     val shape = RoundedCornerShape(10.dp)
                     Card(
                         onClick = { selectedCountry = country },
-                        colors = CardDefaults.colors(
-                            containerColor = if (isCountrySelected) colorScheme.primary.copy(alpha = 0.22f) else colorScheme.surface,
-                            focusedContainerColor = colorScheme.surfaceVariant
-                        ),
+                        colors = tvSelectableCardColors(selected = isCountrySelected),
                         shape = CardDefaults.shape(shape),
                         scale = tvCardScale(1.0f),
                         border = tvSelectableCardBorder(selected = isCountrySelected, shape = shape),

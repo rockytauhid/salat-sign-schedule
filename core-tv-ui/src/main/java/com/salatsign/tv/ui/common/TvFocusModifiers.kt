@@ -6,23 +6,15 @@ package com.salatsign.tv.ui.common
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -43,9 +35,7 @@ import androidx.tv.material3.ClickableSurfaceColors
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ClickableSurfaceScale
 import androidx.tv.material3.MaterialTheme
-import com.salatsign.tv.ui.theme.AccentEmerald
 import com.salatsign.tv.ui.theme.AccentGold
-import com.salatsign.tv.ui.theme.CardFocusedBorder
 import com.salatsign.tv.ui.theme.DarkSelectedSurface
 import com.salatsign.tv.ui.theme.LightSelectedSurface
 import com.salatsign.tv.ui.theme.LocalIsDarkTheme
@@ -60,19 +50,6 @@ fun Modifier.overscanPadding(): Modifier =
         horizontal = 48.dp,
         vertical = 27.dp
     )
-
-/**
- * Standard TV focusable modifier hook.
- * Note: androidx.tv.material3 Surface, Card, and Button already apply native TV focus
- * scaling and a single shape-matched focus border; adding a second border/scale here
- * causes double borders on focused panels.
- */
-fun Modifier.tvFocusable(
-    shape: Shape = RoundedCornerShape(12.dp),
-    focusedScale: Float = 1.05f,
-    focusedBorderColor: Color = CardFocusedBorder,
-    focusedBorderWidth: Dp = 2.5.dp
-): Modifier = this
 
 /**
  * Single-border focus styling for androidx.tv.material3.Card.
@@ -199,8 +176,9 @@ fun tvSelectableCardColors(
 
 /**
  * Unified high-contrast colors for androidx.tv.material3.Surface in Settings/Wizards.
- * Uses a distinct emerald tint for selected items and keeps background color unchanged
- * on focus so D-pad focus is communicated strictly by scale and focus border.
+ * Uses a distinct emerald tint for selected items (taking precedence over any unselected
+ * [containerColor]) and keeps background color unchanged on focus so D-pad focus is
+ * communicated strictly by scale and focus border.
  */
 @Composable
 fun tvSelectableSurfaceColors(
@@ -209,9 +187,10 @@ fun tvSelectableSurfaceColors(
 ): ClickableSurfaceColors {
     val scheme = MaterialTheme.colorScheme
     val isDark = LocalIsDarkTheme.current
-    val base = containerColor ?: when {
-        selected -> if (isDark) DarkSelectedSurface else LightSelectedSurface
-        else -> scheme.surface
+    val base = if (selected) {
+        if (isDark) DarkSelectedSurface else LightSelectedSurface
+    } else {
+        containerColor ?: scheme.surface
     }
     return ClickableSurfaceDefaults.colors(
         containerColor = base,
@@ -222,45 +201,18 @@ fun tvSelectableSurfaceColors(
 }
 
 /**
- * Single-border styling for Prayer Cards:
- * - Active prayer: pulsing emerald border when unfocused, single gold border when focused.
- * - Next prayer: crisp gold border when unfocused, single brighter gold border when focused.
- * Never stacks a second border on top of Card's native focus border.
+ * Unified primary CTA surface colors (e.g. Save, Done, Next, Finish).
+ * Adapts to Dark/Light theme via [MaterialTheme.colorScheme.primary] with crisp white content,
+ * keeping background unchanged on focus so D-pad focus uses scale + focus border.
  */
 @Composable
-fun tvPrayerCardBorder(
-    isActive: Boolean,
-    isNext: Boolean,
-    shape: Shape = RoundedCornerShape(16.dp)
-): CardBorder {
-    val pulseAlpha = if (isActive) {
-        val infiniteTransition = rememberInfiniteTransition(label = "prayer_card_pulse")
-        val animated by infiniteTransition.animateFloat(
-            initialValue = 0.35f,
-            targetValue = 1.0f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "prayer_card_pulse_alpha"
-        )
-        animated
-    } else {
-        1.0f
-    }
-
-    val unfocusedBorder = when {
-        isActive -> Border(border = BorderStroke(3.dp, AccentEmerald.copy(alpha = pulseAlpha)), shape = shape)
-        isNext -> Border(border = BorderStroke(2.dp, AccentGold.copy(alpha = 0.85f)), shape = shape)
-        else -> Border.None
-    }
-
-    return CardDefaults.border(
-        border = unfocusedBorder,
-        focusedBorder = Border(
-            border = BorderStroke(2.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f)),
-            shape = shape
-        )
+fun tvPrimaryActionSurfaceColors(): ClickableSurfaceColors {
+    val scheme = MaterialTheme.colorScheme
+    return ClickableSurfaceDefaults.colors(
+        containerColor = scheme.primary,
+        focusedContainerColor = scheme.primary,
+        contentColor = Color.White,
+        focusedContentColor = Color.White
     )
 }
 
@@ -314,30 +266,4 @@ fun highlightKeyHintText(
             break
         }
     }
-}
-
-/**
- * Pulsing glow border modifier for active prayer highlight.
- */
-@Composable
-fun Modifier.pulsingGlow(
-    shape: Shape = RoundedCornerShape(16.dp),
-    glowColor: Color = AccentEmerald
-): Modifier {
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse_transition")
-    val alpha by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse_alpha"
-    )
-
-    return this.border(
-        width = 3.dp,
-        color = glowColor.copy(alpha = alpha),
-        shape = shape
-    )
 }

@@ -3,7 +3,6 @@
 
 package com.salatschedule.tv.ui.calendar
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,7 +53,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -75,9 +73,13 @@ import com.salatsign.tv.ui.common.formatRelativeDaysLabel
 import com.salatsign.tv.ui.common.islamicEventNameRes
 import com.salatsign.tv.ui.common.overscanPadding
 import com.salatsign.tv.ui.common.tvCardScale
+import com.salatsign.tv.ui.common.tvSelectableCardBorder
 import com.salatsign.tv.ui.common.tvSelectableSurfaceBorder
 import com.salatsign.tv.ui.common.tvSelectableSurfaceColors
 import com.salatsign.tv.ui.common.tvSurfaceScale
+import com.salatsign.tv.ui.theme.DarkSelectedSurface
+import com.salatsign.tv.ui.theme.LightSelectedSurface
+import com.salatsign.tv.ui.theme.LocalIsDarkTheme
 import com.salatsign.tv.ui.theme.TvTypography
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -287,7 +289,11 @@ fun IslamicCalendarScreen(
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
                                 text = stringResource(R.string.islamic_cal_today_btn),
-                                style = TvTypography.ButtonText.copy(fontSize = 14.sp, color = colorScheme.onSurface)
+                                style = TvTypography.ButtonText.copy(
+                                    fontSize = 14.sp,
+                                    fontWeight = if (displayedYear == currentHijriYear) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (displayedYear == currentHijriYear) colorScheme.primary else colorScheme.onSurface
+                                )
                             )
                         }
                     }
@@ -439,21 +445,17 @@ private fun IslamicCalendarEventRow(
 ) {
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
+    val isDark = LocalIsDarkTheme.current
     val shape = RoundedCornerShape(12.dp)
     val isPast = row.state == IslamicEventRowState.PAST
     val isToday = row.state == IslamicEventRowState.TODAY
     val isNext = row.state == IslamicEventRowState.NEXT
 
     val containerColor = when {
-        isToday -> colorScheme.surfaceVariant
+        isToday -> if (isDark) DarkSelectedSurface else LightSelectedSurface
+        isNext -> colorScheme.secondary.copy(alpha = 0.14f)
         isPast -> colorScheme.surface.copy(alpha = 0.72f)
         else -> colorScheme.surface
-    }
-
-    val unfocusedBorder = when {
-        isToday -> Border(border = BorderStroke(2.dp, colorScheme.primary), shape = shape)
-        isNext -> Border(border = BorderStroke(2.dp, colorScheme.secondary), shape = shape)
-        else -> Border.None
     }
 
     val textAlpha = if (isPast) 0.62f else 1.0f
@@ -463,14 +465,11 @@ private fun IslamicCalendarEventRow(
         onClick = {},
         colors = CardDefaults.colors(
             containerColor = containerColor,
-            focusedContainerColor = colorScheme.surfaceVariant
+            focusedContainerColor = containerColor
         ),
         shape = CardDefaults.shape(shape),
         scale = tvCardScale(1.0f),
-        border = CardDefaults.border(
-            border = unfocusedBorder,
-            focusedBorder = Border(border = BorderStroke(2.5.dp, colorScheme.onSurface.copy(alpha = 0.92f)), shape = shape)
-        ),
+        border = tvSelectableCardBorder(selected = false, shape = shape),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(

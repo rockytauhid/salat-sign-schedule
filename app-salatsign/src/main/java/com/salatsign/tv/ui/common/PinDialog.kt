@@ -372,9 +372,7 @@ fun PinDialog(
         Surface(
             shape = RoundedCornerShape(20.dp),
             colors = SurfaceDefaults.colors(containerColor = colorScheme.surface),
-            modifier = Modifier
-                .width(360.dp)
-                .border(1.5.dp, colorScheme.onSurface.copy(alpha = 0.15f), RoundedCornerShape(20.dp))
+            modifier = Modifier.width(360.dp)
         ) {
             Column(
                 modifier = Modifier

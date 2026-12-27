@@ -53,18 +53,23 @@ class MosqueSettingsViewModel(
     private val clock: AppClock = AppClock.Default()
 ) : ViewModel() {
 
-    val settings: StateFlow<AppSettings> = repository.appSettingsFlow.stateIn(
+    /**
+     * Null until DataStore emits its first persisted [AppSettings] snapshot.
+     * Single atomic source of truth used at app launch so UI never observes a
+     * "loaded" flag alongside default `AppSettings(isSetupCompleted = false)`.
+     */
+    val loadedSettings: StateFlow<AppSettings?> = repository.appSettingsFlow.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = AppSettings()
+        started = SharingStarted.Eagerly,
+        initialValue = null
     )
 
-    val isSettingsLoaded: StateFlow<Boolean> = repository.appSettingsFlow
-        .map { true }
+    val settings: StateFlow<AppSettings> = loadedSettings
+        .map { it ?: AppSettings() }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
-            initialValue = false
+            initialValue = loadedSettings.value ?: AppSettings()
         )
 
     val slides: StateFlow<SlideContainer> = contentRepository.slidesFlow

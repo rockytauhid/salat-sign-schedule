@@ -6,7 +6,6 @@ package com.salatschedule.tv.screensaver
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.platform.LocalContext
@@ -439,14 +439,11 @@ private fun ScreensaverScheduleSlide(slide: ScreensaverSlideState.Schedule) {
                     Column(
                         modifier = Modifier
                             .weight(1f)
+                            .clip(cardShape)
                             .background(
-                                if (isCurrent) colorScheme.surfaceVariant.copy(alpha = 0.85f)
+                                if (isCurrent) colorScheme.secondary.copy(alpha = 0.14f)
                                 else colorScheme.surface.copy(alpha = 0.55f),
                                 cardShape
-                            )
-                            .then(
-                                if (isCurrent) Modifier.border(2.dp, colorScheme.secondary, cardShape)
-                                else Modifier
                             )
                             .padding(vertical = 18.dp, horizontal = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -480,7 +477,7 @@ private fun ScreensaverScheduleSlide(slide: ScreensaverSlideState.Schedule) {
                         PrayerTimeIcon(
                             prayer = item.prayer,
                             contentDescription = stringResource(item.prayer.labelRes(isFriday = false)),
-                            tint = colorScheme.onSurface.copy(alpha = if (isCurrent) 0.72f else 0.50f),
+                            tint = if (isCurrent) colorScheme.secondary.copy(alpha = 0.85f) else colorScheme.onSurface.copy(alpha = 0.50f),
                             modifier = Modifier.size(18.dp)
                         )
                     }

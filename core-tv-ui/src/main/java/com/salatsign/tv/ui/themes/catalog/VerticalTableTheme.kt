@@ -4,7 +4,6 @@
 package com.salatsign.tv.ui.themes.catalog
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,7 +84,6 @@ object VerticalTableTheme : ScheduleTheme {
                     day.prayers.any { it.iqamahMinutesAfter > 0 && !(it.prayer == Prayer.ZUHUR && it.isFriday) }
                 val tableShape = RoundedCornerShape(18.dp)
                 val panelBg = if (isDark) colorScheme.surfaceVariant.copy(alpha = 0.72f) else colorScheme.surface
-                val borderColor = colorScheme.onSurface.copy(alpha = if (isDark) 0.14f else 0.12f)
 
                 Row(
                     modifier = Modifier
@@ -100,39 +98,38 @@ object VerticalTableTheme : ScheduleTheme {
                             .fillMaxHeight()
                             .clip(tableShape)
                             .background(panelBg, tableShape)
-                            .border(1.dp, borderColor, tableShape)
                             .padding(horizontal = 20.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        // Column headers
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Spacer(modifier = Modifier.width(34.dp))
-                            Text(
-                                text = "",
-                                maxLines = 1,
-                                modifier = Modifier.weight(1.5f)
-                            )
-                            Text(
-                                text = if (state.appLanguage == com.salatsign.tv.data.model.AppLanguage.ID) {
-                                    "AZAN"
-                                } else {
-                                    "ADHAN"
-                                },
-                                maxLines = 1,
-                                textAlign = TextAlign.End,
-                                style = TvTypography.BodyLabel.copy(
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colorScheme.secondary
-                                ),
-                                modifier = Modifier.weight(0.9f)
-                            )
-                            if (showIqamahColumn) {
+                        // Column headers (shown only when Iqamah column is also displayed)
+                        if (showIqamahColumn) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Spacer(modifier = Modifier.width(34.dp))
+                                Text(
+                                    text = "",
+                                    maxLines = 1,
+                                    modifier = Modifier.weight(1.5f)
+                                )
+                                Text(
+                                    text = if (state.appLanguage == com.salatsign.tv.data.model.AppLanguage.ID) {
+                                        "AZAN"
+                                    } else {
+                                        "ADHAN"
+                                    },
+                                    maxLines = 1,
+                                    textAlign = TextAlign.End,
+                                    style = TvTypography.BodyLabel.copy(
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colorScheme.secondary
+                                    ),
+                                    modifier = Modifier.weight(0.9f)
+                                )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
                                     text = "IQAMAH",
@@ -198,6 +195,7 @@ private fun TimetablePrayerRow(
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val isDark = LocalIsDarkTheme.current
     val rowShape = RoundedCornerShape(12.dp)
     val isActive = item.isActive
     val isNext = item.isNext
@@ -207,18 +205,17 @@ private fun TimetablePrayerRow(
         isNext -> colorScheme.primary
         else -> colorScheme.onSurface
     }
-    val rowBg = if (isActive) highlightAccent.copy(alpha = 0.14f) else colorScheme.surface.copy(alpha = 0.35f)
+    val rowBg = when {
+        isActive -> highlightAccent.copy(alpha = 0.14f)
+        isDark -> colorScheme.surface.copy(alpha = 0.45f)
+        else -> colorScheme.surfaceVariant.copy(alpha = 0.42f)
+    }
     val rowPulseModifier = if (isActive) {
         Modifier
             .zIndex(1f)
             .pulsingScale(maxScale = 1.025f)
     } else {
         Modifier
-    }
-    val rowBorderModifier = if (isActive) {
-        Modifier
-    } else {
-        Modifier.border(0.5.dp, colorScheme.onSurface.copy(alpha = 0.06f), rowShape)
     }
     val isJumuah = isMosqueSignage && item.prayer == Prayer.ZUHUR && item.isFriday
     val label = stringResource(item.prayer.labelRes(isFriday = isJumuah))
@@ -238,7 +235,6 @@ private fun TimetablePrayerRow(
             .then(rowPulseModifier)
             .clip(rowShape)
             .background(rowBg, rowShape)
-            .then(rowBorderModifier)
             .padding(horizontal = 14.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -376,13 +372,14 @@ private fun TimetableSunriseRow(
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val isDark = LocalIsDarkTheme.current
     val rowShape = RoundedCornerShape(12.dp)
+    val rowBg = if (isDark) colorScheme.surface.copy(alpha = 0.25f) else colorScheme.surfaceVariant.copy(alpha = 0.25f)
 
     Row(
         modifier = modifier
             .clip(rowShape)
-            .background(colorScheme.surface.copy(alpha = 0.22f), rowShape)
-            .border(0.5.dp, colorScheme.onSurface.copy(alpha = 0.05f), rowShape)
+            .background(rowBg, rowShape)
             .padding(horizontal = 14.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

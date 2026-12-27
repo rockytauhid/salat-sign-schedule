@@ -4,7 +4,6 @@
 package com.salatsign.tv.ui.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -85,7 +85,6 @@ fun TemplatePickerDialog(
                     .widthIn(max = 960.dp)
                     .fillMaxWidth()
                     .background(colorScheme.background, RoundedCornerShape(16.dp))
-                    .border(2.dp, colorScheme.primary, RoundedCornerShape(16.dp))
                     .padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -127,11 +126,16 @@ fun TemplatePickerDialog(
                                     }
                             ) {
                                 Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                    val isItemSelected = template.id == focusedId
                                     Text(
                                         text = template.name.resolve(language),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        style = TvTypography.CardTitle.copy(fontSize = 16.sp, color = colorScheme.onSurface)
+                                        style = TvTypography.CardTitle.copy(
+                                            fontSize = 16.sp,
+                                            fontWeight = if (isItemSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isItemSelected) colorScheme.primary else colorScheme.onSurface
+                                        )
                                     )
                                     Text(
                                         text = stringResource(AppR.string.settings_template_default_duration, template.defaultDurationSeconds),
@@ -152,7 +156,7 @@ fun TemplatePickerDialog(
                                 context = renderContext,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .border(1.dp, colorScheme.onSurface.copy(alpha = 0.2f), RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(10.dp))
                             )
                             Text(
                                 text = focused.description.resolve(language),

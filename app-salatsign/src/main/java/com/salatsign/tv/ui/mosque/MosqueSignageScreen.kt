@@ -12,7 +12,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -555,7 +554,6 @@ fun MosqueNextPrayerBanner(
         modifier = modifier
             .clip(bannerShape)
             .background(panelBg, bannerShape)
-            .border(width = 1.5.dp, color = accentPrimary.copy(alpha = 0.45f), shape = bannerShape)
     ) {
         val isCompactWidth = maxWidth < 600.dp
         val secondaryNote = heroPrayer.secondaryTimeNote

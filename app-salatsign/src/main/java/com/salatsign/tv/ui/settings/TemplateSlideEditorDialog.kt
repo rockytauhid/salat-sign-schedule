@@ -4,7 +4,6 @@
 package com.salatsign.tv.ui.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -60,6 +60,7 @@ import com.salatsign.tv.data.model.TemplateRowColumn
 import com.salatsign.tv.data.model.TemplateSchema
 import com.salatsign.tv.data.model.TemplateSlideData
 import com.salatsign.tv.ui.common.TvEditableTextField
+import com.salatsign.tv.ui.common.tvPrimaryActionSurfaceColors
 import com.salatsign.tv.ui.common.tvSelectableSurfaceBorder
 import com.salatsign.tv.ui.common.tvSelectableSurfaceColors
 import com.salatsign.tv.ui.common.tvSurfaceScale
@@ -137,7 +138,6 @@ fun TemplateSlideEditorDialog(
                     .widthIn(max = 880.dp)
                     .fillMaxWidth()
                     .background(colorScheme.background, RoundedCornerShape(16.dp))
-                    .border(2.dp, colorScheme.primary, RoundedCornerShape(16.dp))
                     .verticalScroll(scrollState)
                     .padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -175,7 +175,7 @@ fun TemplateSlideEditorDialog(
                         context = renderContext,
                         modifier = Modifier
                             .width(220.dp)
-                            .border(1.dp, colorScheme.onSurface.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(10.dp))
                     )
                 }
 
@@ -384,7 +384,6 @@ fun TemplateSlideEditorDialog(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .background(colorScheme.surface.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
-                                            .border(1.dp, colorScheme.onSurface.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
                                             .padding(10.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
@@ -576,15 +575,15 @@ fun TemplateSlideEditorDialog(
                         },
                         shape = ClickableSurfaceDefaults.shape(btnShape),
                         scale = tvSurfaceScale(1.02f),
-                        colors = tvSelectableSurfaceColors(selected = true),
-                        border = tvSelectableSurfaceBorder(selected = true, shape = btnShape)
+                        colors = tvPrimaryActionSurfaceColors(),
+                        border = tvSelectableSurfaceBorder(selected = false, shape = btnShape)
                     ) {
                         Text(
                             text = stringResource(
                                 if (isEditing) AppR.string.settings_slide_save_changes
                                 else AppR.string.settings_text_slide_save
                             ),
-                            style = TvTypography.ButtonText.copy(fontSize = 14.sp, color = colorScheme.primary),
+                            style = TvTypography.ButtonText.copy(fontSize = 14.sp, color = Color.White),
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
                         )
                     }
@@ -634,7 +633,9 @@ private fun TemplateRowColumnControl(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "${col.label.resolve(language)}: ${if (checked) "ON" else "OFF"}",
+                        text = "${col.label.resolve(language)}: ${
+                            stringResource(if (checked) R.string.settings_state_on else R.string.settings_state_off)
+                        }",
                         maxLines = 1,
                         style = TvTypography.ButtonText.copy(
                             fontSize = 12.sp,

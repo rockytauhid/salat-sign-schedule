@@ -4,7 +4,6 @@
 package com.salatsign.tv.ui.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -448,7 +447,6 @@ fun SettingsLocationAndCalculationPane(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color(0xFF1E3A8A).copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                .border(1.dp, Color(0xFF3B82F6).copy(alpha = 0.6f), RoundedCornerShape(12.dp))
         ) {
             Row(
                 modifier = Modifier.padding(14.dp),

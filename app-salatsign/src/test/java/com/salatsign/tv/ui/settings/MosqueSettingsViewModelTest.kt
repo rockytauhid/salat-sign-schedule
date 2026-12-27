@@ -4,6 +4,7 @@
 package com.salatsign.tv.ui.settings
 
 import com.salatsign.tv.data.model.AppSettings
+import com.salatsign.tv.data.repository.ISettingsRepository
 import com.salatsign.tv.remote.PhoneControllerBridge
 import com.salatsign.tv.security.ActivePairingCode
 import com.salatsign.tv.security.RemoteRole
@@ -13,6 +14,8 @@ import com.salatsign.tv.testing.FakeSettingsRepository
 import com.salatsign.tv.testing.MainDispatcherRule
 import com.salatsign.tv.testing.MutableAppClock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
@@ -21,6 +24,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -194,5 +198,32 @@ class MosqueSettingsViewModelTest {
         assertEquals(40, updated.durationSeconds)
 
         collectJob.cancel()
+    }
+
+    @Test
+    fun loadedSettingsStaysNullUntilFirstEmissionThenHydratesAtomically() = runTest {
+        val delayedFlow = MutableSharedFlow<AppSettings>(replay = 1)
+        val delegate = FakeSettingsRepository(
+            AppSettings(isSetupCompleted = true, mosqueName = "Islamic Society of Jamboree Heights")
+        )
+        val repo = object : ISettingsRepository by delegate {
+            override val appSettingsFlow: Flow<AppSettings> = delayedFlow
+        }
+        val viewModel = MosqueSettingsViewModel(
+            repository = repo,
+            contentRepository = FakeContentRepository(),
+            quranRepository = FakeQuranVerseRepository(),
+            phoneController = FakePhoneControllerBridge()
+        )
+
+        // Before DataStore emits, loadedSettings must be null (no default setup-wizard flash)
+        assertNull(viewModel.loadedSettings.value)
+
+        // First emission delivers persisted setupCompleted=true atomically
+        delayedFlow.emit(
+            AppSettings(isSetupCompleted = true, mosqueName = "Islamic Society of Jamboree Heights")
+        )
+        assertEquals(true, viewModel.loadedSettings.value?.isSetupCompleted)
+        assertEquals("Islamic Society of Jamboree Heights", viewModel.loadedSettings.value?.mosqueName)
     }
 }

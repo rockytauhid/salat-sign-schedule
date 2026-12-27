@@ -4,7 +4,6 @@
 package com.salatschedule.tv.ui.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -57,10 +56,6 @@ import com.salatsign.tv.ui.common.islamicEventNameRes
 import com.salatsign.tv.ui.common.labelRes
 import com.salatsign.tv.ui.common.overscanPadding
 import com.salatsign.tv.ui.common.pulsingScale
-import com.salatsign.tv.ui.common.tvFocusable
-import com.salatsign.tv.ui.theme.AccentEmerald
-import com.salatsign.tv.ui.theme.AccentGold
-import com.salatsign.tv.ui.theme.EmeraldLight
 import com.salatsign.tv.ui.theme.LocalIsDarkTheme
 import com.salatsign.tv.ui.theme.TvTypography
 import com.salatsign.tv.ui.themes.ScheduleThemeRegistry
@@ -371,7 +366,6 @@ fun NextPrayerSpotlightCard(
         modifier = modifier
             .clip(spotlightShape)
             .background(panelBg, spotlightShape)
-            .border(1.5.dp, accentPrimary.copy(alpha = 0.45f), spotlightShape)
     ) {
         val isCompactWidth = maxWidth < 600.dp
 

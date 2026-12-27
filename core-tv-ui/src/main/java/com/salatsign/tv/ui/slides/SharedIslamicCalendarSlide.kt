@@ -4,7 +4,6 @@
 package com.salatsign.tv.ui.slides
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +24,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
@@ -43,6 +43,9 @@ import com.salatsign.tv.ui.common.formatHijriEventSpan
 import com.salatsign.tv.ui.common.formatRelativeDaysLabel
 import com.salatsign.tv.ui.common.islamicEventNameRes
 import com.salatsign.tv.ui.common.overscanPadding
+import com.salatsign.tv.ui.theme.DarkSelectedSurface
+import com.salatsign.tv.ui.theme.LightSelectedSurface
+import com.salatsign.tv.ui.theme.LocalIsDarkTheme
 import com.salatsign.tv.ui.theme.TvTypography
 
 /**
@@ -58,6 +61,7 @@ fun SharedIslamicCalendarSlide(
 ) {
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
+    val isDark = LocalIsDarkTheme.current
     val monthNames = stringArrayResource(R.array.hijri_months).toList()
 
     val compact = rows.size >= 5
@@ -128,28 +132,18 @@ fun SharedIslamicCalendarSlide(
                     val rowShape = RoundedCornerShape(12.dp)
 
                     val bg = when {
-                        isToday -> colorScheme.surfaceVariant
+                        isToday -> if (isDark) DarkSelectedSurface else LightSelectedSurface
+                        isNext -> colorScheme.secondary.copy(alpha = 0.14f)
                         isPast -> colorScheme.surface.copy(alpha = 0.70f)
                         else -> colorScheme.surface
-                    }
-                    val borderColor = when {
-                        isToday -> colorScheme.primary
-                        isNext -> colorScheme.secondary
-                        else -> Color.Transparent
                     }
                     val textAlpha = if (isPast) 0.62f else 1.0f
 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(rowShape)
                             .background(bg, rowShape)
-                            .then(
-                                if (borderColor != Color.Transparent) {
-                                    Modifier.border(2.dp, borderColor, rowShape)
-                                } else {
-                                    Modifier
-                                }
-                            )
                             .padding(horizontal = 18.dp, vertical = rowVerticalPad),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween

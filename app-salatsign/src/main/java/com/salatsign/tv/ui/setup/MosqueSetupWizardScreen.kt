@@ -4,8 +4,6 @@
 package com.salatsign.tv.ui.setup
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,17 +15,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Language
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,9 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -62,20 +53,18 @@ import com.salatsign.tv.data.model.JumuahMode
 import com.salatsign.tv.data.model.MAX_MOSQUE_NAME_LENGTH
 import com.salatsign.tv.data.model.MAX_MOSQUE_TAGLINE_LENGTH
 import com.salatsign.tv.data.model.MosqueIconPreset
-import com.salatsign.tv.data.model.PopularCityPresets
 import com.salatsign.tv.ui.common.CountryCitySelector
 import com.salatsign.tv.ui.common.MosqueEmblemIcon
 import com.salatsign.tv.ui.common.TvEditableTextField
 import com.salatsign.tv.ui.common.labelRes
 import com.salatsign.tv.ui.common.overscanPadding
 import com.salatsign.tv.ui.common.tvCardScale
-import com.salatsign.tv.ui.common.tvFocusable
+import com.salatsign.tv.ui.common.tvPrimaryActionSurfaceColors
 import com.salatsign.tv.ui.common.tvSelectableCardBorder
+import com.salatsign.tv.ui.common.tvSelectableCardColors
 import com.salatsign.tv.ui.common.tvSelectableSurfaceBorder
 import com.salatsign.tv.ui.common.tvSelectableSurfaceColors
 import com.salatsign.tv.ui.common.tvSurfaceScale
-import com.salatsign.tv.ui.theme.AccentEmerald
-import com.salatsign.tv.ui.theme.AccentGold
 import com.salatsign.tv.ui.theme.TvTypography
 import java.util.Locale
 
@@ -134,14 +123,13 @@ fun MosqueSetupWizardScreen(
                     )
                 }
 
+                val skipShape = RoundedCornerShape(10.dp)
                 Surface(
                     onClick = onCompleteSetup,
-                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-                    colors = ClickableSurfaceDefaults.colors(
-                        containerColor = colorScheme.surfaceVariant,
-                        focusedContainerColor = AccentGold
-                    ),
-                    modifier = Modifier.tvFocusable()
+                    shape = ClickableSurfaceDefaults.shape(skipShape),
+                    scale = tvSurfaceScale(1.03f),
+                    colors = tvSelectableSurfaceColors(selected = false),
+                    border = tvSelectableSurfaceBorder(selected = false, shape = skipShape)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -150,13 +138,13 @@ fun MosqueSetupWizardScreen(
                         Icon(
                             imageVector = Icons.Default.FastForward,
                             contentDescription = null,
-                            tint = colorScheme.onSurfaceVariant,
+                            tint = colorScheme.onSurface,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.btn_skip),
-                            style = TvTypography.ButtonText.copy(fontSize = 15.sp, color = colorScheme.onSurfaceVariant)
+                            style = TvTypography.ButtonText.copy(fontSize = 15.sp, color = colorScheme.onSurface)
                         )
                     }
                 }
@@ -194,10 +182,7 @@ fun MosqueSetupWizardScreen(
                                         val langShape = RoundedCornerShape(10.dp)
                                         Card(
                                             onClick = { onSetAppLanguage(lang) },
-                                            colors = CardDefaults.colors(
-                                                containerColor = if (isSelected) colorScheme.surfaceVariant else colorScheme.surface,
-                                                focusedContainerColor = colorScheme.surfaceVariant
-                                            ),
+                                            colors = tvSelectableCardColors(selected = isSelected),
                                             shape = CardDefaults.shape(langShape),
                                             scale = tvCardScale(1.02f),
                                             border = tvSelectableCardBorder(selected = isSelected, shape = langShape)
@@ -215,7 +200,11 @@ fun MosqueSetupWizardScreen(
                                                 Spacer(modifier = Modifier.width(6.dp))
                                                 Text(
                                                     text = stringResource(lang.labelRes()),
-                                                    style = TvTypography.CardTitle.copy(fontSize = 14.sp, color = colorScheme.onSurface)
+                                                    style = TvTypography.CardTitle.copy(
+                                                        fontSize = 14.sp,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                        color = if (isSelected) colorScheme.primary else colorScheme.onSurface
+                                                    )
                                                 )
                                             }
                                         }
@@ -264,9 +253,7 @@ fun MosqueSetupWizardScreen(
                                             val shape = RoundedCornerShape(12.dp)
                                             Card(
                                                 onClick = { onSetCalculationMethod(key) },
-                                                colors = CardDefaults.colors(
-                                                    containerColor = if (selected) colorScheme.surfaceVariant else colorScheme.surface
-                                                ),
+                                                colors = tvSelectableCardColors(selected = selected),
                                                 shape = CardDefaults.shape(shape),
                                                 scale = tvCardScale(1.02f),
                                                 border = tvSelectableCardBorder(selected = selected, shape = shape),
@@ -277,7 +264,11 @@ fun MosqueSetupWizardScreen(
                                                 Text(
                                                     text = label,
                                                     maxLines = 2,
-                                                    style = TvTypography.CardTitle.copy(fontSize = 15.sp, color = colorScheme.onSurface),
+                                                    style = TvTypography.CardTitle.copy(
+                                                        fontSize = 15.sp,
+                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                        color = if (selected) colorScheme.primary else colorScheme.onSurface
+                                                    ),
                                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
                                                 )
                                             }
@@ -300,9 +291,7 @@ fun MosqueSetupWizardScreen(
                                     val shape = RoundedCornerShape(12.dp)
                                     Card(
                                         onClick = { onSetMadhab(key) },
-                                        colors = CardDefaults.colors(
-                                            containerColor = if (selected) colorScheme.surfaceVariant else colorScheme.surface
-                                        ),
+                                        colors = tvSelectableCardColors(selected = selected),
                                         shape = CardDefaults.shape(shape),
                                         scale = tvCardScale(1.02f),
                                         border = tvSelectableCardBorder(selected = selected, shape = shape),
@@ -310,7 +299,11 @@ fun MosqueSetupWizardScreen(
                                     ) {
                                         Text(
                                             text = label,
-                                            style = TvTypography.CardTitle.copy(fontSize = 16.sp, color = colorScheme.onSurface),
+                                            style = TvTypography.CardTitle.copy(
+                                                fontSize = 16.sp,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (selected) colorScheme.primary else colorScheme.onSurface
+                                            ),
                                             modifier = Modifier.padding(16.dp)
                                         )
                                     }
@@ -380,10 +373,7 @@ fun MosqueSetupWizardScreen(
                                         val shape = RoundedCornerShape(14.dp)
                                         Card(
                                             onClick = { onSelectMosqueIcon(preset) },
-                                            colors = CardDefaults.colors(
-                                                containerColor = if (selected) colorScheme.surfaceVariant else colorScheme.surface,
-                                                focusedContainerColor = colorScheme.surfaceVariant
-                                            ),
+                                            colors = tvSelectableCardColors(selected = selected),
                                             shape = CardDefaults.shape(shape),
                                             scale = tvCardScale(1.03f),
                                             border = tvSelectableCardBorder(selected = selected, shape = shape),
@@ -405,7 +395,7 @@ fun MosqueSetupWizardScreen(
                                                     style = TvTypography.BodyLabel.copy(
                                                         fontSize = 12.sp,
                                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                        color = if (selected) AccentEmerald else colorScheme.onSurface
+                                                        color = if (selected) colorScheme.primary else colorScheme.onSurface
                                                     )
                                                 )
                                             }
@@ -483,7 +473,6 @@ fun MosqueSetupWizardScreen(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .background(colorScheme.surface, RoundedCornerShape(14.dp))
-                                                .border(1.5.dp, AccentEmerald.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
                                                 .padding(horizontal = 20.dp, vertical = 16.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -494,7 +483,7 @@ fun MosqueSetupWizardScreen(
                                                 } else {
                                                     stringResource(R.string.prayer_jumuah)
                                                 },
-                                                style = TvTypography.CardTitle.copy(fontSize = 16.sp, color = AccentGold)
+                                                style = TvTypography.CardTitle.copy(fontSize = 16.sp, color = colorScheme.secondary)
                                             )
 
                                             Row(
@@ -512,7 +501,7 @@ fun MosqueSetupWizardScreen(
                                                     },
                                                     shape = ClickableSurfaceDefaults.shape(btnShape),
                                                     scale = tvSurfaceScale(1.03f),
-                                                    colors = tvSelectableSurfaceColors(selected = false),
+                                                    colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.surfaceVariant),
                                                     border = tvSelectableSurfaceBorder(selected = false, shape = btnShape),
                                                     modifier = if (idx == 0) Modifier.focusRequester(initialFocusRequester) else Modifier
                                                 ) {
@@ -528,7 +517,7 @@ fun MosqueSetupWizardScreen(
                                                     style = TvTypography.ActivePrayerTime.copy(
                                                         fontSize = 32.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = AccentEmerald
+                                                        color = colorScheme.primary
                                                     )
                                                 )
 
@@ -542,7 +531,7 @@ fun MosqueSetupWizardScreen(
                                                     },
                                                     shape = ClickableSurfaceDefaults.shape(btnShape),
                                                     scale = tvSurfaceScale(1.03f),
-                                                    colors = tvSelectableSurfaceColors(selected = false),
+                                                    colors = tvSelectableSurfaceColors(selected = false, containerColor = colorScheme.surfaceVariant),
                                                     border = tvSelectableSurfaceBorder(selected = false, shape = btnShape)
                                                 ) {
                                                     Text(
@@ -589,7 +578,11 @@ fun MosqueSetupWizardScreen(
                                             } else {
                                                 stringResource(R.string.jumuah_remove_second_sitting)
                                             },
-                                            style = TvTypography.ButtonText.copy(fontSize = 14.sp, color = colorScheme.onSurface),
+                                            style = TvTypography.ButtonText.copy(
+                                                fontSize = 14.sp,
+                                                fontWeight = if (activeTimes.size >= 2) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (activeTimes.size >= 2) colorScheme.primary else colorScheme.onSurface
+                                            ),
                                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                                         )
                                     }
@@ -619,7 +612,11 @@ fun MosqueSetupWizardScreen(
                                         } else {
                                             stringResource(R.string.jumuah_no_schedule)
                                         },
-                                        style = TvTypography.ButtonText.copy(fontSize = 14.sp, color = colorScheme.onSurface),
+                                        style = TvTypography.ButtonText.copy(
+                                            fontSize = 14.sp,
+                                            fontWeight = if (jumuahDisabled) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (jumuahDisabled) colorScheme.primary else colorScheme.onSurface
+                                        ),
                                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                                     )
                                 }
@@ -630,6 +627,7 @@ fun MosqueSetupWizardScreen(
             }
 
             // Footer Navigation
+            val navBtnShape = RoundedCornerShape(10.dp)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -638,12 +636,10 @@ fun MosqueSetupWizardScreen(
                 if (currentStep > 1) {
                     Surface(
                         onClick = { currentStep -= 1 },
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-                        colors = ClickableSurfaceDefaults.colors(
-                            containerColor = colorScheme.surface,
-                            focusedContainerColor = AccentGold
-                        ),
-                        modifier = Modifier.tvFocusable()
+                        shape = ClickableSurfaceDefaults.shape(navBtnShape),
+                        scale = tvSurfaceScale(1.03f),
+                        colors = tvSelectableSurfaceColors(selected = false),
+                        border = tvSelectableSurfaceBorder(selected = false, shape = navBtnShape)
                     ) {
                         Text(
                             text = stringResource(R.string.btn_back),
@@ -664,12 +660,10 @@ fun MosqueSetupWizardScreen(
                             onCompleteSetup()
                         }
                     },
-                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-                    colors = ClickableSurfaceDefaults.colors(
-                        containerColor = AccentEmerald,
-                        focusedContainerColor = AccentGold
-                    ),
-                    modifier = Modifier.tvFocusable()
+                    shape = ClickableSurfaceDefaults.shape(navBtnShape),
+                    scale = tvSurfaceScale(1.03f),
+                    colors = tvPrimaryActionSurfaceColors(),
+                    border = tvSelectableSurfaceBorder(selected = false, shape = navBtnShape)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),

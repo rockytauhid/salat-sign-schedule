@@ -22,7 +22,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -49,10 +48,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.Button
-import androidx.tv.material3.ButtonDefaults
+import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.salatsign.core.tv.R as CoreR
 import com.salatschedule.tv.service.AdhanPlaybackService
@@ -66,7 +65,8 @@ import com.salatschedule.tv.ui.setup.HomeSetupWizardScreen
 import com.salatsign.tv.data.repository.LanguageSyncCache
 import com.salatsign.tv.ui.common.LocaleHelper
 import com.salatsign.tv.ui.common.highlightKeyHintText
-import com.salatsign.tv.ui.common.tvFocusable
+import com.salatsign.tv.ui.common.tvSelectableSurfaceBorder
+import com.salatsign.tv.ui.common.tvSurfaceScale
 import kotlinx.coroutines.delay
 import com.salatsign.tv.ui.theme.AccentGold
 import com.salatsign.tv.ui.theme.AppLanguageChangeEffect
@@ -124,46 +124,57 @@ class MainActivity : ComponentActivity() {
         val appliedLanguage = LanguageSyncCache.getLanguage(this)
 
         setContent {
-            val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
+            val loadedSettings by settingsViewModel.loadedSettings.collectAsStateWithLifecycle()
             val homeUiState by homeViewModel.uiState.collectAsStateWithLifecycle()
+            val hydratedSettings = loadedSettings
 
-            AppLanguageChangeEffect(
-                appliedLanguage = appliedLanguage,
-                currentLanguage = settings.appLanguage,
-                onLanguageChanged = { recreate() }
-            )
-
-            val resolvedDark = rememberResolvedDarkTheme(
-                themeMode = settings.themeMode,
-                prayerTimesDay = homeUiState.prayerTimesDay,
-                zoneId = settings.zoneId
-            )
-            val activeTheme = com.salatsign.tv.ui.themes.ScheduleThemeRegistry.resolve(
-                settings.scheduleThemeId,
-                com.salatsign.tv.ui.themes.contract.ScheduleHost.SALATSCHEDULE
-            )
-            val isDark = com.salatsign.tv.ui.themes.ScheduleThemeRegistry.resolveEffectiveDarkTheme(activeTheme, resolvedDark)
-            val colorScheme = com.salatsign.tv.ui.themes.ScheduleThemeRegistry.resolveColorScheme(activeTheme, isDark)
-
-            SalatSignTheme(isDark = isDark, colorScheme = colorScheme) {
-                SalatScheduleMainContent(
-                    homeViewModel = homeViewModel,
-                    settingsViewModel = settingsViewModel,
-                    isSettingsOpen = isSettingsOpen.value,
-                    isCalendarOpen = isCalendarOpen.value,
-                    onOpenSettings = {
-                        isCalendarOpen.value = false
-                        isSettingsOpen.value = true
-                    },
-                    onCloseSettings = { isSettingsOpen.value = false },
-                    onOpenCalendar = {
-                        isSettingsOpen.value = false
-                        isCalendarOpen.value = true
-                    },
-                    onCloseCalendar = { isCalendarOpen.value = false },
-                    onStopAdhan = { stopAdhan() },
-                    onExitApp = { finish() }
+            if (hydratedSettings == null || (hydratedSettings.isSetupCompleted && homeUiState.prayerTimesDay == null)) {
+                SalatSignTheme(isDark = true) {
+                    com.salatsign.tv.ui.common.AppLaunchLoadingScreen(
+                        appIconRes = com.salatschedule.tv.R.drawable.ic_launcher_foreground
+                    )
+                }
+            } else {
+                AppLanguageChangeEffect(
+                    appliedLanguage = appliedLanguage,
+                    currentLanguage = hydratedSettings.appLanguage,
+                    onLanguageChanged = { recreate() }
                 )
+
+                val resolvedDark = rememberResolvedDarkTheme(
+                    themeMode = hydratedSettings.themeMode,
+                    prayerTimesDay = homeUiState.prayerTimesDay,
+                    zoneId = hydratedSettings.zoneId
+                )
+                val activeTheme = com.salatsign.tv.ui.themes.ScheduleThemeRegistry.resolve(
+                    hydratedSettings.scheduleThemeId,
+                    com.salatsign.tv.ui.themes.contract.ScheduleHost.SALATSCHEDULE
+                )
+                val isDark = com.salatsign.tv.ui.themes.ScheduleThemeRegistry.resolveEffectiveDarkTheme(activeTheme, resolvedDark)
+                val colorScheme = com.salatsign.tv.ui.themes.ScheduleThemeRegistry.resolveColorScheme(activeTheme, isDark)
+
+                SalatSignTheme(isDark = isDark, colorScheme = colorScheme) {
+                    SalatScheduleMainContent(
+                        settings = hydratedSettings,
+                        homeUiState = homeUiState,
+                        homeViewModel = homeViewModel,
+                        settingsViewModel = settingsViewModel,
+                        isSettingsOpen = isSettingsOpen.value,
+                        isCalendarOpen = isCalendarOpen.value,
+                        onOpenSettings = {
+                            isCalendarOpen.value = false
+                            isSettingsOpen.value = true
+                        },
+                        onCloseSettings = { isSettingsOpen.value = false },
+                        onOpenCalendar = {
+                            isSettingsOpen.value = false
+                            isCalendarOpen.value = true
+                        },
+                        onCloseCalendar = { isCalendarOpen.value = false },
+                        onStopAdhan = { stopAdhan() },
+                        onExitApp = { finish() }
+                    )
+                }
             }
         }
     }
@@ -195,6 +206,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun SalatScheduleMainContent(
+    settings: com.salatsign.tv.data.model.AppSettings,
+    homeUiState: com.salatschedule.tv.ui.home.HomeUiState,
     homeViewModel: HomeViewModel,
     settingsViewModel: HomeSettingsViewModel,
     isSettingsOpen: Boolean,
@@ -206,9 +219,6 @@ private fun SalatScheduleMainContent(
     onStopAdhan: () -> Unit,
     onExitApp: () -> Unit
 ) {
-    val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
-    val isSettingsLoaded by settingsViewModel.isSettingsLoaded.collectAsStateWithLifecycle()
-    val homeUiState by homeViewModel.uiState.collectAsStateWithLifecycle()
     val isAdhanPlaying by AdhanPlaybackService.isPlaying.collectAsStateWithLifecycle()
     var showExitHint by remember { mutableStateOf(false) }
 
@@ -237,12 +247,6 @@ private fun SalatScheduleMainContent(
 
     Box(modifier = Modifier.fillMaxSize()) {
         when {
-            !isSettingsLoaded -> {
-                com.salatsign.tv.ui.common.AppLaunchLoadingScreen(
-                    appIconRes = com.salatschedule.tv.R.drawable.ic_launcher_foreground
-                )
-            }
-
             !settings.isSetupCompleted -> {
                 HomeSetupWizardScreen(
                     settings = settings,
@@ -314,12 +318,12 @@ private fun SalatScheduleMainContent(
 
         if (isAdhanPlaying) {
             val colorScheme = MaterialTheme.colorScheme
+            val stopBtnShape = RoundedCornerShape(10.dp)
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 36.dp)
-                    .background(colorScheme.surface.copy(alpha = 0.96f), RoundedCornerShape(16.dp))
-                    .border(2.dp, AccentGold, RoundedCornerShape(16.dp))
+                    .background(colorScheme.surfaceVariant.copy(alpha = 0.96f), RoundedCornerShape(16.dp))
                     .padding(horizontal = 24.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -327,7 +331,7 @@ private fun SalatScheduleMainContent(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.VolumeUp,
                     contentDescription = null,
-                    tint = AccentGold,
+                    tint = colorScheme.secondary,
                     modifier = Modifier.size(28.dp)
                 )
                 Text(
@@ -338,25 +342,34 @@ private fun SalatScheduleMainContent(
                         color = colorScheme.onSurface
                     )
                 )
-                Button(
+                Surface(
                     onClick = onStopAdhan,
-                    colors = ButtonDefaults.colors(
+                    shape = ClickableSurfaceDefaults.shape(stopBtnShape),
+                    scale = tvSurfaceScale(1.03f),
+                    colors = ClickableSurfaceDefaults.colors(
                         containerColor = Color(0xFFDC2626),
-                        focusedContainerColor = AccentGold,
+                        focusedContainerColor = Color(0xFFDC2626),
                         contentColor = Color.White,
-                        focusedContentColor = Color.Black
+                        focusedContentColor = Color.White
                     ),
-                    modifier = Modifier.tvFocusable()
+                    border = tvSelectableSurfaceBorder(selected = false, shape = stopBtnShape)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Stop,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "  " + stringResource(CoreR.string.notif_adhan_stop_action),
-                        style = TvTypography.ButtonText.copy(fontSize = 16.sp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Stop,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = stringResource(CoreR.string.notif_adhan_stop_action),
+                            style = TvTypography.ButtonText.copy(fontSize = 16.sp, color = Color.White)
+                        )
+                    }
                 }
             }
         }

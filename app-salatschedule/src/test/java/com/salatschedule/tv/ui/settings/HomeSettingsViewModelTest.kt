@@ -9,14 +9,18 @@ import com.salatsign.tv.data.model.AdhanAudioType
 import com.salatsign.tv.data.model.AppSettings
 import com.salatsign.tv.data.model.CityPreset
 import com.salatsign.tv.data.model.Prayer
+import com.salatsign.tv.data.repository.ISettingsRepository
 import com.salatsign.tv.testing.FakeSettingsRepository
 import com.salatsign.tv.testing.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -84,5 +88,23 @@ class HomeSettingsViewModelTest {
         assertTrue(repo.current.screensaverScheduleEnabled)
 
         collectJob.cancel()
+    }
+
+    @Test
+    fun loadedSettingsStaysNullUntilFirstEmissionThenHydratesAtomically() = runTest {
+        val delayedFlow = MutableSharedFlow<AppSettings>(replay = 1)
+        val delegate = FakeSettingsRepository(AppSettings(isSetupCompleted = true, cityName = "Brisbane"))
+        val repo = object : ISettingsRepository by delegate {
+            override val appSettingsFlow: Flow<AppSettings> = delayedFlow
+        }
+        val viewModel = HomeSettingsViewModel(repo, AlarmScheduler {})
+
+        // Before DataStore emits, loadedSettings must be null (no default setup-wizard flash)
+        assertNull(viewModel.loadedSettings.value)
+
+        // First emission delivers persisted setupCompleted=true atomically
+        delayedFlow.emit(AppSettings(isSetupCompleted = true, cityName = "Brisbane"))
+        assertEquals(true, viewModel.loadedSettings.value?.isSetupCompleted)
+        assertEquals("Brisbane", viewModel.loadedSettings.value?.cityName)
     }
 }

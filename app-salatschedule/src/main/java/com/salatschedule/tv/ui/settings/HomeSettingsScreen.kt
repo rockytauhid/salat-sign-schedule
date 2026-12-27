@@ -6,7 +6,6 @@ package com.salatschedule.tv.ui.settings
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,6 +84,7 @@ import com.salatsign.tv.ui.common.IslamicEventTogglesSection
 import com.salatsign.tv.ui.common.displayLabel
 import com.salatsign.tv.ui.common.labelRes
 import com.salatsign.tv.ui.common.tvCardScale
+import com.salatsign.tv.ui.common.tvPrimaryActionSurfaceColors
 import com.salatsign.tv.ui.common.tvSelectableCardBorder
 import com.salatsign.tv.ui.common.tvSelectableCardColors
 import com.salatsign.tv.ui.common.tvSelectableSurfaceBorder
@@ -1047,7 +1047,6 @@ private fun HomeScreensaverPane(
         modifier = Modifier
             .fillMaxWidth()
             .background(colorScheme.surface, RoundedCornerShape(12.dp))
-            .border(1.dp, colorScheme.onSurface.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -1328,7 +1327,6 @@ private fun ScreensaverHelpDialog(onDismiss: () -> Unit) {
                     .widthIn(max = 720.dp)
                     .fillMaxWidth()
                     .background(colorScheme.background, RoundedCornerShape(16.dp))
-                    .border(2.dp, colorScheme.primary, RoundedCornerShape(16.dp))
                     .padding(28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -1362,12 +1360,12 @@ private fun ScreensaverHelpDialog(onDismiss: () -> Unit) {
                             },
                             shape = ClickableSurfaceDefaults.shape(btnShape),
                             scale = tvSurfaceScale(1.03f),
-                            colors = tvSelectableSurfaceColors(selected = true),
-                            border = tvSelectableSurfaceBorder(selected = true, shape = btnShape)
+                            colors = tvPrimaryActionSurfaceColors(),
+                            border = tvSelectableSurfaceBorder(selected = false, shape = btnShape)
                         ) {
                             Text(
                                 text = stringResource(AppR.string.settings_screensaver_open_tv_settings),
-                                style = TvTypography.ButtonText.copy(fontSize = 14.sp, color = colorScheme.primary),
+                                style = TvTypography.ButtonText.copy(fontSize = 14.sp, color = Color.White),
                                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
                             )
                         }

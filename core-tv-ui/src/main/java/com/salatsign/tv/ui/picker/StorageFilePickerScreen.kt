@@ -10,7 +10,6 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -250,7 +249,6 @@ fun StorageFilePickerScreen(
                     .fillMaxWidth()
                     .fillMaxHeight(0.92f)
                     .background(colorScheme.background, RoundedCornerShape(16.dp))
-                    .border(2.dp, colorScheme.primary, RoundedCornerShape(16.dp))
                     .padding(24.dp)
             ) {
                 // Header: Title, Optional System Picker Button, and Close Button
@@ -484,7 +482,6 @@ fun StorageFilePickerScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(colorScheme.error.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
-                            .border(1.dp, colorScheme.error, RoundedCornerShape(8.dp))
                             .padding(12.dp)
                     ) {
                         Text(

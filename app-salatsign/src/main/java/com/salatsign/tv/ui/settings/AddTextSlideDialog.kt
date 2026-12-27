@@ -4,7 +4,6 @@
 package com.salatsign.tv.ui.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,6 +63,7 @@ import com.salatsign.tv.data.model.SlideTextAlign
 import com.salatsign.tv.data.model.SlideTextLine
 import com.salatsign.tv.data.repository.ContentRepository
 import com.salatsign.tv.ui.common.TvEditableTextField
+import com.salatsign.tv.ui.common.tvPrimaryActionSurfaceColors
 import com.salatsign.tv.ui.common.tvSelectableSurfaceBorder
 import com.salatsign.tv.ui.common.tvSelectableSurfaceColors
 import com.salatsign.tv.ui.common.tvSurfaceScale
@@ -178,7 +178,6 @@ fun AddTextSlideDialog(
                     .widthIn(max = 840.dp)
                     .fillMaxWidth()
                     .background(colorScheme.background, RoundedCornerShape(16.dp))
-                    .border(2.dp, colorScheme.primary, RoundedCornerShape(16.dp))
                     .verticalScroll(scrollState)
                     .padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -208,7 +207,6 @@ fun AddTextSlideDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(colorScheme.secondary.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
-                            .border(1.dp, colorScheme.secondary.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Text(
@@ -649,8 +647,8 @@ fun AddTextSlideDialog(
                         },
                         shape = ClickableSurfaceDefaults.shape(actionShape),
                         scale = tvSurfaceScale(1.03f),
-                        colors = tvSelectableSurfaceColors(selected = true),
-                        border = tvSelectableSurfaceBorder(selected = true, shape = actionShape)
+                        colors = tvPrimaryActionSurfaceColors(),
+                        border = tvSelectableSurfaceBorder(selected = false, shape = actionShape)
                     ) {
                         Text(
                             text = stringResource(
@@ -660,7 +658,7 @@ fun AddTextSlideDialog(
                             style = TvTypography.ButtonText.copy(
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = colorScheme.primary
+                                color = Color.White
                             ),
                             modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp)
                         )

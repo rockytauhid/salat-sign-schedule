@@ -4,7 +4,6 @@
 package com.salatsign.tv.ui.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +52,7 @@ import com.salatsign.tv.engine.CopyPrayerSilentResult
 import com.salatsign.tv.engine.SilentScreenCalculator
 import com.salatsign.tv.ui.common.labelRes
 import com.salatsign.tv.ui.common.tvCardScale
+import com.salatsign.tv.ui.common.tvPrimaryActionSurfaceColors
 import com.salatsign.tv.ui.common.tvSelectableCardBorder
 import com.salatsign.tv.ui.common.tvSelectableCardColors
 import com.salatsign.tv.ui.common.tvSelectableSurfaceBorder
@@ -131,7 +131,7 @@ fun SilentScreenSettingsSection(
                         scale = tvSurfaceScale(1.02f),
                         colors = ClickableSurfaceDefaults.colors(
                             containerColor = Color(0xFFDC2626),
-                            focusedContainerColor = Color(0xFFB91C1C),
+                            focusedContainerColor = Color(0xFFDC2626),
                             contentColor = Color.White,
                             focusedContentColor = Color.White
                         ),
@@ -442,7 +442,6 @@ private fun DailyPrayerSilentEditorDialog(
             modifier = Modifier
                 .fillMaxWidth(0.68f)
                 .background(colorScheme.background, dialogShape)
-                .border(1.5.dp, colorScheme.primary.copy(alpha = 0.55f), dialogShape)
                 .padding(24.dp)
         ) {
             Column(
@@ -679,12 +678,7 @@ private fun DailyPrayerSilentEditorDialog(
                         onClick = onDismiss,
                         shape = ClickableSurfaceDefaults.shape(btnShape),
                         scale = tvSurfaceScale(1.01f),
-                        colors = ClickableSurfaceDefaults.colors(
-                            containerColor = colorScheme.primary,
-                            focusedContainerColor = colorScheme.primary,
-                            contentColor = Color.White,
-                            focusedContentColor = Color.White
-                        ),
+                        colors = tvPrimaryActionSurfaceColors(),
                         border = tvSelectableSurfaceBorder(selected = false, shape = btnShape),
                         modifier = Modifier.weight(1f)
                     ) {

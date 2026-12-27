@@ -9,8 +9,6 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -59,15 +56,17 @@ import com.salatsign.core.tv.R
 import com.salatsign.tv.data.model.AppLanguage
 import com.salatsign.tv.data.model.AppSettings
 import com.salatsign.tv.data.model.CityPreset
-import com.salatsign.tv.data.model.PopularCityPresets
 import com.salatsign.tv.ui.common.CountryCitySelector
 import com.salatsign.tv.ui.common.labelRes
 import com.salatsign.tv.ui.common.overscanPadding
 import com.salatsign.tv.ui.common.tvCardScale
-import com.salatsign.tv.ui.common.tvFocusable
+import com.salatsign.tv.ui.common.tvPrimaryActionSurfaceColors
 import com.salatsign.tv.ui.common.tvSelectableCardBorder
-import com.salatsign.tv.ui.theme.AccentEmerald
-import com.salatsign.tv.ui.theme.AccentGold
+import com.salatsign.tv.ui.common.tvSelectableCardColors
+import com.salatsign.tv.ui.common.tvSelectableSurfaceBorder
+import com.salatsign.tv.ui.common.tvSelectableSurfaceColors
+import com.salatsign.tv.ui.common.tvSurfaceScale
+import com.salatsign.tv.ui.settings.SettingsToggleStateText
 import com.salatsign.tv.ui.theme.TvTypography
 
 /**
@@ -144,14 +143,13 @@ fun HomeSetupWizardScreen(
                     )
                 }
 
+                val skipShape = RoundedCornerShape(10.dp)
                 Surface(
                     onClick = handleCompleteSetup,
-                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-                    colors = ClickableSurfaceDefaults.colors(
-                        containerColor = colorScheme.surfaceVariant,
-                        focusedContainerColor = AccentGold
-                    ),
-                    modifier = Modifier.tvFocusable()
+                    shape = ClickableSurfaceDefaults.shape(skipShape),
+                    scale = tvSurfaceScale(1.03f),
+                    colors = tvSelectableSurfaceColors(selected = false),
+                    border = tvSelectableSurfaceBorder(selected = false, shape = skipShape)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -160,13 +158,13 @@ fun HomeSetupWizardScreen(
                         Icon(
                             imageVector = Icons.Default.FastForward,
                             contentDescription = null,
-                            tint = colorScheme.onSurfaceVariant,
+                            tint = colorScheme.onSurface,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.btn_skip),
-                            style = TvTypography.ButtonText.copy(fontSize = 15.sp, color = colorScheme.onSurfaceVariant)
+                            style = TvTypography.ButtonText.copy(fontSize = 15.sp, color = colorScheme.onSurface)
                         )
                     }
                 }
@@ -204,10 +202,7 @@ fun HomeSetupWizardScreen(
                                         val langShape = RoundedCornerShape(10.dp)
                                         Card(
                                             onClick = { onSetAppLanguage(lang) },
-                                            colors = CardDefaults.colors(
-                                                containerColor = if (isSelected) colorScheme.surfaceVariant else colorScheme.surface,
-                                                focusedContainerColor = colorScheme.surfaceVariant
-                                            ),
+                                            colors = tvSelectableCardColors(selected = isSelected),
                                             shape = CardDefaults.shape(langShape),
                                             scale = tvCardScale(1.02f),
                                             border = tvSelectableCardBorder(selected = isSelected, shape = langShape)
@@ -225,7 +220,11 @@ fun HomeSetupWizardScreen(
                                                 Spacer(modifier = Modifier.width(6.dp))
                                                 Text(
                                                     text = stringResource(lang.labelRes()),
-                                                    style = TvTypography.CardTitle.copy(fontSize = 14.sp, color = colorScheme.onSurface)
+                                                    style = TvTypography.CardTitle.copy(
+                                                        fontSize = 14.sp,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                        color = if (isSelected) colorScheme.primary else colorScheme.onSurface
+                                                    )
                                                 )
                                             }
                                         }
@@ -274,9 +273,7 @@ fun HomeSetupWizardScreen(
                                             val shape = RoundedCornerShape(12.dp)
                                             Card(
                                                 onClick = { onSetCalculationMethod(key) },
-                                                colors = CardDefaults.colors(
-                                                    containerColor = if (selected) colorScheme.surfaceVariant else colorScheme.surface
-                                                ),
+                                                colors = tvSelectableCardColors(selected = selected),
                                                 shape = CardDefaults.shape(shape),
                                                 scale = tvCardScale(1.02f),
                                                 border = tvSelectableCardBorder(selected = selected, shape = shape),
@@ -287,7 +284,11 @@ fun HomeSetupWizardScreen(
                                                 Text(
                                                     text = label,
                                                     maxLines = 2,
-                                                    style = TvTypography.CardTitle.copy(fontSize = 15.sp, color = colorScheme.onSurface),
+                                                    style = TvTypography.CardTitle.copy(
+                                                        fontSize = 15.sp,
+                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                        color = if (selected) colorScheme.primary else colorScheme.onSurface
+                                                    ),
                                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
                                                 )
                                             }
@@ -310,9 +311,7 @@ fun HomeSetupWizardScreen(
                                     val shape = RoundedCornerShape(12.dp)
                                     Card(
                                         onClick = { onSetMadhab(key) },
-                                        colors = CardDefaults.colors(
-                                            containerColor = if (selected) colorScheme.surfaceVariant else colorScheme.surface
-                                        ),
+                                        colors = tvSelectableCardColors(selected = selected),
                                         shape = CardDefaults.shape(shape),
                                         scale = tvCardScale(1.02f),
                                         border = tvSelectableCardBorder(selected = selected, shape = shape),
@@ -320,7 +319,11 @@ fun HomeSetupWizardScreen(
                                     ) {
                                         Text(
                                             text = label,
-                                            style = TvTypography.CardTitle.copy(fontSize = 16.sp, color = colorScheme.onSurface),
+                                            style = TvTypography.CardTitle.copy(
+                                                fontSize = 16.sp,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (selected) colorScheme.primary else colorScheme.onSurface
+                                            ),
                                             modifier = Modifier.padding(16.dp)
                                         )
                                     }
@@ -339,9 +342,7 @@ fun HomeSetupWizardScreen(
                             )
                             Card(
                                 onClick = { onTogglePrePrayerReminder(!settings.prePrayerReminderEnabled) },
-                                colors = CardDefaults.colors(
-                                    containerColor = if (settings.prePrayerReminderEnabled) colorScheme.surfaceVariant else colorScheme.surface
-                                ),
+                                colors = tvSelectableCardColors(selected = settings.prePrayerReminderEnabled),
                                 shape = CardDefaults.shape(shape),
                                 scale = tvCardScale(1.0f),
                                 border = tvSelectableCardBorder(selected = settings.prePrayerReminderEnabled, shape = shape),
@@ -350,59 +351,77 @@ fun HomeSetupWizardScreen(
                                     .focusRequester(initialFocusRequester)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(20.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(20.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.NotificationsActive,
-                                        contentDescription = null,
-                                        tint = if (settings.prePrayerReminderEnabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.5f),
-                                        modifier = Modifier.size(32.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(16.dp))
-                                    Column {
-                                        Text(
-                                            text = if (settings.prePrayerReminderEnabled) stringResource(R.string.settings_reminder_toggle_on) else stringResource(R.string.settings_reminder_toggle_off),
-                                            style = TvTypography.CardTitle.copy(fontSize = 18.sp, color = colorScheme.onSurface)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.NotificationsActive,
+                                            contentDescription = null,
+                                            tint = if (settings.prePrayerReminderEnabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.5f),
+                                            modifier = Modifier.size(32.dp)
                                         )
-                                        Text(
-                                            text = stringResource(R.string.settings_reminder_toggle_desc),
-                                            style = TvTypography.BodyLabel.copy(fontSize = 14.sp, color = colorScheme.onSurface.copy(alpha = 0.75f))
-                                        )
+                                        Spacer(modifier = Modifier.width(16.dp))
+                                        Column {
+                                            Text(
+                                                text = if (settings.prePrayerReminderEnabled) stringResource(R.string.settings_reminder_toggle_on) else stringResource(R.string.settings_reminder_toggle_off),
+                                                style = TvTypography.CardTitle.copy(fontSize = 18.sp, color = colorScheme.onSurface)
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.settings_reminder_toggle_desc),
+                                                style = TvTypography.BodyLabel.copy(fontSize = 14.sp, color = colorScheme.onSurface.copy(alpha = 0.75f))
+                                            )
+                                        }
                                     }
+                                    Spacer(modifier = Modifier.width(16.dp))
+                                    SettingsToggleStateText(enabled = settings.prePrayerReminderEnabled)
                                 }
                             }
                             Card(
                                 onClick = { onTogglePrayerTimeNotification(!settings.prayerTimeNotificationEnabled) },
-                                colors = CardDefaults.colors(
-                                    containerColor = if (settings.prayerTimeNotificationEnabled) colorScheme.surfaceVariant else colorScheme.surface
-                                ),
+                                colors = tvSelectableCardColors(selected = settings.prayerTimeNotificationEnabled),
                                 shape = CardDefaults.shape(shape),
                                 scale = tvCardScale(1.0f),
                                 border = tvSelectableCardBorder(selected = settings.prayerTimeNotificationEnabled, shape = shape),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(20.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(20.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.NotificationsActive,
-                                        contentDescription = null,
-                                        tint = if (settings.prayerTimeNotificationEnabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.5f),
-                                        modifier = Modifier.size(32.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(16.dp))
-                                    Column {
-                                        Text(
-                                            text = if (settings.prayerTimeNotificationEnabled) stringResource(AppR.string.settings_prayer_notif_toggle_on) else stringResource(AppR.string.settings_prayer_notif_toggle_off),
-                                            style = TvTypography.CardTitle.copy(fontSize = 18.sp, color = colorScheme.onSurface)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.NotificationsActive,
+                                            contentDescription = null,
+                                            tint = if (settings.prayerTimeNotificationEnabled) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.5f),
+                                            modifier = Modifier.size(32.dp)
                                         )
-                                        Text(
-                                            text = stringResource(AppR.string.settings_prayer_notif_toggle_desc),
-                                            style = TvTypography.BodyLabel.copy(fontSize = 14.sp, color = colorScheme.onSurface.copy(alpha = 0.75f))
-                                        )
+                                        Spacer(modifier = Modifier.width(16.dp))
+                                        Column {
+                                            Text(
+                                                text = if (settings.prayerTimeNotificationEnabled) stringResource(AppR.string.settings_prayer_notif_toggle_on) else stringResource(AppR.string.settings_prayer_notif_toggle_off),
+                                                style = TvTypography.CardTitle.copy(fontSize = 18.sp, color = colorScheme.onSurface)
+                                            )
+                                            Text(
+                                                text = stringResource(AppR.string.settings_prayer_notif_toggle_desc),
+                                                style = TvTypography.BodyLabel.copy(fontSize = 14.sp, color = colorScheme.onSurface.copy(alpha = 0.75f))
+                                            )
+                                        }
                                     }
+                                    Spacer(modifier = Modifier.width(16.dp))
+                                    SettingsToggleStateText(enabled = settings.prayerTimeNotificationEnabled)
                                 }
                             }
                         }
@@ -411,6 +430,7 @@ fun HomeSetupWizardScreen(
             }
 
             // Footer Navigation
+            val navBtnShape = RoundedCornerShape(10.dp)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -419,12 +439,10 @@ fun HomeSetupWizardScreen(
                 if (currentStep > 1) {
                     Surface(
                         onClick = { currentStep -= 1 },
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-                        colors = ClickableSurfaceDefaults.colors(
-                            containerColor = colorScheme.surface,
-                            focusedContainerColor = AccentGold
-                        ),
-                        modifier = Modifier.tvFocusable()
+                        shape = ClickableSurfaceDefaults.shape(navBtnShape),
+                        scale = tvSurfaceScale(1.03f),
+                        colors = tvSelectableSurfaceColors(selected = false),
+                        border = tvSelectableSurfaceBorder(selected = false, shape = navBtnShape)
                     ) {
                         Text(
                             text = stringResource(R.string.btn_back),
@@ -440,12 +458,10 @@ fun HomeSetupWizardScreen(
                     onClick = {
                         if (currentStep < maxSteps) currentStep += 1 else handleCompleteSetup()
                     },
-                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-                    colors = ClickableSurfaceDefaults.colors(
-                        containerColor = AccentEmerald,
-                        focusedContainerColor = AccentGold
-                    ),
-                    modifier = Modifier.tvFocusable()
+                    shape = ClickableSurfaceDefaults.shape(navBtnShape),
+                    scale = tvSurfaceScale(1.03f),
+                    colors = tvPrimaryActionSurfaceColors(),
+                    border = tvSelectableSurfaceBorder(selected = false, shape = navBtnShape)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
