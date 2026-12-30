@@ -610,6 +610,28 @@ button.outline {
   display: none !important;
 }
 
+.boot-loading {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px 20px;
+  text-align: center;
+}
+
+.boot-loading .spinner {
+  width: 20px;
+  height: 20px;
+}
+
+html[data-auth-state="checking"] #bootLoadingCard {
+  display: flex;
+}
+
+html[data-auth-state="checking"] #loginCard {
+  display: none;
+}
+
 .u-s1 { margin-bottom: 10px; }
 .u-s2 { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .u-s3 { margin-top: 0; }

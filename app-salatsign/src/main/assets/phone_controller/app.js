@@ -120,6 +120,10 @@ async function saveActiveSession(sessionId, sessionKeyBase64, deviceId) {
   clearLegacyTokenSecrets();
 }
 
+function setAuthState(state) {
+  document.documentElement.dataset.authState = state;
+}
+
 function clearActiveSession() {
   secState.sessionId = '';
   secState.sessionKeys = null;
@@ -438,6 +442,7 @@ async function api(path, opts = {}) {
     document.getElementById('logoutBtn').classList.add('hidden');
     setThemeControlVisible(false);
     applyControllerTheme('dark', false);
+    setAuthState('unauthenticated');
     document.getElementById('loginCard').classList.remove('hidden');
     showMsg('Session expired or device revoked. Sign in or pair again from TV Settings.', false);
     loadStatus();
@@ -674,6 +679,7 @@ async function logout() {
   document.getElementById('logoutBtn').classList.add('hidden');
   setThemeControlVisible(false);
   applyControllerTheme('dark', false);
+  setAuthState('unauthenticated');
   document.getElementById('loginCard').classList.remove('hidden');
   loadStatus();
   showMsg('Signed out.', true);
@@ -2676,6 +2682,7 @@ async function loadAuthMe() {
     localStorage.setItem('salatsign_last_device_id', me.data.deviceId);
   }
   const hasPairedDevice = !!me.data.deviceId;
+  setAuthState('authenticated');
   document.getElementById('loginCard').classList.add('hidden');
   document.getElementById('logoutBtn').classList.remove('hidden');
   setThemeControlVisible(true);
@@ -2757,6 +2764,7 @@ async function revokePairedDevice(deviceId, deviceName, isSelf) {
     document.getElementById('logoutBtn').classList.add('hidden');
     setThemeControlVisible(false);
     applyControllerTheme('dark', false);
+    setAuthState('unauthenticated');
     document.getElementById('loginCard').classList.remove('hidden');
     loadStatus();
     showMsg('This phone and its password have been revoked.', true);
@@ -2813,10 +2821,17 @@ loadStatus();
 if (location.hash && typeof history.replaceState === 'function') {
   try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
 }
-resumeSessionIfPossible().then((ok) => {
+resumeSessionIfPossible().then(async (ok) => {
   if (ok) {
-    loadAuthMe().then((ready) => { if (ready) loadAll(); });
+    const ready = await loadAuthMe();
+    if (ready) {
+      await loadAll();
+      return;
+    }
   }
+  setAuthState('unauthenticated');
+}).catch(() => {
+  setAuthState('unauthenticated');
 });
 
 document.addEventListener('submit', (e) => {
